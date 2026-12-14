@@ -20,7 +20,7 @@ Confidence: H = documented public API/params, M = known URL pattern, endpoint un
 - Row `source=google_official`. Risk: Google `/sorry` CAPTCHA page from DC IPs → if blocked, mark "not supported yet" (no resi/CAPTCHA per rules).
 
 ## Competition (Apify Store, 14 Dec 2026)
-- scrapercompany/official-hotel-rates-scraper — $6/1K hotel-stays, claims 255+ chains/engines, 16 users. Direct competitor.
+- scrapercompany/official-hotel-rates-scraper — $6/1K hotel-stays, claims 255+ chains/engines (UNVERIFIED — spot-test in P0), 16 users. Direct competitor.
 - kestrel/google-hotels-prices — $4/1K hotels, has `official_nightly`, `direct_vs_cheapest_diff`, 241 MAU.
 - vittuhy/google-travel-hotel-prices — 445 MAU, $1/1K results.
 - Implication: generic "direct price" is not new. Our edge must be: (1) GCC/MENA engine coverage + honest per-engine status, (2) direct vs OTA parity row in one run (Google fallback gives OTA list), (3) bundle with Reviews actor, (4) monitoring mode (onlyChanges).
