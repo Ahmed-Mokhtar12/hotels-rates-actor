@@ -1,0 +1,12 @@
+{
+  "title": "Probe input",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "mode": { "title": "Mode", "type": "string", "editor": "select", "enum": ["detect", "discover", "google"], "default": "detect" },
+    "urls": { "title": "URLs", "type": "array", "editor": "stringList", "description": "Homepages (detect), BE result URLs (discover) or Google hotel queries (google)" },
+    "maxItems": { "title": "Max items", "type": "integer", "default": 200 },
+    "useProxy": { "title": "Use Apify datacenter proxy", "type": "boolean", "default": true }
+  },
+  "required": ["mode"]
+}
