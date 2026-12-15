@@ -1,11 +1,14 @@
 {
   "actorSpecification": 1,
   "name": "hotels-direct-rates",
-  "title": "Hotel Direct Rates – Official Site vs OTA Prices",
+  "title": "Hotel Direct Rates \u2013 Official Site vs OTA Prices",
   "description": "Get a hotel's own booking-engine price (Cloudbeds, SiteMinder) and Google Hotels official-site price, with OTA minimum and parity gap.",
   "version": "0.1",
   "buildTag": "latest",
   "input": "./input_schema.json",
-  "storages": { "dataset": "./dataset_schema.json" },
-  "dockerfile": "../Dockerfile"
+  "storages": {
+    "dataset": "./dataset_schema.json"
+  },
+  "dockerfile": "../Dockerfile",
+  "output": "./output_schema.json"
 }
