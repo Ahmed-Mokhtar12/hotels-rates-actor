@@ -4,6 +4,7 @@ import { Actor, log } from 'apify';
 import { ProxyAgent } from 'undici';
 import { detectFromHtml, bookLinks } from './signatures.js';
 import { replayOne } from './replay.js';
+import { googleUrl, parseGooglePage, entityKeys, entityPricesUrl } from './google.js';
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const WAF = /(cf-chl|challenge-platform|Attention Required|captcha|px-captcha|_Incapsula_|akamai.*denied|Access Denied|datadome)/i;
@@ -172,11 +173,37 @@ async function replay(targets) {
     }
 }
 
+async function chains(qs) {
+    // qs: [{chain, city, q, brand}] → Google city search → top entities → entity Prices page → official offer + provider.
+    const ci = input.checkIn || '2027-02-10'; const co = input.checkOut || '2027-02-12'; const perQuery = input.perQuery || 5;
+    const brandOf = (re) => new RegExp(re, 'i');
+    await pool(qs, async (c) => {
+        const s = await get(googleUrl({ query: c.q, checkIn: ci, checkOut: co }));
+        const sorry = /\/sorry\/|unusual traffic/i.test(s.finalUrl + s.text.slice(0, 5000));
+        const keys = sorry ? [] : entityKeys(s.text).slice(0, perQuery);
+        if (!keys.length) { await Actor.pushData({ mode, chain: c.chain, city: c.city, q: c.q, kind: 'search', status: s.status, sorry, entities: 0 }); return; }
+        for (const key of keys) {
+            await new Promise((r) => setTimeout(r, 1500));
+            const r = await get(entityPricesUrl(key, { checkIn: ci, checkOut: co }));
+            const pg = parseGooglePage(r.text || '');
+            const off = pg.offers.find((o) => o.official) || null;
+            const otas = pg.offers.filter((o) => !o.official && o.nightlyInclTax).map((o) => o.nightlyInclTax);
+            const nameIsBrand = brandOf(c.brand).test(pg.entityName || '');
+            await kv.setValue(keyOf(`ch_${c.chain}_${key}`), r.text || '', { contentType: 'text/html' });
+            await Actor.pushData({ mode, chain: c.chain, city: c.city, key, kind: 'entity', status: r.status, gstatus: pg.status, entityName: pg.entityName, nameIsBrand,
+                website: pg.website, officialProvider: off?.provider || null, officialNightly: off?.nightlyInclTax ?? null, providerIsBrand: off ? brandOf(c.prov || c.brand).test(off.provider || '') : false, websiteIsBrand: brandOf(c.prov || c.brand).test(pg.website || ''),
+                otaMin: otas.length ? Math.min(...otas) : null, offers: pg.offers.length, providers: pg.offers.map((o) => o.provider).slice(0, 12) });
+        }
+        await new Promise((r) => setTimeout(r, 1000));
+    });
+}
+
 const list = urls.slice(0, maxItems);
 log.info(`mode=${mode} items=${list.length} proxy=${!!proxy}`);
 if (mode === 'detect') await pool(list, detect);
 else if (mode === 'discover') await discover(list);
 else if (mode === 'render') await render(list);
+else if (mode === 'chains') await chains(input.queries || []);
 else if (mode === 'replay') await replay(input.targets || []);
 else if (mode === 'google') { for (const q of list) { await google(q); await new Promise((r) => setTimeout(r, 3000)); } }
 await Actor.exit();
