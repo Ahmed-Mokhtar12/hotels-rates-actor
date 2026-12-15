@@ -1,7 +1,7 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2026-12-15
 
-- Phase: P1 MVP built + tested privately (Apify actor `hotels-direct-rates`, private). Next: P3 pricing + P4 publish (needs Ahmed OK).
+- Phase: P3 done: PPE $4/1K `hotel-stay` set on private actor, verified (2 events for 2 priced stays). README + store-listing.md ready. Waiting Ahmed OK to publish.
 - MVP shape (Ahmed 15 Dec): Google official-site price primary + Cloudbeds / SiteMinder direct (1 try, then Google).
 - Done:
   - P0 probes (docs/P0-RESULTS.md), probe/ actor.

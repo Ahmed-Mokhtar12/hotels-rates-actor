@@ -1,0 +1,83 @@
+# Hotel Direct Rates – Official Site vs OTA Prices
+
+Get the price a hotel charges **on its own website** for your dates, next to the **cheapest OTA price** for the same stay, and the **parity gap** between them. Built by **DigitLab** for revenue managers, hotel groups and travel analysts, with a focus on the UAE, Saudi Arabia, Qatar, Oman and Bahrain.
+
+## What does it do?
+
+You give it hotels as plain names, hotel website URLs or booking-engine URLs, plus a check-in date. For each hotel it tries two sources:
+
+| Source | How it is read | Status |
+|---|---|---|
+| Google Hotels "Official site" price | Google Hotels page for your exact dates | Supported (default) |
+| Cloudbeds booking engine | The hotel's public Cloudbeds booking page | Supported, may be blocked for some hotels |
+| SiteMinder (direct-book.com) | The hotel's public SiteMinder booking page | Supported, may be blocked for some hotels |
+| SynXis, D-EDGE, iHotelier/TravelClick, Profitroom, eZee, Mews | – | Not supported yet |
+| Chains' own sites (Marriott, Hilton, Accor, IHG, Hyatt…) | – | Use Google official-site price |
+
+The Actor never logs in, never solves CAPTCHAs and never guesses. If a source blocks the request or the hotel is not on it, you get a free `error` row that says why.
+
+## Features
+
+- **Official-site price and OTA minimum side by side**, both for your exact check-in and check-out dates. Pages with other dates are rejected.
+- **Parity gap** (`parityDiff`): official price minus cheapest OTA, calculated only when both are tax-inclusive and in the same currency.
+- **Three row types** marked by `rowType`:
+  - `rate`: one per room/rate (direct engines) or per official-site offer (Google).
+  - `hotelSummary`: free. Lowest direct price, Google official price, cheapest OTA and its name, parity gap, status of each source.
+  - `error`: free. Explains why a hotel or source produced nothing.
+- **Hotel matching check.** The Google hotel must match the name you gave; if not, you get `hotel_mismatch` and no price.
+- **No currency conversion.** `currencyReturned` shows what the source returned. Direct engines may return the hotel's own currency.
+
+## Pricing
+
+Pay per event: **$4.00 per 1,000 hotel-stays with a price.** One hotel-stay = one hotel × one check-in date × one occupancy. You are charged only when at least one price is found for that stay. Sold out, blocked, not found and summary rows are free. Reading Google and a booking engine for the same hotel is still one event.
+
+## Input
+
+| Field | Description |
+|---|---|
+| `hotels` | Hotel names (`"Atlantis The Palm Dubai"`), hotel website URLs or Cloudbeds / direct-book.com URLs. |
+| `checkIn` | `YYYY-MM-DD`. |
+| `nights` | Default 1. |
+| `adults` | Default 2. |
+| `childrenAges` | e.g. `[8]`. Used by direct engines only; Google prices are for adults. |
+| `currency` | Default `USD`. |
+| `includeGoogle` | Default `true`. |
+| `googleMode` | `fallback` (default: Google only when no direct price) or `always` (needed for parity gap on every hotel). |
+| `googleCountry` | Google point of sale, default `ae`. |
+
+### Example: parity check for a competitor set
+```json
+{
+  "hotels": ["Atlantis The Palm Dubai", "FIVE Palm Jumeirah Dubai", "Rove Downtown Dubai"],
+  "checkIn": "2027-02-12",
+  "nights": 2,
+  "adults": 2,
+  "currency": "USD",
+  "googleMode": "always"
+}
+```
+
+## Output example (`hotelSummary`)
+```json
+{
+  "rowType": "hotelSummary",
+  "hotelName": "Atlantis The Palm Dubai",
+  "googleStatus": "ok",
+  "googleOfficial": 1688,
+  "otaMin": 1552,
+  "otaMinProvider": "Super.com",
+  "parityDiff": 136,
+  "checkIn": "2027-02-12",
+  "checkOut": "2027-02-14",
+  "charged": true
+}
+```
+
+## Limits and honest notes
+
+- Google shows an official-site price only when the hotel advertises it there. In our test of 30 Gulf hotels, 11 had one and 21 had an OTA minimum. Some hotels show no prices on Google at all (`no_rates_on_google`).
+- Cloudbeds prices are the engine's room rate before taxes, in the hotel's currency.
+- Booking engines sometimes block cloud IPs. Blocked = free error row, no retries loop.
+
+## Works well with
+**Hotel Reviews Scraper** by DigitLab: reviews from Agoda, Booking.com, Trip.com and Hostelworld for the same hotels.
