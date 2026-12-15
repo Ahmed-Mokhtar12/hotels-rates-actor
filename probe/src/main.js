@@ -3,6 +3,7 @@
 import { Actor, log } from 'apify';
 import { ProxyAgent } from 'undici';
 import { detectFromHtml, bookLinks } from './signatures.js';
+import { replayOne } from './replay.js';
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const WAF = /(cf-chl|challenge-platform|Attention Required|captcha|px-captcha|_Incapsula_|akamai.*denied|Access Denied|datadome)/i;
@@ -70,7 +71,8 @@ async function discover(urls) {
             const ct = res.headers()['content-type'] || '';
             let body = null;
             if (/json|text\/plain|graphql/.test(ct)) { try { body = (await res.text()).slice(0, 40000); } catch { /* gone */ } }
-            calls.push({ url: req.url(), method: req.method(), status: res.status(), ct, post: (req.postData() || '').slice(0, 4000), priceLike: body ? /"(price|amount|rate|total|averageRate|totalPrice)"/i.test(body) : false, body });
+            let hdrs = null; try { hdrs = await req.allHeaders(); } catch { /* none */ }
+            calls.push({ hdrs, url: req.url(), method: req.method(), status: res.status(), ct, post: (req.postData() || '').slice(0, 4000), priceLike: body ? /"(price|amount|rate|total|averageRate|totalPrice)"/i.test(body) : false, body });
         });
         let status = 0; let err = null;
         try { const r = await page.goto(url, { waitUntil: 'networkidle', timeout: 45000 }); status = r?.status() || 0; } catch (e) { err = String(e.message).slice(0, 200); }
@@ -98,9 +100,82 @@ async function google(q) {
     await Actor.pushData({ mode, q, url, status: r.status, finalUrl: r.finalUrl, sorry, consent, officialMentions: official, prices, bytes: r.text.length, ms: r.ms, error: r.error || null });
 }
 
+
+async function render(urls) {
+    // Rendered detection: JS-loaded widgets/iframes. Plain headless Chromium, no stealth. Images/fonts/media blocked.
+    const { chromium } = await import('playwright');
+    const proxyUrl = proxy ? await proxy.newUrl('rnd') : null;
+    const p = proxyUrl ? new URL(proxyUrl) : null;
+    const browser = await chromium.launch({ headless: true, proxy: p ? { server: `${p.protocol}//${p.host}`, username: decodeURIComponent(p.username), password: decodeURIComponent(p.password) } : undefined });
+    async function visit(ctx, url) {
+        const page = await ctx.newPage();
+        const seen = [];
+        await page.route('**/*', (r) => (['image', 'font', 'media'].includes(r.request().resourceType()) ? r.abort() : r.continue()));
+        page.on('request', (r) => seen.push(r.url()));
+        let status = 0; let err = null;
+        try { const r = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 25000 }); status = r?.status() || 0; await page.waitForTimeout(6000); } catch (e) { err = String(e.message).slice(0, 150); }
+        const html = await page.content().catch(() => '');
+        const frames = page.frames().map((f) => f.url());
+        await page.close();
+        return { status, err, html, blob: [...seen, ...frames].join('\n') + '\n' + html, finalUrl: page.url() };
+    }
+    let i = 0;
+    await Promise.all(Array.from({ length: Math.min(concurrency, urls.length) }, async () => {
+        while (i < urls.length) {
+            const url = urls[i++];
+            const ctx = await browser.newContext({ userAgent: UA, locale: 'en-US' });
+            try {
+                const v = await visit(ctx, url);
+                let d = detectFromHtml(v.blob, url); let hop = 0; let hopUrl = null;
+                if (!d.engines.length && v.html) {
+                    for (const link of bookLinks(v.html, url).slice(0, 2)) {
+                        const fl = detectFromHtml(link, link);
+                        if (fl.engines.length) { d = fl; hop = 1; hopUrl = link; break; }
+                        try { if (new URL(link).host !== new URL(url).host) continue; } catch { continue; }
+                        const v2 = await visit(ctx, link);
+                        const d2 = detectFromHtml(v2.blob, link);
+                        if (d2.engines.length || d2.chain) { d = { ...d2, chain: d.chain || d2.chain }; hop = 1; hopUrl = link; break; }
+                    }
+                }
+                await Actor.pushData({ mode, url, status: v.status, err: v.err, waf: WAF.test(v.html.slice(0, 20000)), hop, hopUrl, chain: d.chain, engines: d.engines });
+            } catch (e) { log.warning(`${url}: ${e.message}`); }
+            await ctx.close();
+        }
+    }));
+    await browser.close();
+}
+
+async function replay(targets) {
+    const stays = (input.stays || []);
+    const req = async (url, opt = {}) => {
+        const dispatcher = proxy ? new ProxyAgent(await proxy.newUrl(`r${++n}`)) : undefined;
+        const t0 = Date.now();
+        try {
+            const res = await fetch(url, { method: opt.method || 'GET', body: opt.body, dispatcher, signal: AbortSignal.timeout(30000),
+                headers: { 'user-agent': UA, 'accept-language': 'en-US,en;q=0.9', accept: 'application/json, text/plain, */*', ...(opt.headers || {}) } });
+            const text = await res.text();
+            let data = null; try { data = JSON.parse(text); } catch { /* html */ }
+            const blocked = [401, 403, 429, 430].includes(res.status) || /captcha-delivery|cf-chl|_Incapsula_|px-captcha/i.test(text.slice(0, 5000));
+            return { status: res.status, text, data, blocked, ms: Date.now() - t0 };
+        } catch (e) { return { status: 0, text: '', data: null, blocked: false, ms: Date.now() - t0, error: String(e.message).slice(0, 150) }; }
+    };
+    for (const t of targets) {
+        for (const st of stays) {
+            const out = await replayOne(t, st, req).catch((e) => ({ cls: 'error', note: e.message }));
+            const key = `rp_${t.engine}_${t.hotel || t.code}_${st.ci}_${st.adults}a${st.children.length}c`;
+            if (out.r?.text) await kv.setValue(keyOf(key), out.r.text, { contentType: 'application/json' });
+            await Actor.pushData({ mode, engine: t.engine, target: t.hotel || t.code, pid: t.pid || null, ci: st.ci, adults: st.adults, children: st.children.length,
+                cls: out.cls, n: out.n ?? null, sample: out.sample || null, status: out.r?.status ?? null, ms: out.r?.ms ?? null, bytes: out.r?.text?.length ?? 0, note: out.note || out.r?.error || null });
+            await new Promise((r) => setTimeout(r, 700));
+        }
+    }
+}
+
 const list = urls.slice(0, maxItems);
 log.info(`mode=${mode} items=${list.length} proxy=${!!proxy}`);
 if (mode === 'detect') await pool(list, detect);
 else if (mode === 'discover') await discover(list);
+else if (mode === 'render') await render(list);
+else if (mode === 'replay') await replay(input.targets || []);
 else if (mode === 'google') { for (const q of list) { await google(q); await new Promise((r) => setTimeout(r, 3000)); } }
 await Actor.exit();

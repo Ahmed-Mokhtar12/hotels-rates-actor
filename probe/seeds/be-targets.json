@@ -1,0 +1,23 @@
+[
+ "https://be.synxis.com/?hotel=79908&arrive=2027-01-08&depart=2027-01-09&adult=2&child=0&rooms=1&currency=USD&level=hotel&locale=en-US",
+ "https://be.synxis.com/?hotel=67102&chain=17530&arrive=2027-01-08&depart=2027-01-09&adult=2&child=0&rooms=1&currency=USD&level=hotel&locale=en-US",
+ "https://be.synxis.com/?hotel=52596&chain=10322&arrive=2027-01-08&depart=2027-01-09&adult=2&child=0&rooms=1&currency=USD&level=hotel&locale=en-US",
+ "https://be.synxis.com/?hotel=62100&chain=10494&arrive=2027-01-08&depart=2027-01-09&adult=2&child=0&rooms=1&currency=USD&level=hotel&locale=en-US",
+ "https://hotels.cloudbeds.com/en/reservation/02znt9#checkin=2027-01-08&checkout=2027-01-09",
+ "https://hotels.cloudbeds.com/en/reservation/tcxHe8#checkin=2027-01-08&checkout=2027-01-09",
+ "https://hotels.cloudbeds.com/en/reservation/LVmCMR#checkin=2027-01-08&checkout=2027-01-09",
+ "https://direct-book.com/properties/hyattplacedubaialriggadirect?locale=en&items[0][adults]=2&items[0][children]=0&items[0][infants]=0&currency=AED&checkInDate=2027-01-08&checkOutDate=2027-01-09",
+ "https://direct-book.com/properties/dubaicreekclubvillasdirect?locale=en&items[0][adults]=2&items[0][children]=0&items[0][infants]=0&currency=AED&checkInDate=2027-01-08&checkOutDate=2027-01-09",
+ "https://direct-book.com/properties/modernhoteldirect?locale=en&items[0][adults]=2&items[0][children]=0&items[0][infants]=0&currency=AED&checkInDate=2027-01-08&checkOutDate=2027-01-09",
+ "https://www.secure-hotel-booking.com/d-edge/Hotel-Pilgrim/JTP7/en-US/RoomSelection?arrivalDate=2027-01-08&nights=1&checkinDate=2027-01-08&checkoutDate=2027-01-09&selectedAdultCount=2&selectedChildCount=0",
+ "https://www.secure-hotel-booking.com/d-edge/Harmony/JI31/en-US/RoomSelection?arrivalDate=2027-01-08&nights=1&checkinDate=2027-01-08&checkoutDate=2027-01-09&selectedAdultCount=2&selectedChildCount=0",
+ "https://www.secure-hotel-booking.com/d-edge/Hotel-Chavanel/JKMV/en-US/RoomSelection?arrivalDate=2027-01-08&nights=1&checkinDate=2027-01-08&checkoutDate=2027-01-09&selectedAdultCount=2&selectedChildCount=0",
+ "https://reservations.travelclick.com/11903?HotelId=11903&DateIn=01/08/2027&Length=1&Adults=2&Rooms=1&languageid=1",
+ "https://reservations.travelclick.com/99620?HotelId=99620&DateIn=01/08/2027&Length=1&Adults=2&Rooms=1&languageid=1",
+ "https://reservations.travelclick.com/115894?HotelId=115894&DateIn=01/08/2027&Length=1&Adults=2&Rooms=1&languageid=1",
+ "https://booking.profitroom.com/en/thereemhotel/start?checkin=2027-01-08&checkout=2027-01-09&occupancy=2&Currency=EUR&action=city&controller=booking&layout=wrap",
+ "https://booking.profitroom.com/en/hotelskal/start?checkin=2027-01-08&checkout=2027-01-09&occupancy=2&Currency=EUR&action=city&controller=booking&layout=wrap",
+ "https://booking.profitroom.com/en/purohotelwroclaw/start?checkin=2027-01-08&checkout=2027-01-09&occupancy=2&Currency=EUR&action=city&controller=booking&layout=wrap",
+ "https://live.ipms247.com/booking/book-rooms-theoutlooklodge",
+ "https://live.ipms247.com/booking/roomlisting-bedandbikecuracao-bedbikejanthiel"
+]
