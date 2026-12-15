@@ -27,3 +27,13 @@ D. Not doing (rules): residential proxies, stealth browsers, CAPTCHA on Marriott
 - P2 measure: 30 chains × 3 cities × 3 dates — ≤ $1.
 - P3 probe B — ≤ $0.3.
 - Publish update to public actor only after Ahmed OK. Pricing unchanged ($4/1K hotel-stay) unless C.
+
+## v0.2 critic fixes (15 Dec)
+1. Report two numbers per chain: (a) official % of found brand hotels (81% pooled), (b) incl. failed searches as misses (lower; luxury chains Aman/Peninsula/Langham/Shangri-La/Mandarin/Rosewood = 0 found yet).
+2. P2 sample: ≥3 dates, primary + secondary cities, per-chain threshold (not pooled).
+3. Curated brand→parent-chain table (St. Regis, Edition, Waldorf, Raffles, Address…), not name regex.
+4. Spot-check ~20 hotels: is Google "Official Site" price like-for-like with brand.com (room, refundability, taxes, member vs public)? Official/OTA median ratio 1.20, max 2.14.
+5. Prove the 48 empty searches are layout, not block, before relying on it.
+6. Request budget + /sorry rate metric; stop-and-report if /sorry > 2%.
+7. Option C only after checking how the 3rd-party API collects data (no bypass second-hand) + resale ToS.
+8. Main input = user hotel list or chain+city; enumeration cost modeled per chain-city; consider a small enumeration charge.
