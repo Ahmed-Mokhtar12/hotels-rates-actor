@@ -35,7 +35,7 @@ Pay per event: **$4.00 per 1,000 hotel-stays with a price.** One hotel-stay = on
 
 | Field | Description |
 |---|---|
-| `hotels` | Hotel names (`"Atlantis The Palm Dubai"`), hotel website URLs or Cloudbeds / direct-book.com URLs. |
+| `hotels` | Hotel names (`"Atlantis The Palm Dubai"`), hotel website URLs or Cloudbeds / direct-book.com URLs. Best accuracy: URL plus name, `"https://www.hotel.com | Hotel Name Dubai"`. |
 | `checkIn` | `YYYY-MM-DD`. |
 | `nights` | Default 1. |
 | `adults` | Default 2. |

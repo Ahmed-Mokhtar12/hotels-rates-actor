@@ -1,18 +1,95 @@
 {
-  "title": "Hotel Direct Rates input",
-  "type": "object",
-  "schemaVersion": 1,
-  "properties": {
-    "hotels": { "title": "Hotels", "type": "array", "editor": "stringList", "description": "Hotel website URL, booking-engine URL (Cloudbeds / SiteMinder direct-book) or 'Hotel name, City'.", "prefill": ["Pulitzer Amsterdam", "https://direct-book.com/properties/modernhoteldirect"] },
-    "checkIn": { "title": "Check-in date", "type": "string", "editor": "textfield", "description": "YYYY-MM-DD", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "prefill": "2027-01-08" },
-    "nights": { "title": "Nights", "type": "integer", "default": 1, "minimum": 1, "maximum": 30, "description": "Length of stay" },
-    "adults": { "title": "Adults", "type": "integer", "default": 2, "minimum": 1, "maximum": 8, "description": "Adults in one room" },
-    "childrenAges": { "title": "Children ages", "type": "array", "editor": "json", "default": [], "description": "Ages of children, e.g. [8]. Direct engines only; Google price is for adults only." },
-    "currency": { "title": "Currency", "type": "string", "editor": "textfield", "default": "USD", "description": "Requested currency. Direct engines may return the hotel's own currency (see currencyReturned); never converted." },
-    "includeGoogle": { "title": "Include Google official-site price", "type": "boolean", "default": true, "description": "Read Google Hotels 'Official site' price and OTA minimum." },
-    "googleMode": { "title": "Google mode", "type": "string", "editor": "select", "enum": ["fallback", "always"], "enumTitles": ["Only when direct price not available", "Always (enables parity gap)"], "default": "fallback", "description": "When to read Google." },
-    "googleCountry": { "title": "Google country (gl)", "type": "string", "editor": "textfield", "default": "ae", "description": "Point of sale country code for Google." },
-    "maxConcurrency": { "title": "Max concurrency", "type": "integer", "default": 5, "minimum": 1, "maximum": 10, "description": "Hotels processed in parallel" }
-  },
-  "required": ["hotels", "checkIn"]
+    "title": "Hotel Direct Rates input",
+    "type": "object",
+    "schemaVersion": 1,
+    "properties": {
+        "hotels": {
+            "title": "Hotels",
+            "type": "array",
+            "editor": "stringList",
+            "description": "Hotel website URL, booking-engine URL (Cloudbeds / SiteMinder direct-book), or 'Hotel name, City'. Tip: add the hotel name after a URL for best Google matching: 'https://hotel.com | Hotel Name City'.",
+            "prefill": [
+                "Pulitzer Amsterdam",
+                "https://direct-book.com/properties/modernhoteldirect"
+            ]
+        },
+        "checkIn": {
+            "title": "Check-in date",
+            "type": "string",
+            "editor": "textfield",
+            "description": "YYYY-MM-DD",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "prefill": "2027-01-08"
+        },
+        "nights": {
+            "title": "Nights",
+            "type": "integer",
+            "default": 1,
+            "minimum": 1,
+            "maximum": 30,
+            "description": "Length of stay"
+        },
+        "adults": {
+            "title": "Adults",
+            "type": "integer",
+            "default": 2,
+            "minimum": 1,
+            "maximum": 8,
+            "description": "Adults in one room"
+        },
+        "childrenAges": {
+            "title": "Children ages",
+            "type": "array",
+            "editor": "json",
+            "default": [],
+            "description": "Ages of children, e.g. [8]. Direct engines only; Google price is for adults only."
+        },
+        "currency": {
+            "title": "Currency",
+            "type": "string",
+            "editor": "textfield",
+            "default": "USD",
+            "description": "Requested currency. Direct engines may return the hotel's own currency (see currencyReturned); never converted."
+        },
+        "includeGoogle": {
+            "title": "Include Google official-site price",
+            "type": "boolean",
+            "default": true,
+            "description": "Read Google Hotels 'Official site' price and OTA minimum."
+        },
+        "googleMode": {
+            "title": "Google mode",
+            "type": "string",
+            "editor": "select",
+            "enum": [
+                "fallback",
+                "always"
+            ],
+            "enumTitles": [
+                "Only when direct price not available",
+                "Always (enables parity gap)"
+            ],
+            "default": "fallback",
+            "description": "When to read Google."
+        },
+        "googleCountry": {
+            "title": "Google country (gl)",
+            "type": "string",
+            "editor": "textfield",
+            "default": "ae",
+            "description": "Point of sale country code for Google."
+        },
+        "maxConcurrency": {
+            "title": "Max concurrency",
+            "type": "integer",
+            "default": 5,
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Hotels processed in parallel"
+        }
+    },
+    "required": [
+        "hotels",
+        "checkIn"
+    ]
 }

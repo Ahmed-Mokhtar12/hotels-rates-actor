@@ -2,8 +2,8 @@
 import { Actor, log } from 'apify';
 import { createHttp, BlockedError } from './http.js';
 import { makeRate, makeSummary, makeError } from './schema.js';
-import { detect, targetFromUrl, SUPPORTED } from './detect.js';
-import { googleUrl, parseGooglePage } from './google.js';
+import { detect, targetFromUrl, SUPPORTED, nameFromUrl, siteKey } from './detect.js';
+import { googleUrl, parseGooglePage, entityKeys, entityPricesUrl } from './google.js';
 
 await Actor.init();
 const input = (await Actor.getInput()) || {};
@@ -21,14 +21,27 @@ let stopAll = false;
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\b(the|hotel|hotels|resort|by|and|&)\b/g, ' ').split(/\s+/).filter(Boolean);
 const similar = (a, b) => { const A = new Set(norm(a)); const B = norm(b); if (!A.size || !B.length) return 0; return B.filter((w) => A.has(w)).length / Math.min(A.size, B.length); };
 
+// same hotel site: same registrable domain and, for multi-hotel (chain) paths, overlapping path words
+const pathWords = (u) => { try { return new URL(u).pathname.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !/^(en|hotels?|html?|overview|index|home)$/.test(w)); } catch { return []; } };
+function siteMatch(a, b) {
+    if (!siteKey(a) || siteKey(a) !== siteKey(b)) return false;
+    const A = pathWords(a); const B = new Set(pathWords(b));
+    if (!A.length || !B.size) return A.length === 0 && B.size === 0 || (A.length <= 1 && B.size <= 1);
+    return A.filter((w) => B.has(w)).length >= Math.min(2, A.length, B.size);
+}
+
 async function processHotel(raw) {
-    const inputStr = typeof raw === 'string' ? raw.trim() : (raw.url || raw.name || '');
+    // input: "name" | "url" | "url | name hint" | {url, name}
+    let inputStr = typeof raw === 'string' ? raw.trim() : (raw.url || raw.name || '');
+    let nameHint = typeof raw === 'object' && raw.url && raw.name ? String(raw.name).trim() : null;
+    if (typeof raw === 'string' && /^https?:\/\/\S+\s+\|\s+\S/.test(inputStr)) { const i = inputStr.indexOf(' | '); nameHint = inputStr.slice(i + 3).trim(); inputStr = inputStr.slice(0, i).trim(); }
     const isUrl = /^https?:\/\//i.test(inputStr);
     const hotelKey = inputStr.toLowerCase();
     const base = { hotelKey, checkIn, checkOut, nights, adults, children: childrenAges.length, currencyRequested: currency };
     const sum = { hotelKey, input: inputStr, checkIn, checkOut, adults, children: childrenAges.length, directStatus: 'not_attempted', googleStatus: 'not_attempted' };
     const out = [];
     let hotelName = isUrl ? null : inputStr;
+    let nameCands = [hotelName];
 
     // 1) Direct
     if (isUrl) {
@@ -50,6 +63,9 @@ async function processHotel(raw) {
             sum.directStatus = e instanceof BlockedError ? 'blocked' : 'error';
             out.push(makeError({ hotelKey, input: inputStr, checkIn, code: sum.directStatus, message: e.message }));
         }
+        sum.website = sum.website || inputStr;
+        nameCands = [nameHint, hotelName, nameFromUrl(inputStr)];
+        hotelName = nameHint || hotelName || nameFromUrl(inputStr);
     }
     const directRates = out.filter((r) => r.rowType === 'rate');
     if (directRates.length) {
@@ -62,27 +78,48 @@ async function processHotel(raw) {
     const wantGoogle = includeGoogle && (googleMode === 'always' || !directRates.length);
     if (wantGoogle && hotelName) {
         try {
-            const url = googleUrl({ query: hotelName, checkIn, checkOut, adults, currency, gl: googleCountry });
-            const g = await http.request(url, { headers: { accept: 'text/html,application/xhtml+xml' } });
-            const p = parseGooglePage(g.text);
-            if (debugSaveHtml && p.status !== 'ok') await Actor.setValue(`G_${hotelKey.replace(/[^a-z0-9]+/g, '_').slice(0, 60)}`, g.text, { contentType: 'text/html' });
+            const gq = { checkIn, checkOut, adults, currency, gl: googleCountry };
+            const names = [...new Set(nameCands.filter(Boolean))];
+            const matches = (pg) => names.some((n) => similar(n, pg.entityName) >= 0.5) || (isUrl && pg.website && siteMatch(inputStr, pg.website))
+                || pg.offers.some((o) => o.official && names.some((n) => similar(n, o.provider) >= 0.5));
+            // try up to 2 distinct name candidates until Google resolves the hotel (entity page or matched offers)
+            const cands = [...new Set(nameCands.filter((x) => x && x.length >= 3))].slice(0, 2);
+            let url; let p; let entityOk = false; let g;
+            for (const q of cands) {
+                url = googleUrl({ query: q, ...gq });
+                g = await http.request(url, { headers: { accept: 'text/html,application/xhtml+xml' } });
+                p = parseGooglePage(g.text);
+                if (debugSaveHtml && p.status !== 'ok') await Actor.setValue(`G_${hotelKey.replace(/[^a-z0-9]+/g, '_').slice(0, 60)}`, g.text, { contentType: 'text/html' });
+                entityOk = p.status === 'ok' && matches(p);
+                // Search page shows only top offers: open the hotel's Google "Prices" page when no confirmed official offer
+                if (!(entityOk && p.offers.some((o) => o.official))) {
+                    const key = entityKeys(g.text)[0];
+                    if (key) {
+                        const eu = entityPricesUrl(key, gq);
+                        const e2 = await http.request(eu, { headers: { accept: 'text/html,application/xhtml+xml' } });
+                        const p2 = parseGooglePage(e2.text);
+                        if ((p2.status === 'ok' || p2.status === 'no_rates_on_google') && matches(p2)) { p = p2; url = eu; entityOk = true; }
+                        else if (!entityOk && p2.status !== 'ok') p = p2.status === 'no_rates_on_google' ? p2 : p;
+                    }
+                }
+                if (entityOk || p.status === 'blocked' || p.status === 'consent') break;
+            }
+            if (entityOk && p.entityName) hotelName = isUrl && !nameHint ? p.entityName : hotelName;
             const datesOk = !p.dates || (p.dates[0] === checkIn && p.dates[1] === checkOut);
+            sum.googleEntityName = p.entityName;
             if (p.status !== 'ok') sum.googleStatus = p.status;
             else if (!datesOk) sum.googleStatus = 'date_mismatch';
+            else if (!entityOk) sum.googleStatus = 'hotel_mismatch';
             else {
-                // entity check: Google's hotel panel name (or the official provider) must match the hotel
-                const entityOk = similar(hotelName, p.entityName) >= 0.5 || p.offers.some((o) => o.official && similar(hotelName, o.provider) >= 0.5);
-                sum.googleEntityName = p.entityName;
-                const off = entityOk ? p.offers.filter((o) => o.official) : [];
+                const off = p.offers.filter((o) => o.official);
                 const ota = p.offers.filter((o) => !o.official);
-                sum.googleStatus = !entityOk ? 'hotel_mismatch' : (off.length ? 'ok' : 'no_official_price');
+                sum.googleStatus = off.length ? 'ok' : 'no_official_price';
                 sum.googleCurrency = currency;
-                // OTA min only when the Google entity is confirmed
-                if (entityOk && ota.length) { const m = ota.reduce((a, b) => (a.stayTotalInclTax <= b.stayTotalInclTax ? a : b)); sum.otaMin = m.stayTotalInclTax; sum.otaMinProvider = m.provider; }
-                if (off.length) sum.googleOfficialProvider = off[0].provider;
+                if (ota.length) { const m = ota.reduce((a, b) => (a.stayTotalInclTax <= b.stayTotalInclTax ? a : b)); sum.otaMin = m.stayTotalInclTax; sum.otaMinProvider = m.provider; }
                 if (off.length) {
-                    const o = off[0]; sum.googleOfficial = o.stayTotalInclTax; hotelName = hotelName || o.provider;
-                    out.push(makeRate({ ...base, hotelName, source: 'google_official', engine: 'google', provider: o.provider, roomName: null,
+                    const o = off.reduce((a, b) => (a.stayTotalInclTax <= b.stayTotalInclTax ? a : b));
+                    sum.googleOfficial = o.stayTotalInclTax; sum.googleOfficialProvider = o.provider; hotelName = hotelName || o.provider;
+                    out.push(makeRate({ ...base, hotelName: p.entityName || hotelName, source: 'google_official', engine: 'google', provider: o.provider, roomName: null,
                         priceBeforeTax: o.nightlyBase != null ? o.nightlyBase * nights : null, taxesAndFees: o.nightlyBase != null ? o.stayTotalInclTax - o.nightlyBase * nights : null,
                         priceTotalInclTax: o.stayTotalInclTax, pricePerNightInclTax: o.nightlyInclTax, currencyReturned: currency, bookingUrl: url }));
                 }

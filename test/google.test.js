@@ -30,3 +30,14 @@ test('entity name + no-rates page', () => {
     const p = parseGooglePage(html);
     assert.equal(p.entityName, 'Jumeirah Burj Al Arab'); assert.equal(p.status, 'no_rates_on_google');
 });
+
+import { nameFromUrl, cleanTitle, hotelNameFromHtml } from '../src/detect.js';
+test('name from URL / title cleanup', () => {
+    assert.equal(nameFromUrl('https://www.hilton.com/en/hotels/ruhkfhi-hilton-riyadh-olaya/'), 'hilton riyadh olaya');
+    assert.equal(nameFromUrl('https://www.marriott.com/en-us/hotels/dxbjw-jw-marriott-marquis-hotel-dubai/overview/'), 'jw marriott marquis hotel dubai');
+    assert.equal(nameFromUrl('https://www.shangri-la.com/jeddah/shangrila/'), 'shangri la jeddah');
+    assert.equal(cleanTitle('Overview of Khalidiya Palace Rayhaan by Rotana, Abu Dhabi'), 'Khalidiya Palace Rayhaan by Rotana, Abu Dhabi');
+    assert.equal(cleanTitle('Inicio'), null);
+    assert.equal(cleanTitle('Hotel in Manama, Bahrain Harbour'), null);
+    assert.equal(hotelNameFromHtml('<script type="application/ld+json">{"@graph":[{"@type":"Hotel","name":"Charthouse","address":{"addressLocality":"Manama"}}]}</script><title>Home</title>'), 'Charthouse Manama');
+});

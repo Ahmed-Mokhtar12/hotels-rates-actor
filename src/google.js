@@ -19,7 +19,10 @@ export function parseGooglePage(html) {
     if (/consent\.google\./i.test(html.slice(0, 5000)) && !/Nightly base price/.test(html)) return { status: 'consent', offers: [] };
     const dd = (html.match(/data-default-days="([^"]+)"/) || [])[1];
     const tk = htmlToTokens(html);
-    const entityName = (tk.find((x) => /^Open .+ in a new tab\.$/.test(x)) || '').replace(/^Open (.+) in a new tab\.$/, '$1') || null;
+    const titleName = (html.match(/<title>(.*?) - Google (?:hotels|Hotel Search)<\/title>/) || [])[1];
+    const website = decode((html.match(/>Website<\/span><a[^>]*?href="(https?:\/\/[^"]+)"/) || [])[1] || '') || null;
+    const entityName0 = (tk.find((x) => /^Open .+ in a new tab\.$/.test(x)) || '').replace(/^Open (.+) in a new tab\.$/, '$1') || null;
+    const entityName = entityName0 || (/\/entity\//.test(html.slice(0, 3000)) || titleName ? (titleName && !/ Jan | Feb |hotels in /i.test(titleName) ? decode(titleName) : null) : null);
     const noRates = tk.includes('Call or visit website for rates and availability');
     const offers = []; const seen = new Set();
     for (let i = 0; i < tk.length; i++) {
@@ -37,5 +40,33 @@ export function parseGooglePage(html) {
         if (seen.has(key)) continue; seen.add(key);
         offers.push({ provider, official, nightlyBase: money(p[0]), nightlyInclTax: money(p[2]), stayTotalInclTax: money(p[3]), currencySymbol: p[0].replace(/[\d,.\s]/g, '') || null });
     }
-    return { status: offers.length ? 'ok' : (noRates ? 'no_rates_on_google' : 'no_prices'), dates: dd ? dd.split(',') : null, entityName, offers };
+    // Second layout (entity Prices tab): "<provider> | Official Site | [notes] | $a | $b | $c [| $d]" without column labels
+    const isMoney = (x) => /^[^\d\s]{0,4}\s?\d[\d,.]*$/.test(x);
+    for (let i = 0; i < tk.length; i++) {
+        if (!/^Official Site$/i.test(tk[i])) continue;
+        const provider = tk[i - 1];
+        if (offers.some((o) => o.official && o.provider === provider)) continue;
+        let j = i + 1; let guard = 0;
+        while (j < tk.length && !isMoney(tk[j]) && guard++ < 6) {
+            if (tk[j] === 'Nightly base price' || /^Visit site$|^Get price$/.test(tk[j])) break;
+            j++;
+        }
+        if (tk[j] === 'Nightly base price') continue; // handled by first layout
+        const p = []; while (j < tk.length && isMoney(tk[j]) && p.length < 4) p.push(tk[j++]);
+        let nb = null; let ni = null; let tot = null;
+        if (p.length === 4) { nb = money(p[0]); ni = money(p[2]); tot = money(p[3]); } else if (p.length === 3) { nb = money(p[0]); ni = money(p[1]); tot = money(p[2]); } else continue;
+        if (!(nb <= ni && tot >= ni * 0.95)) continue; // inconsistent block (e.g. member price mixed in) → skip, never guess
+        offers.push({ provider, official: true, nightlyBase: nb, nightlyInclTax: ni, stayTotalInclTax: tot, currencySymbol: p[0].replace(/[\d,.\s]/g, '') || null, layout: 'compact' });
+    }
+    return { status: offers.length ? 'ok' : (noRates ? 'no_rates_on_google' : 'no_prices'), dates: dd ? dd.split(',') : null, entityName, website, offers };
+}
+
+// Entity keys from a search page, in page order (first = top match / detail panel).
+export function entityKeys(html) {
+    const out = []; const re = /\/travel\/hotels\/entity\/([A-Za-z0-9_-]{10,})/g; let m;
+    while ((m = re.exec(html)) && out.length < 30) if (!out.includes(m[1])) out.push(m[1]);
+    return out;
+}
+export function entityPricesUrl(key, { checkIn, checkOut, adults = 2, currency = 'USD', gl = 'ae' }) {
+    return `https://www.google.com/travel/hotels/entity/${key}/prices?hl=en&gl=${gl}&curr=${currency}&ts=${buildTs({ checkIn, checkOut, adults, currency })}`;
 }
