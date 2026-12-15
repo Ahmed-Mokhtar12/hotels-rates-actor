@@ -88,16 +88,17 @@ async function discover(urls) {
 
 async function google(q) {
     // q = "Hotel Name, City|YYYY-MM-DD|nights"
-    const [name, checkIn, nights = '1'] = q.split('|');
+    const [name, checkIn = '2027-01-08', nights = '1'] = q.startsWith('http') ? [q] : q.split('|');
     const out = new Date(new Date(checkIn).getTime() + Number(nights) * 864e5).toISOString().slice(0, 10);
-    const url = `https://www.google.com/travel/search?q=${encodeURIComponent(name)}&hl=en&gl=ae&curr=USD&checkin=${checkIn}&checkout=${out}&adults=2`;
+    const url = q.startsWith('http') ? q : `https://www.google.com/travel/search?q=${encodeURIComponent(name)}&hl=en&gl=ae&curr=USD&checkin=${checkIn}&checkout=${out}&adults=2`;
     const r = await get(url);
     const sorry = /\/sorry\/|unusual traffic/i.test(r.finalUrl + r.text.slice(0, 5000));
     const consent = /consent\.google\./i.test(r.finalUrl);
     const official = (r.text.match(/Official site/gi) || []).length;
+    const defaultDays = (r.text.match(/data-default-days="([^"]+)"/) || [])[1] || null;
     const prices = (r.text.match(/(US\$|\$)\s?\d[\d,]*/g) || []).slice(0, 10);
     await kv.setValue(`g_${keyOf(name)}`, r.text, { contentType: 'text/html' });
-    await Actor.pushData({ mode, q, url, status: r.status, finalUrl: r.finalUrl, sorry, consent, officialMentions: official, prices, bytes: r.text.length, ms: r.ms, error: r.error || null });
+    await Actor.pushData({ mode, q, url, status: r.status, finalUrl: r.finalUrl, sorry, consent, officialMentions: official, defaultDays, prices, bytes: r.text.length, ms: r.ms, error: r.error || null });
 }
 
 

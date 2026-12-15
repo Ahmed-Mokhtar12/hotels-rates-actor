@@ -1,0 +1,10 @@
+{
+  "actorSpecification": 1,
+  "fields": {},
+  "views": {
+    "rates": { "title": "Rates", "transformation": { "fields": ["rowType", "hotelName", "source", "engine", "provider", "roomName", "ratePlan", "priceBeforeTax", "taxesAndFees", "priceTotalInclTax", "currencyReturned", "checkIn", "checkOut", "adults", "roomsLeft", "bookingUrl"] },
+      "display": { "component": "table" } },
+    "summary": { "title": "Hotel summary", "transformation": { "fields": ["rowType", "hotelName", "engine", "directStatus", "googleStatus", "lowestDirect", "lowestDirectCurrency", "googleOfficial", "otaMin", "otaMinProvider", "parityDiff", "charged"] },
+      "display": { "component": "table" } }
+  }
+}

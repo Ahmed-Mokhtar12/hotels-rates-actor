@@ -1,0 +1,35 @@
+// Plain HTTP client (adapted from hotels-reviews-actor). No stealth/impersonation/CAPTCHA.
+// Apify DATACENTER proxy on every request when available; per-host min delay; 1 attempt (503 → 1 retry after 2s).
+import { Actor } from 'apify';
+import { ProxyAgent } from 'undici';
+
+export class BlockedError extends Error { constructor(msg, status) { super(msg); this.name = 'BlockedError'; this.status = status; } }
+export const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const BLOCK_STATUS = new Set([401, 403, 405, 429, 430]);
+const WAF = /captcha-delivery|cf-chl|challenge-platform|_Incapsula_|px-captcha|The request could not be satisfied/i;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export async function createHttp({ useProxy = true, minDelayMs = 400 } = {}) {
+    let proxyConfig = null;
+    if (useProxy) { try { proxyConfig = await Actor.createProxyConfiguration({ groups: ['AUTO'] }); } catch { proxyConfig = null; } }
+    const lastByHost = new Map(); let session = 0;
+    async function request(url, { method = 'GET', headers = {}, body, timeoutMs = 30000, allow404 = false } = {}) {
+        const host = new URL(url).host;
+        const wait = (lastByHost.get(host) || 0) + minDelayMs - Date.now(); if (wait > 0) await sleep(wait);
+        lastByHost.set(host, Date.now());
+        for (let attempt = 0; attempt < 2; attempt++) {
+            const dispatcher = proxyConfig ? new ProxyAgent(await proxyConfig.newUrl(`s${++session}`)) : undefined;
+            const res = await fetch(url, { method, dispatcher, body, redirect: 'follow', signal: AbortSignal.timeout(timeoutMs),
+                headers: { 'user-agent': UA, 'accept-language': 'en-US,en;q=0.9', accept: '*/*', ...headers } });
+            const text = await res.text();
+            if (res.status === 503 && attempt === 0) { await sleep(2000); continue; }
+            if (BLOCK_STATUS.has(res.status) || res.status === 503 || WAF.test(text.slice(0, 5000))) throw new BlockedError(`${host} returned ${res.status}`, res.status);
+            if (res.status === 404 && allow404) return { status: 404, text, data: null, url: res.url };
+            if (res.status >= 400) throw new Error(`${host} HTTP ${res.status}`);
+            let data = null; try { data = JSON.parse(text); } catch { /* html */ }
+            return { status: res.status, text, data, url: res.url };
+        }
+        throw new BlockedError(`${host} 503`, 503);
+    }
+    return { request, hasProxy: !!proxyConfig };
+}

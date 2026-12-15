@@ -1,10 +1,14 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
-Updated: 2026-12-14
+Updated: 2026-12-15
 
-- Phase: Phase 0 DONE (15 Dec). Waiting Ahmed on MVP shape (Google-first recommended).
-- Done: repo skeleton, docs/RESEARCH.md, docs/PLAN.md v0.4 (Step 1 approved by Ahmed; steps 2-4 + critic), probe/ actor (detect/discover/google).
-- Next: Phase 0 probe actor on Apify (DC proxy, plain HTTP), ~$1 budget.
-- Env: api.apify.com + token OK (14 Dec). Engine hosts blocked from container → all probing runs on Apify.
-- Blockers: none; decision on MVP shape pending.
-- Apify spend: ≈$0.15 / cap $10 (Phase 0).
-- Sister repo: hotels-reviews-actor has no STATUS.md / SHARED.md yet (read CONTRACT.md, http.js, schema.js).
+- Phase: P1 MVP built + tested privately (Apify actor `hotels-direct-rates`, private). Next: P3 pricing + P4 publish (needs Ahmed OK).
+- MVP shape (Ahmed 15 Dec): Google official-site price primary + Cloudbeds / SiteMinder direct (1 try, then Google).
+- Done:
+  - P0 probes (docs/P0-RESULTS.md), probe/ actor.
+  - src/: http (DC proxy, per-host delay), schema, gts (Google `ts` dates param), google parser (official + OTA + entity check), engines cloudbeds + siteminder, detect, main (PPE `hotel-stay`, KV dedupe, charge-limit stop).
+  - Tests: 9/9 (node --test test/*.test.js), fixtures from real P0/P1 responses.
+- P1 results (30 GCC hotels, 2 nights, Feb 2027): Google official price 11/30, OTA min 21/30, no /sorry; `no_rates_on_google` 4 (hotel not on Google prices), `no_prices` 5.
+  Direct: Cloudbeds/SiteMinder priced when not 403 (~20-30% on DC IPs).
+- Cost: ~0.0035 CU per 30 hotels → ~0.12 CU/1K hotel-stays (+ tiny storage). Far under $1.5/1K target.
+- Known gaps: Google price is adults-only; Cloudbeds prices are base (taxes not itemized) in hotel currency; fuzzy entity match (token overlap ≥0.5) can accept rebrands (e.g. Yas Hotel → W Abu Dhabi).
+- Apify spend: ≈$0.17 / cap $10.
