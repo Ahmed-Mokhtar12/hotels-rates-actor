@@ -4,11 +4,12 @@ import { createHttp, BlockedError } from './http.js';
 import { makeRate, makeSummary, makeError } from './schema.js';
 import { detect, targetFromUrl, SUPPORTED, nameFromUrl, siteKey } from './detect.js';
 import { googleUrl, parseGooglePage, entityKeys, entityPricesUrl } from './google.js';
+import { resolveChains, chainOf, listFromSearch, chainQueries, CHAINS } from './chains.js';
 
 await Actor.init();
 const input = (await Actor.getInput()) || {};
 const {
-    hotels = [], checkIn, nights = 1, adults = 2, childrenAges = [], currency = 'USD',
+    hotels = [], chains = [], locations = [], maxHotelsPerChainLocation = 30, brandsPerChain = 6, checkIn, nights = 1, adults = 2, childrenAges = [], currency = 'USD',
     includeGoogle = true, googleMode = 'fallback', googleCountry = 'ae', maxConcurrency = 5, useProxy = true, debugSaveHtml = false,
 } = input;
 if (!checkIn || !/^\d{4}-\d{2}-\d{2}$/.test(checkIn)) throw new Error('checkIn (YYYY-MM-DD) is required');
@@ -135,6 +136,7 @@ async function processHotel(raw) {
     if (officialIncl != null && sum.otaMin != null) sum.parityDiff = officialIncl - sum.otaMin;
     else sum.parityNote = 'needs official and OTA price in same currency incl. tax';
     sum.hotelName = hotelName;
+    sum.chain = chainOf(sum.googleEntityName || hotelName);
 
     // 3) Charge: 1 event per hotel-stay with ≥1 priced rate; dedupe across retries/resurrects
     const priced = out.some((r) => r.rowType === 'rate' && (r.priceTotalInclTax ?? r.priceBeforeTax) > 0);
@@ -148,13 +150,113 @@ async function processHotel(raw) {
     await Actor.pushData([...out, makeSummary(sum)]);
 }
 
-const list = hotels.filter(Boolean);
-log.info(`hotels=${list.length} stay=${checkIn}..${checkOut} adults=${adults} children=${childrenAges.length} google=${includeGoogle}/${googleMode} proxy=${http.hasProxy}`);
-let i = 0;
-await Promise.all(Array.from({ length: Math.min(maxConcurrency, list.length) }, async () => {
-    while (i < list.length && !stopAll) {
-        const h = list[i++];
-        try { await processHotel(h); } catch (e) { log.exception(e, `hotel failed: ${JSON.stringify(h)}`); await Actor.pushData(makeError({ hotelKey: String(h), input: String(h), checkIn, code: 'error', message: e.message })); }
+// ---- Chain mode: chain(s) × location(s) → all chain hotels on Google → brand.com ("Official Site") price per hotel
+const chainName = Object.fromEntries(CHAINS.map((c) => [c.id, c.name]));
+const gstats = { req: 0, sorry: 0 };
+async function gget(url) {
+    if (gstats.req >= 50 && gstats.sorry / gstats.req > 0.02) throw new BlockedError('google rate of blocks above 2%, stopping', 429);
+    gstats.req++;
+    for (let attempt = 0; ; attempt++) {
+        try { return await http.request(url, { headers: { accept: 'text/html,application/xhtml+xml' }, timeoutMs: 60000 }); }
+        catch (e) {
+            if (e instanceof BlockedError) { gstats.sorry++; throw e; }
+            if (attempt === 0 && /timeout|aborted|fetch failed|ECONNRESET/i.test(e.message)) continue; // one normal retry on network timeout
+            throw e;
+        }
     }
-}));
+}
+async function enumerateChainHotels(chainList, locs) {
+    const found = new Map(); const jobs = [];
+    for (const c of chainList) for (const loc of locs) for (const q of chainQueries(c, loc, brandsPerChain)) jobs.push({ c, loc, q });
+    const perCL = new Map(); let j = 0;
+    await Promise.all(Array.from({ length: Math.min(maxConcurrency, jobs.length) }, async () => {
+        while (j < jobs.length && !stopAll) {
+            const { c, loc, q } = jobs[j++];
+            if (j % 50 === 0) log.info(`chain mode: searched ${j}/${jobs.length}, hotels so far ${found.size}`);
+            const k = `${c.id}|${loc}`;
+            if ((perCL.get(k) || 0) >= maxHotelsPerChainLocation) continue;
+            try {
+                const g = await gget(googleUrl({ query: q, checkIn, checkOut, adults, currency, gl: googleCountry }));
+                if (/\/sorry\/|unusual traffic/i.test(g.text.slice(0, 20000))) { gstats.sorry++; continue; }
+                for (const h of listFromSearch(g.text)) {
+                    if (!c.re.test(h.name) || found.has(h.key)) continue; // name must carry one of this chain's brands
+                    if ((perCL.get(k) || 0) >= maxHotelsPerChainLocation) break;
+                    found.set(h.key, { ...h, chain: c.id, location: loc }); perCL.set(k, (perCL.get(k) || 0) + 1);
+                }
+            } catch (e) { log.warning(`search "${q}": ${e.message}`); if (e instanceof BlockedError && /above 2%/.test(e.message)) stopAll = true; }
+        }
+    }));
+    log.info(`chain mode: ${found.size} hotels found (${[...perCL].map(([k, n]) => `${k}=${n}`).join(', ')})`);
+    for (const c of chainList) for (const loc of locs) if (!perCL.get(`${c.id}|${loc}`)) {
+        await Actor.pushData(makeError({ hotelKey: `${c.id}|${loc}`.toLowerCase(), input: `${c.name} @ ${loc}`, checkIn, code: 'chain_not_found_on_google', message: `No ${c.name} hotels found on Google for "${loc}"` }));
+    }
+    return [...found.values()];
+}
+
+async function processChainHotel(h) {
+    const hotelKey = `google:${h.key}`;
+    const base = { hotelKey, checkIn, checkOut, nights, adults, children: 0, currencyRequested: currency, chain: h.chain };
+    const sum = { hotelKey, input: `${chainName[h.chain]} @ ${h.location}`, hotelName: h.name, chain: h.chain, chainName: chainName[h.chain], location: h.location, googleEntityKey: h.key,
+        checkIn, checkOut, adults, children: 0, directStatus: 'not_attempted', googleStatus: 'not_attempted', parityNote: null };
+    const out = [];
+    try {
+        const url = entityPricesUrl(h.key, { checkIn, checkOut, adults, currency, gl: googleCountry });
+        const p = parseGooglePage((await gget(url)).text);
+        sum.googleEntityName = p.entityName || h.name; sum.website = p.website;
+        const datesOk = !p.dates || (p.dates[0] === checkIn && p.dates[1] === checkOut);
+        if (p.status !== 'ok') sum.googleStatus = p.status;
+        else if (!datesOk) sum.googleStatus = 'date_mismatch';
+        else {
+            const off = p.offers.filter((o) => o.official); const ota = p.offers.filter((o) => !o.official);
+            sum.googleStatus = off.length ? 'ok' : 'no_official_price'; sum.googleCurrency = currency;
+            if (ota.length) { const m = ota.reduce((a, b) => (a.stayTotalInclTax <= b.stayTotalInclTax ? a : b)); sum.otaMin = m.stayTotalInclTax; sum.otaMinProvider = m.provider; }
+            if (off.length) {
+                const o = off.reduce((a, b) => (a.stayTotalInclTax <= b.stayTotalInclTax ? a : b));
+                sum.googleOfficial = o.stayTotalInclTax; sum.googleOfficialProvider = o.provider;
+                out.push(makeRate({ ...base, hotelName: sum.googleEntityName, source: 'google_official', engine: 'google', provider: o.provider,
+                    priceBeforeTax: o.nightlyBase != null ? o.nightlyBase * nights : null, taxesAndFees: o.nightlyBase != null ? o.stayTotalInclTax - o.nightlyBase * nights : null,
+                    priceTotalInclTax: o.stayTotalInclTax, pricePerNightInclTax: o.nightlyInclTax, currencyReturned: currency, bookingUrl: url }));
+            }
+        }
+    } catch (e) {
+        sum.googleStatus = e instanceof BlockedError ? 'blocked' : 'error';
+        out.push(makeError({ hotelKey, input: sum.input, checkIn, code: e instanceof BlockedError ? 'google_blocked' : 'google_error', message: e.message }));
+    }
+    if (sum.googleOfficial != null && sum.otaMin != null) sum.parityDiff = sum.googleOfficial - sum.otaMin;
+    else sum.parityNote = 'needs official and OTA price in same currency incl. tax';
+    const priced = out.some((r) => r.rowType === 'rate' && r.priceTotalInclTax > 0);
+    const chargeKey = `${hotelKey}|${checkIn}|${nights}|${adults}|`;
+    if (priced && !charged[chargeKey]) {
+        const res = await Actor.charge({ eventName: 'hotel-stay' }).catch((e) => { log.warning(`charge failed: ${e.message}`); return null; });
+        charged[chargeKey] = true; await Actor.setValue('CHARGED', charged);
+        if (res?.eventChargeLimitReached) { stopAll = true; log.info('Charge limit reached, stopping.'); }
+    }
+    sum.charged = priced;
+    await Actor.pushData([...out, makeSummary(sum)]);
+}
+
+async function runPool(items, fn) {
+    let i = 0;
+    await Promise.all(Array.from({ length: Math.min(maxConcurrency, items.length) }, async () => {
+        while (i < items.length && !stopAll) {
+            const h = items[i++];
+            try { await fn(h); } catch (e) { log.exception(e, `item failed: ${JSON.stringify(h)}`); await Actor.pushData(makeError({ hotelKey: String(h.key || h), input: String(h.name || h), checkIn, code: 'error', message: e.message })); }
+        }
+    }));
+}
+
+const list = hotels.filter(Boolean);
+const locs = locations.map((x) => String(x).trim()).filter(Boolean);
+const wantChains = chains.filter(Boolean).length > 0 || locs.length > 0;
+if (!list.length && !wantChains) throw new Error('Give "hotels", or "chains" + "locations".');
+if (wantChains && !locs.length) throw new Error('Chain mode needs "locations" (e.g. ["Dubai", "Riyadh"]).');
+const chainList = wantChains ? resolveChains(chains) : [];
+log.info(`hotels=${list.length} chains=${chainList.map((c) => c.id).join(',') || '-'} locations=${locs.join('|') || '-'} stay=${checkIn}..${checkOut} adults=${adults} children=${childrenAges.length} google=${includeGoogle}/${googleMode} proxy=${http.hasProxy}`);
+if (list.length) await runPool(list, processHotel);
+if (wantChains && !stopAll) {
+    if (childrenAges.length) log.warning('Chain mode uses Google prices: adults only, children ignored.');
+    const chainHotels = await enumerateChainHotels(chainList, locs);
+    await runPool(chainHotels, processChainHotel);
+}
+log.info(`google requests=${gstats.req} blocked=${gstats.sorry}`);
 await Actor.exit();

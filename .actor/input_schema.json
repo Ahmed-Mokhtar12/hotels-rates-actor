@@ -7,11 +7,110 @@
             "title": "Hotels",
             "type": "array",
             "editor": "stringList",
-            "description": "Hotel website URL, booking-engine URL (Cloudbeds / SiteMinder direct-book), or 'Hotel name, City'. Tip: add the hotel name after a URL for best Google matching: 'https://hotel.com | Hotel Name City'.",
+            "description": "Single hotels: website URL, booking-engine URL (Cloudbeds / SiteMinder direct-book), or 'Hotel name, City'. Optional when using chain mode.",
             "prefill": [
-                "Pulitzer Amsterdam",
-                "https://direct-book.com/properties/modernhoteldirect"
+                "Pulitzer Amsterdam"
             ]
+        },
+        "chains": {
+            "title": "Hotel chains (chain mode)",
+            "type": "array",
+            "editor": "select",
+            "items": {
+                "type": "string",
+                "enum": [
+                    "all",
+                    "marriott",
+                    "hilton",
+                    "ihg",
+                    "hyatt",
+                    "accor",
+                    "jumeirah",
+                    "rotana",
+                    "fourseasons",
+                    "wyndham",
+                    "radisson",
+                    "minor",
+                    "kempinski",
+                    "shangrila",
+                    "millennium",
+                    "mandarin",
+                    "rosewood",
+                    "emaar",
+                    "melia",
+                    "bestwestern",
+                    "choice",
+                    "ihcl",
+                    "kerzner",
+                    "langham",
+                    "dusit",
+                    "oberoi",
+                    "aman",
+                    "peninsula",
+                    "barcelo"
+                ],
+                "enumTitles": [
+                    "All big chains",
+                    "Marriott International",
+                    "Hilton",
+                    "IHG Hotels & Resorts",
+                    "Hyatt",
+                    "Accor",
+                    "Jumeirah",
+                    "Rotana",
+                    "Four Seasons",
+                    "Wyndham",
+                    "Radisson Hotel Group",
+                    "Minor Hotels",
+                    "Kempinski",
+                    "Shangri-La Group",
+                    "Millennium Hotels",
+                    "Mandarin Oriental",
+                    "Rosewood Hotel Group",
+                    "Emaar Hospitality",
+                    "Meliá Hotels",
+                    "Best Western Hotels",
+                    "Choice Hotels",
+                    "IHCL (Taj)",
+                    "Kerzner (Atlantis, One&Only)",
+                    "Langham Hospitality",
+                    "Dusit",
+                    "Oberoi",
+                    "Aman",
+                    "Peninsula Hotels",
+                    "Barceló"
+                ]
+            },
+            "description": "Chain mode: pick chains (or All). Every hotel of these chains found on Google in each location gets its brand.com (Official Site) price. Needs Locations.",
+            "prefill": [
+                "marriott",
+                "hilton"
+            ]
+        },
+        "locations": {
+            "title": "Locations (chain mode)",
+            "type": "array",
+            "editor": "stringList",
+            "description": "Cities or areas, e.g. Dubai, Riyadh, London.",
+            "prefill": [
+                "Dubai"
+            ]
+        },
+        "maxHotelsPerChainLocation": {
+            "title": "Max hotels per chain per location",
+            "type": "integer",
+            "default": 30,
+            "minimum": 1,
+            "maximum": 200,
+            "description": "Cap per chain × location."
+        },
+        "brandsPerChain": {
+            "title": "Brands searched per chain",
+            "type": "integer",
+            "default": 6,
+            "minimum": 1,
+            "maximum": 25,
+            "description": "How many sub-brands to search per chain (e.g. Marriott: Marriott, JW Marriott, Ritz-Carlton, St. Regis, W, Westin…). More = more hotels found, slower."
         },
         "checkIn": {
             "title": "Check-in date",
@@ -89,7 +188,6 @@
         }
     },
     "required": [
-        "hotels",
         "checkIn"
     ]
 }

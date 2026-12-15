@@ -1,0 +1,90 @@
+// Big hotel chains: brand → parent chain table, Google list parsing, classification.
+// Brand prices come from Google Hotels "Official Site" offers (the chain's own brand.com price). No chain sites are hit.
+
+// q: brand search phrases (used as `${q} ${city}`), re: brand regex on hotel name.
+export const CHAINS = [
+    { id: 'marriott', name: 'Marriott International', q: ['Marriott', 'JW Marriott', 'Ritz-Carlton', 'St. Regis', 'W Hotel', 'Westin', 'Sheraton', 'Le Meridien', 'EDITION hotel', 'Courtyard by Marriott', 'Four Points by Sheraton', 'Aloft', 'Renaissance hotel', 'Luxury Collection hotel', 'Autograph Collection', 'Element by Westin', 'Residence Inn', 'Moxy', 'Bulgari hotel', 'Fairfield by Marriott', 'Delta Hotels', 'Tribute Portfolio'],
+        re: /marriott|ritz-?carlton|st\.? regis|\bw (hotel|dubai|abu dhabi|doha|riyadh|london|muscat)|^w |westin|sheraton|m[eé]ridien|\bjw\b|edition|courtyard|four points|aloft|renaissance|bulgari|luxury collection|autograph collection|element |residence inn|fairfield|moxy|delta hotels|protea|tribute portfolio|gaylord|al maha|design hotels/i },
+    { id: 'hilton', name: 'Hilton', q: ['Hilton', 'Conrad', 'Waldorf Astoria', 'DoubleTree by Hilton', 'Hilton Garden Inn', 'Hampton by Hilton', 'Curio Collection', 'Canopy by Hilton', 'LXR hotel', 'Tapestry Collection', 'Embassy Suites', 'Homewood Suites'],
+        re: /hilton|conrad|waldorf|doubletree|hampton|embassy suites|curio collection|canopy by|\blxr\b|tapestry collection|homewood|home2|tempo by|motto by|signia/i },
+    { id: 'ihg', name: 'IHG Hotels & Resorts', q: ['InterContinental', 'Crowne Plaza', 'Holiday Inn', 'Holiday Inn Express', 'Hotel Indigo', 'Kimpton', 'voco', 'Staybridge Suites', 'Six Senses', 'Regent hotel', 'Vignette Collection', 'EVEN Hotel'],
+        re: /intercontinental|crowne plaza|holiday inn|hotel indigo|kimpton|staybridge|\bvoco\b|six senses|regent |vignette collection|hualuxe|even hotel|candlewood|avid hotel|atwell|garner/i },
+    { id: 'hyatt', name: 'Hyatt', q: ['Hyatt', 'Park Hyatt', 'Grand Hyatt', 'Hyatt Regency', 'Andaz', 'Hyatt Place', 'Hyatt Centric', 'Alila', 'Thompson hotel'],
+        re: /hyatt|andaz|alila|thompson |caption by|zoetry|dreams |secrets |\bjdv\b/i },
+    { id: 'accor', name: 'Accor', q: ['Sofitel', 'Novotel', 'ibis', 'Pullman', 'Mercure', 'Fairmont', 'Raffles', 'Swissotel', 'Movenpick', 'MGallery', 'Adagio', 'Rixos', 'SO/ hotel', 'Banyan Tree', 'Mondrian', 'SLS hotel', '25hours', 'Mama Shelter', 'TRIBE hotel', 'Grand Mercure', 'Delano'],
+        re: /sofitel|novotel|\bibis\b|pullman|mercure|fairmont|raffles|swiss[oô]tel|m[oö]venpick|mgallery|adagio|rixos|\bso\/|mama shelter|25hours|\btribe\b|mantis|\bsls\b|delano|mondrian|orient express|peppers|jo&joe|greet|faena|banyan tree|angsana|garrya/i },
+    { id: 'jumeirah', name: 'Jumeirah', q: ['Jumeirah', 'Burj Al Arab Jumeirah', 'Madinat Jumeirah', 'Jumeirah Emirates Towers', 'Jumeirah Zabeel Saray', 'Jumeirah Creekside', 'Jumeirah Beach Hotel', 'Jumeirah Al Naseem'], re: /^jumeirah |burj al arab|madinat jumeirah|dar al masyaf|^al qasr|mina a'?salam/i },
+    { id: 'rotana', name: 'Rotana', q: ['Rotana', 'Centro by Rotana', 'Arjaan by Rotana', 'Edge by Rotana'], re: /rotana|\bcentro\b|arjaan/i },
+    { id: 'fourseasons', name: 'Four Seasons', q: ['Four Seasons', 'Four Seasons hotel', 'Four Seasons resort'], re: /four seasons/i },
+    { id: 'wyndham', name: 'Wyndham', q: ['Wyndham', 'Ramada', 'Days Inn', 'TRYP by Wyndham', 'La Quinta', 'Super 8', 'Dazzler', 'Registry Collection'],
+        re: /wyndham|ramada|days inn|super 8|la quinta|\btryp\b|dazzler|registry collection|baymont|microtel|howard johnson|wingate|hawthorn|travelodge by wyndham/i },
+    { id: 'radisson', name: 'Radisson Hotel Group', q: ['Radisson', 'Radisson Blu', 'Radisson Collection', 'Park Inn by Radisson', "art'otel"], re: /radisson|park inn|country inn|art'?otel|prize by radisson/i },
+    { id: 'minor', name: 'Minor Hotels', q: ['Anantara', 'Avani', 'NH Collection', 'NH Hotel', 'Tivoli hotel', 'nhow'], re: /anantara|avani|\bnh (hotel|collection)|^nh |tivoli|\bnhow\b|oaks hotel|elewana/i },
+    { id: 'kempinski', name: 'Kempinski', q: ['Kempinski', 'Kempinski hotel'], re: /kempinski/i },
+    { id: 'shangrila', name: 'Shangri-La Group', q: ['Shangri-La', 'Kerry Hotel', 'Traders Hotel', 'JEN by Shangri-La'], re: /shangri-?la|kerry hotel|traders hotel|jen by/i },
+    { id: 'millennium', name: 'Millennium Hotels', q: ['Millennium hotel', 'Grand Millennium', 'Copthorne', 'M Social'], re: /millennium|copthorne|m social|leng'?s/i },
+    { id: 'mandarin', name: 'Mandarin Oriental', q: ['Mandarin Oriental', 'Mandarin Oriental hotel'], re: /mandarin oriental/i },
+    { id: 'rosewood', name: 'Rosewood Hotel Group', q: ['Rosewood', 'Rosewood hotel', 'KHOS hotel'], re: /rosewood|\bkhos\b/i },
+    { id: 'emaar', name: 'Emaar Hospitality', q: ['Address Hotel', 'Vida Hotel', 'Rove Hotel', 'Palace Downtown', 'Armani Hotel'], re: /^address |\baddress (downtown|boulevard|sky view|dubai|beach|creek|montgomerie|grand|fountain|residences)|vida (downtown|emirates|creek|dubai|marina|umm)|^rove |palace downtown|armani hotel/i },
+    { id: 'melia', name: 'Meliá Hotels', q: ['Melia', 'ME by Melia', 'INNSiDE by Melia', 'Gran Melia', 'Paradisus'], re: /meli[aá]|\bme (dubai|london|by)|innside|paradisus/i },
+    { id: 'bestwestern', name: 'Best Western Hotels', q: ['Best Western', 'Best Western Plus', 'Best Western Premier', 'Sure Hotel', 'Aiden by Best Western', 'WorldHotels'], re: /best western|\baiden\b|sure hotel|worldhotels/i },
+    { id: 'choice', name: 'Choice Hotels', q: ['Comfort Inn', 'Quality Inn', 'Clarion', 'Cambria', 'Ascend Hotel Collection', 'Sleep Inn'], re: /comfort (inn|suites|hotel)|quality (inn|suites|hotel)|clarion|cambria|ascend|sleep inn|econo lodge|mainstay|suburban studios/i },
+    { id: 'ihcl', name: 'IHCL (Taj)', q: ['Taj hotel', 'Vivanta', 'SeleQtions', 'Ginger hotel'], re: /\btaj\b|vivanta|seleqtions|ginger /i },
+    { id: 'kerzner', name: 'Kerzner (Atlantis, One&Only)', q: ['Atlantis', 'One&Only', 'SIRO'], re: /atlantis|one ?& ?only|\bsiro\b/i },
+    { id: 'langham', name: 'Langham Hospitality', q: ['The Langham', 'Langham', 'Cordis hotel'], re: /langham|cordis/i },
+    { id: 'dusit', name: 'Dusit', q: ['Dusit Thani', 'Dusit D2', 'Dusit Princess'], re: /dusit/i },
+    { id: 'oberoi', name: 'Oberoi', q: ['The Oberoi', 'Oberoi', 'Trident hotel'], re: /oberoi|trident (hotel|hyderabad|mumbai|bhubaneswar|agra|udaipur|cochin|chennai|gurgaon|jaipur)/i },
+    { id: 'aman', name: 'Aman', q: ['Aman', 'Aman resort', 'Janu hotel'], re: /^aman|\baman (new york|tokyo|venice|kyoto|resort)|amangiri|amanpuri|janu /i },
+    { id: 'peninsula', name: 'Peninsula Hotels', q: ['The Peninsula', 'Peninsula hotel'], re: /the peninsula|peninsula (london|paris|hong kong|tokyo|new york|beverly|chicago|shanghai|beijing|bangkok|manila|istanbul)/i },
+    { id: 'barcelo', name: 'Barceló', q: ['Barcelo', 'Occidental hotel', 'Royal Hideaway'], re: /barcel[oó]|occidental |royal hideaway|allegro /i },
+    { id: 'hyattinclusive', name: 'Hyatt (same as hyatt)', alias: 'hyatt' },
+].filter((c) => !c.alias);
+
+export const CHAIN_IDS = CHAINS.map((c) => c.id);
+const byId = new Map(CHAINS.map((c) => [c.id, c]));
+const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+export function resolveChains(list) {
+    const want = (list || []).map((x) => String(x).trim()).filter(Boolean);
+    if (!want.length || want.some((x) => /^all$/i.test(x))) return CHAINS;
+    const out = [];
+    for (const w of want) {
+        const n = norm(w);
+        const c = byId.get(w.toLowerCase()) || CHAINS.find((x) => norm(x.name) === n || norm(x.name).startsWith(n) || x.q.some((b) => norm(b) === n));
+        if (c && !out.includes(c)) out.push(c);
+        else if (!c) throw new Error(`Unknown chain "${w}". Use one of: ${CHAIN_IDS.join(', ')} or "all".`);
+    }
+    return out;
+}
+
+// Which chain a hotel name belongs to (first match in table order; Marriott/Hilton etc. before generic words).
+export function chainOf(name) {
+    if (!name) return null;
+    for (const c of CHAINS) if (c.re.test(name)) return c.id;
+    return null;
+}
+
+const decode = (s) => s.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
+
+const own = (s) => JSON.parse(JSON.stringify(s));
+
+// Hotels on a Google Hotels list page: [{key, name}] in page order.
+export function listFromSearch(html) {
+    const out = []; const seen = new Set();
+    const re = /\/travel\/hotels\/entity\/([A-Za-z0-9_-]{10,})/g; let m;
+    while ((m = re.exec(html))) {
+        const key = m[1]; if (seen.has(key)) continue;
+        const seg = html.slice(Math.max(0, m.index - 1500), m.index);
+        const labels = [...seg.matchAll(/aria-label="([^"]{3,120})"/g)].map((x) => decode(x[1]));
+        const lab = labels.filter((x) => !/^(Prices|Reviews|Photos|Overview|About|Location|Save|Share|More options|Toggle|Close|Back|Previous|Next|Clear|Sort|Filter|Map)\b/i.test(x));
+        const name = lab.length ? lab[lab.length - 1].replace(/^Open (.+) in a new tab\.$/, '$1') : null;
+        if (!name) continue;
+        seen.add(key); out.push({ key: own(key), name: own(name) }); // copy: sliced strings would keep the whole page in memory
+    }
+    return out;
+}
+
+// Search phrases for a chain in a location; main brand first.
+export function chainQueries(chain, location, maxBrands = 6) {
+    return [`${chain.q[0]} hotels in ${location}`, ...chain.q.slice(0, maxBrands).map((b) => `${b} ${location}`)];
+}

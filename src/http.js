@@ -19,9 +19,12 @@ export async function createHttp({ useProxy = true, minDelayMs = 400 } = {}) {
         lastByHost.set(host, Date.now());
         for (let attempt = 0; attempt < 2; attempt++) {
             const dispatcher = proxyConfig ? new ProxyAgent(await proxyConfig.newUrl(`s${++session}`)) : undefined;
-            const res = await fetch(url, { method, dispatcher, body, redirect: 'follow', signal: AbortSignal.timeout(timeoutMs),
-                headers: { 'user-agent': UA, 'accept-language': 'en-US,en;q=0.9', accept: '*/*', ...headers } });
-            const text = await res.text();
+            let res; let text;
+            try {
+                res = await fetch(url, { method, dispatcher, body, redirect: 'follow', signal: AbortSignal.timeout(timeoutMs),
+                    headers: { 'user-agent': UA, 'accept-language': 'en-US,en;q=0.9', accept: '*/*', ...headers } });
+                text = await res.text();
+            } finally { dispatcher?.destroy().catch(() => {}); } // free sockets/buffers of the one-off proxy agent
             if (res.status === 503 && attempt === 0) { await sleep(2000); continue; }
             if (BLOCK_STATUS.has(res.status) || res.status === 503 || WAF.test(text.slice(0, 5000))) throw new BlockedError(`${host} returned ${res.status}`, res.status);
             if (res.status === 404 && allow404) return { status: 404, text, data: null, url: res.url };

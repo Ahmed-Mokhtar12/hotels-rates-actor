@@ -12,7 +12,7 @@ You give it hotels as plain names, hotel website URLs or booking-engine URLs, pl
 | Cloudbeds booking engine | The hotel's public Cloudbeds booking page | Supported, may be blocked for some hotels |
 | SiteMinder (direct-book.com) | The hotel's public SiteMinder booking page | Supported, may be blocked for some hotels |
 | SynXis, D-EDGE, iHotelier/TravelClick, Profitroom, eZee, Mews | – | Not supported yet |
-| Chains' own sites (Marriott, Hilton, Accor, IHG, Hyatt…) | – | Use Google official-site price |
+| Big chains (Marriott, Hilton, IHG, Hyatt, Accor, Jumeirah, Rotana, Four Seasons, Wyndham, Radisson, Kempinski, Shangri-La, Emaar, Meliá… 28 chains) | Chain's own brand.com price as shown on Google Hotels ("Official Site") | Supported: **chain mode** |
 
 The Actor never logs in, never solves CAPTCHAs and never guesses. If a source blocks the request or the hotel is not on it, you get a free `error` row that says why.
 
@@ -27,6 +27,18 @@ The Actor never logs in, never solves CAPTCHAs and never guesses. If a source bl
 - **Hotel matching check.** The Google hotel must match the name you gave; if not, you get `hotel_mismatch` and no price.
 - **No currency conversion.** `currencyReturned` shows what the source returned. Direct engines may return the hotel's own currency.
 
+## Chain mode: every hotel of a chain in a city
+
+Pick chains (or **All**) and locations. The Actor finds every hotel of those chains on Google Hotels in each location (it searches each sub-brand, e.g. Marriott → JW Marriott, Ritz-Carlton, St. Regis, W, Westin, Sheraton…) and returns each hotel's **brand.com price** for your dates, plus the cheapest OTA and the parity gap. Each row has `chain`, `chainName` and `location`.
+
+```json
+{ "chains": ["marriott", "hilton", "jumeirah", "rotana"], "locations": ["Dubai", "Riyadh"], "checkIn": "2027-02-10", "nights": 2 }
+```
+
+Supported chains: Marriott, Hilton, IHG, Hyatt, Accor, Jumeirah, Rotana, Four Seasons, Wyndham, Radisson, Minor (Anantara, Avani, NH), Kempinski, Shangri-La, Millennium, Mandarin Oriental, Rosewood, Emaar (Address, Vida, Rove), Meliá, Best Western, Choice, IHCL (Taj), Kerzner (Atlantis, One&Only), Langham, Dusit, Oberoi, Aman, Peninsula, Barceló.
+
+Notes: the price is the chain's public (non-member) price as listed on Google; some hotels show only OTA prices on Google (`no_official_price`). Chain sites themselves are not scraped. Hotels not on Google, or a chain with no hotel in a location, give a free row that says so.
+
 ## Pricing
 
 Pay per event: **$4.00 per 1,000 hotel-stays with a price.** One hotel-stay = one hotel × one check-in date × one occupancy. You are charged only when at least one price is found for that stay. Sold out, blocked, not found and summary rows are free. Reading Google and a booking engine for the same hotel is still one event.
@@ -35,6 +47,7 @@ Pay per event: **$4.00 per 1,000 hotel-stays with a price.** One hotel-stay = on
 
 | Field | Description |
 |---|---|
+| `chains` / `locations` | Chain mode (see above). `maxHotelsPerChainLocation` (default 30) and `brandsPerChain` (default 6) control how wide the search is. |
 | `hotels` | Hotel names (`"Atlantis The Palm Dubai"`), hotel website URLs or Cloudbeds / direct-book.com URLs. Best accuracy: URL plus name, `"https://www.hotel.com | Hotel Name Dubai"`. |
 | `checkIn` | `YYYY-MM-DD`. |
 | `nights` | Default 1. |
