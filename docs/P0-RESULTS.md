@@ -1,5 +1,5 @@
-# Phase 0 results (draft) — 15 Dec 2026
-Probe actor: private `hotels-rates-probe` (h5ga0H4rgbY257otR). Apify DC proxy. Spend so far ≈ $0.13 of $1.5.
+# Phase 0 results — 15 Dec 2026
+Probe actor: private `hotels-rates-probe` (h5ga0H4rgbY257otR). Apify DC proxy. Total spend ≈ $0.15 of $1.5 (8 runs + builds).
 
 ## A) Detector over seed homepages
 - 155 desk-picked homepages: 67 × 200, 66 fetch failed (bad guessed domains / TLS), 19 × 403 WAF, 7 chain_own.
@@ -20,9 +20,21 @@ Probe actor: private `hotels-rates-probe` (h5ga0H4rgbY257otR). Apify DC proxy. S
 
 ## B) Plain-HTTP replay (25 hotels × 4 stays incl. child age 8)
 - Without the engine's own request headers: SynXis 401 "Principal not found", SiteMinder 403/400, Cloudbeds property id not parsed (fixed: id is in `cloudbeds.com/uploads/<id>/`).
-- Re-run with the headers the engines' own pages send (SynXis `context: BE`, `x-business-context: BE`, `activityid`) is PENDING Ahmed's decision.
+- Re-run with the engines' own page headers (approved by Ahmed 15 Dec), 1 attempt per call, DC proxy rotation:
+| Engine | priced | no_avail | blocked (403) | other | Pass rate |
+|---|---|---|---|---|---|
+| Cloudbeds (6 live hotels; 2 dead codes) | 7 | 0 | 17 | 8 × 404 dead | 29% of live calls |
+| SiteMinder direct-book (9 hotels) | 6 | 0 | 30 (CloudFront) | 0 | 17% |
+| SynXis (8 hotels) | 0 | 0 | 3 | 29 × 401 "Principal not found" | 0% (needs session bootstrap call; not found yet) |
+- Child case (2A+1 child age 8) returned priced rows on Cloudbeds + SiteMinder → occupancy params respected.
+- 403s are per-IP/WAF on DC IPs, random across dates → under our rules (no resi, no loops) these engines are **below the 80% bar**.
 
 ## C) Google Hotels (15 hotels, gl=ae, USD, check-in 2027-01-08)
 - 15/15 HTTP 200, 0 /sorry, 0 consent redirects from DC IPs.
 - "Official site" text on 10/15 pages; price strings present. Price-to-provider parsing still to do.
 - Verdict: Google fallback looks viable → strongest path today.
+
+## Decision input
+- No direct engine passes ≥80% on DC IPs today. Google official-site path passes (15/15 pages, no /sorry).
+- Recommended MVP: Google official-site price as primary source (`source=google_official`), plus opportunistic direct for Cloudbeds/SiteMinder (1 try, else Google). SynXis/D-EDGE/iHotelier/Profitroom/eZee = "not supported yet".
+- Competitor check needed next: kestrel/google-hotels-prices already sells `official_nightly` at $4/1K → our edge must be GCC focus, parity row, bundle with Reviews, monitoring.
