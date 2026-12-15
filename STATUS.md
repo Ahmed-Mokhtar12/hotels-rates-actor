@@ -1,6 +1,8 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2026-12-15
 
+- CHAIN MODE (15 Dec, Ahmed chose 'Google chain mode + open APIs'): branch claude/project-thread-zrkkbx. `chains` + `locations` input → every chain hotel on Google → brand.com official price. 28 chains. 3-date test: 80% of 1,073 chain hotels priced, 0 Google blocks (docs/CHAINS-RESULTS.md). On dev actor only; public update awaits Ahmed OK. Spend this step ≈ $0.33.
+
 - Phase: P4 PUBLISHED 15 Dec 2026: https://apify.com/digitlab-dubai/hotels-direct-rates (PPE $4/1K hotel-stay). Next: monitor first users, coverage (SynXis session, Google hit rate), date-range mode, bundle note in Reviews actor (needs sister-repo owner).
 - MVP shape (Ahmed 15 Dec): Google official-site price primary + Cloudbeds / SiteMinder direct (1 try, then Google).
 - Done:
@@ -12,4 +14,4 @@ Updated: 2026-12-15
 - Cost: ~0.0035 CU per 30 hotels → ~0.12 CU/1K hotel-stays (+ tiny storage). Far under $1.5/1K target.
 - Known gaps: Google price is adults-only; Cloudbeds prices are base (taxes not itemized) in hotel currency; fuzzy entity match (token overlap ≥0.5) can accept rebrands (e.g. Yas Hotel → W Abu Dhabi).
 - P0b (15 Dec, Ahmed ≤$1.5): docs/P0b-RESULTS.md. URL-flow official hit 41% → v3 ≈57% (63% best date), 65% with `url | name`. Ceiling ≈69% (Google official offer exists). SynXis browser not viable (~$0.01/hotel). Direct engines ≈0 on top GCC hotels. v3 PUBLISHED 15 Dec (Ahmed OK) as build 0.1.7; smoke 3/3 official prices.
-- Apify spend: ≈$0.36 / cap $10.
+- Apify spend: ≈$0.70 / cap $10.
