@@ -124,7 +124,7 @@ async function processHotel(raw) {
             }
             if (entityOk && p.entityName) hotelName = isUrl && !nameHint ? p.entityName : hotelName;
             const datesOk = !p.dates || (p.dates[0] === checkIn && p.dates[1] === checkOut);
-            sum.googleEntityName = p.entityName;
+            sum.googleEntityName = p.entityName; sum.googleEntityKey = entityCache.get(hotelKey) || null;
             if (p.status !== 'ok') sum.googleStatus = p.status;
             else if (!datesOk) sum.googleStatus = 'date_mismatch';
             else if (!entityOk) sum.googleStatus = 'hotel_mismatch';
