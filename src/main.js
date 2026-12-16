@@ -62,6 +62,7 @@ const charged = (await Actor.getValue('CHARGED')) || {};
 let stopAll = false;
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\b(the|hotel|hotels|resort|by|and|&)\b/g, ' ').split(/\s+/).filter(Boolean);
+const jaccard = (a, b) => { const A = new Set(norm(a)); const B = new Set(norm(b)); const i = [...A].filter((w) => B.has(w)).length; return A.size + B.size ? i / (A.size + B.size - i) : 0; };
 const similar = (a, b) => { const A = new Set(norm(a)); const B = norm(b); if (!A.size || !B.length) return 0; return B.filter((w) => A.has(w)).length / Math.min(A.size, B.length); };
 
 // same hotel site: same registrable domain and, for multi-hotel (chain) paths, overlapping path words
@@ -348,8 +349,15 @@ async function drFill() {
         const drc = DR_CHAINS[it.sum.chain]; const lk = `${drc}|${it.sum.location || ''}`;
         try {
             if (!drLists.has(lk) && dr.credits < chainApiMaxCredits && it.sum.location) drLists.set(lk, ((await dr.hotels(drc, it.sum.location)).json?.hotels) || []);
-            const best = (drLists.get(lk) || []).map((x) => ({ x, s: Math.max(similar(it.sum.googleEntityName, drName(x)), similar(drName(x), it.sum.googleEntityName)) })).sort((a, b) => b.s - a.s)[0];
-            if (best && best.s >= 0.6) { it.code = best.x.code; it.drName = drName(best.x); if (!groups.has(drc)) groups.set(drc, []); groups.get(drc).push(it); }
+            const best = (drLists.get(lk) || []).map((x) => ({ x, s: Math.max(similar(it.sum.googleEntityName, drName(x)), similar(drName(x), it.sum.googleEntityName)) + 0.1 * jaccard(it.sum.googleEntityName, drName(x)) })).sort((a, b) => b.s - a.s)[0];
+            if (best && best.s >= 0.6) {
+                // one chain code belongs to one hotel: keep the closest name match
+                const arr = groups.get(drc) || []; groups.set(drc, arr);
+                const prev = arr.find((o) => o.code === best.x.code);
+                if (prev && prev.score >= best.s) continue;
+                if (prev) { arr.splice(arr.indexOf(prev), 1); prev.code = null; }
+                it.code = best.x.code; it.score = best.s; it.drName = drName(best.x); arr.push(it);
+            }
         } catch (e) { log.warning(e.message); }
     }
     for (const [drc, arr] of groups) {
