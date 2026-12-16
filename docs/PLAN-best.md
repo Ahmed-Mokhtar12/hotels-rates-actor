@@ -22,3 +22,15 @@
 - P1 (1+2+4) build + tests on dev, 3-date measure ≤ $0.5.
 - P2 (3+5+6) ≤ $0.5.
 - Publish each phase after Ahmed OK; price stays $4/1K hotel-stays.
+
+## v0.2 critic fixes
+1. Date sweeps capped (60 dates/run), estimated Google requests logged up front, paced.
+2. Block circuit breaker (2%) also in hotel mode → P1.
+3. Billing: charge 1 hotel-stay when ANY price row returned (official or OTA) once all-offers/city mode exist; onlyChanges charges per checked stay.
+4. Measure cost per priced stay before publishing sweeps.
+5. First check Google's calendar (lowest price per date) on the entity page: cheap calendar mode may beat per-date sweeps.
+6. Must-haves: entity key / Google URL as input (stable monitoring), free-cancellation + deal flags kept.
+7. Dropped/deferred: city mode for any hotel (competes with kestrel, heavy load), rate-table.csv. Added: saved-HTML parser tests per layout.
+
+## P1 scope (revised)
+Fixes already on dev + block breaker in hotel mode + entity key input + all-offers rows (billing rule 3) + free-cancellation/deal flags + calendar check, then date sweep (capped).
