@@ -1,8 +1,9 @@
 // Detect supported booking engine on a hotel website. Homepage + 1 same-site "book" hop.
 import * as cloudbeds from './engines/cloudbeds.js';
 import * as siteminder from './engines/siteminder.js';
+import * as rotana from './engines/rotana.js';
 
-export const SUPPORTED = { cloudbeds, siteminder };
+export const SUPPORTED = { cloudbeds, siteminder, rotana };
 const OTHER = [['synxis', /be\.synxis\.com/i], ['dedge', /secure-hotel-booking\.com|availpro/i], ['ihotelier', /travelclick\.com|ihotelier/i], ['profitroom', /profitroom\.com/i],
     ['mews', /app\.mews\.com\/distributor|mews\.li/i], ['ezee', /ipms247\.com/i], ['mirai', /mirai\.com/i], ['simplotel', /simplotel/i], ['staah', /staah/i]];
 const CHAIN = /marriott\.com|hilton\.com|accor\.com|ihg\.com|hyatt\.com\/.*book|radissonhotels\.com|wyndhamhotels\.com|fourseasons\.com|kempinski\.com|jumeirah\.com\/.*book/i;

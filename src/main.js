@@ -59,6 +59,8 @@ let stay = { checkIn, checkOut, nights, adults, childrenAges };
 const setDate = (d) => { checkIn = d; checkOut = addDays(d, nights); stay = { checkIn, checkOut, nights, adults, childrenAges }; };
 const entityCache = new Map(); // hotel input → Google entity key (resolved once, reused for every date)
 const http = await createHttp({ useProxy });
+// Some engines (Rotana) answer the Apify direct IP but challenge datacenter proxies: no proxy, slow pacing
+const httpDirect = await createHttp({ useProxy: false, minDelayMs: 3000 });
 const charged = (await Actor.getValue('CHARGED')) || {};
 let stopAll = false;
 
@@ -92,10 +94,11 @@ async function processHotel(raw) {
     if (isUrl) {
         try {
             let target = targetFromUrl(inputStr); let det = {};
-            if (!target) { det = await detect(inputStr, { http }); target = det.target; hotelName = det.name; sum.website = inputStr; }
+            if (!target && /(^|\.)rotana\.com\//i.test(inputStr.replace(/^https?:\/\//, ''))) det = { unsupported: 'rotana (hotel not in id map yet)' };
+            else if (!target) { det = await detect(inputStr, { http }); target = det.target; hotelName = det.name; sum.website = inputStr; }
             if (target) {
                 sum.engine = target.engine; sum.engineId = target.code;
-                const res = await SUPPORTED[target.engine].fetchRates(target, stay, { http, currency });
+                const res = await SUPPORTED[target.engine].fetchRates(target, stay, { http, httpDirect, currency });
                 hotelName = res.hotelName || hotelName;
                 sum.directStatus = res.status;
                 let fx = null;
@@ -317,6 +320,22 @@ async function processChainHotel(h) {
     } catch (e) {
         sum.googleStatus = e instanceof BlockedError ? 'blocked' : 'error';
         out.push(makeError({ hotelKey, input: sum.input, checkIn, code: e instanceof BlockedError ? 'google_blocked' : 'google_error', message: e.message }));
+    }
+    // Own booking engine for chains we support directly (Rotana) when Google has no brand.com price
+    const own = sum.googleOfficial == null && sum.website ? targetFromUrl(sum.website) : null;
+    if (own && SUPPORTED[own.engine]) {
+        try {
+            const res = await SUPPORTED[own.engine].fetchRates(own, { checkIn, checkOut, nights, adults, childrenAges: [] }, { http, httpDirect, currency });
+            sum.engine = own.engine; sum.engineId = own.code; sum.directStatus = res.status;
+            let fx = null;
+            if (res.currency && res.currency.toUpperCase() !== currency.toUpperCase() && res.rows.length) fx = await fxRate(res.currency, currency).catch(() => null);
+            for (const r of res.rows) {
+                const row = makeRate({ ...base, ...r, hotelName: sum.googleEntityName, source: 'direct', engine: own.engine, provider: 'official_booking_engine', currencyReturned: res.currency, bookingUrl: res.bookingUrl,
+                    pricePerNightInclTax: r.priceTotalInclTax != null ? r.priceTotalInclTax / nights : null });
+                out.push(fx ? applyFx(row, fx, currency) : row);
+            }
+            if (res.rows.length) { const lo = res.rows.reduce((a, b) => (a.priceTotalInclTax <= b.priceTotalInclTax ? a : b)); sum.lowestDirect = lo.priceTotalInclTax; sum.lowestDirectCurrency = res.currency; }
+        } catch (e) { sum.directStatus = e instanceof BlockedError ? 'blocked' : 'error'; }
     }
     // Hybrid: no brand.com price on Google -> brand-direct rate from the chain-rate API (batched later per chain+location)
     if (dr && sum.googleOfficial == null && DR_CHAINS[sum.chain] && sum.googleStatus !== 'blocked') { deferred.push({ h, sum, out, base }); return; }

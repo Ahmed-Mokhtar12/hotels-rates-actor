@@ -19,6 +19,7 @@ The Actor never logs in, never solves CAPTCHAs and never guesses. If a source bl
 ## Features
 
 - **Official-site price and OTA minimum side by side**, both for your exact check-in and check-out dates. Pages with other dates are rejected.
+- **Rotana own booking engine**: for Rotana hotels (63 properties mapped) the actor reads the full rate list from Rotana's own booking site — every rate plan, member rates marked. Used for Rotana website URLs, and in chain mode when Google has no brand.com price.
 - **Brand-direct fallback** (chain mode): when Google has no brand.com price for a Marriott, Hilton, Hyatt, IHG, Radisson, Wyndham, Best Western, Meliá or Choice hotel, the actor reads the chain's own lowest rate. Rows have `source: "chain_api"`; where the chain returns only its member rate, `ratePlan` says so.
 - **URL auto-detect**: paste any hotel website URL. The actor reads the hotel name, city and brand from the page or URL and confirms the exact hotel on Google (same website or name) before taking a price.
 - **Parity gap** (`parityDiff`): official price minus cheapest OTA, calculated only when both are tax-inclusive and in the same currency.
