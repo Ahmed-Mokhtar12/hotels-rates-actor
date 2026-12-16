@@ -205,5 +205,6 @@ else if (mode === 'discover') await discover(list);
 else if (mode === 'render') await render(list);
 else if (mode === 'chains') await chains(input.queries || []);
 else if (mode === 'replay') await replay(input.targets || []);
+else if (mode === 'fetch') { for (const u of list) { const r = await get(u); log.info(`${r.status} ${u} ${r.text.length}`); await kv.setValue(keyOf(u), `${r.status} ${r.finalUrl}\n${r.text}`, { contentType: 'text/plain' }); } }
 else if (mode === 'google') { for (const q of list) { await google(q); await new Promise((r) => setTimeout(r, 3000)); } }
 await Actor.exit();

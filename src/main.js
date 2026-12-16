@@ -15,6 +15,13 @@ const {
     includeGoogle = true, googleMode = 'fallback', googleCountry = 'ae', googleCountryFallbacks = ['us', 'gb'], googleDevice = 'desktop', maxConcurrency = 5, useProxy = true, debugSaveHtml = false, useChainApi = false, chainApiMaxCredits = 50,
 } = input;
 
+// Owner-only: record chain-API quota (scheduled reminder). Input: { chainApiUsageOnly: true }
+if (input.chainApiUsageOnly && process.env.DIRECTRATE_API_KEY) {
+    const u = (await createDirectrate(process.env.DIRECTRATE_API_KEY, { log }).usage()).json || {};
+    await (await Actor.openKeyValueStore('directrate-usage')).setValue('LATEST', { at: new Date().toISOString(), plan: u.plan, used: u.credits_used, limit: u.credits_limit, remaining: u.credits_remaining, resetsOn: u.resets_on });
+    log.info(`directrate: ${u.credits_remaining} of ${u.credits_limit} credits left (plan ${u.plan}, resets ${u.resets_on})`);
+    await Actor.exit();
+}
 // Dev-only: directrate API test (free credits). Input: { directrateTest: { chains, location, checkIn, nights, maxHotels, currency } }
 if (input.directrateTest && process.env.DIRECTRATE_API_KEY) {
     const t = input.directrateTest; const dr = createDirectrate(process.env.DIRECTRATE_API_KEY, { log });
@@ -373,6 +380,9 @@ async function drFill() {
     }
     for (const it of items) { it.sum.chainApiStatus = it.sum.chainApiStatus || (it.code ? 'skipped' : 'no_code_match'); await finalizeChainHotel(it.sum, it.out); }
     log.info(`chain API: ${items.length} Google misses, credits used so far ${dr.credits}`);
+}
+
+async function drTrackUsage() {
     // Track the chain-API quota in a named store so the owner can be reminded before it runs out
     try {
         const u = (await dr.usage()).json || {};
@@ -420,5 +430,6 @@ for (const d of DATES) {
     }
     if (dr && deferred.length) await drFill();
 }
+if (dr && input.trackChainApiUsage) await drTrackUsage(); // owner-only: writes a named store in the running account
 log.info(`google requests=${gstats.req} blocked=${gstats.sorry}`);
 await Actor.exit();
