@@ -5,7 +5,7 @@ import { makeRate, makeSummary, makeError } from './schema.js';
 import { detect, targetFromUrl, SUPPORTED, nameFromUrl, siteKey } from './detect.js';
 import { googleUrl, parseGooglePage, entityKeys, entityPricesUrl } from './google.js';
 import { fxRate, applyFx } from './fx.js';
-import { createDirectrate, DR_CHAINS } from './directrate.js';
+import { createDirectrate, DR_CHAINS, DR_SHOP_CREDITS } from './directrate.js';
 import { resolveChains, chainOf, listFromSearch, chainQueries, CHAINS } from './chains.js';
 
 await Actor.init();
@@ -35,6 +35,7 @@ if (input.directrateTest && process.env.DIRECTRATE_API_KEY) {
             const c = await dr.compset({ chain, codes: list.map((x) => x.code), checkIn: t.checkIn, nights: t.nights || 1, currency: t.currency });
             log.info(`${chain} compset: ${c.credits} cr`);
             await Actor.pushData({ rowType: 'drCompset', chain, credits: c.credits, hotels: c.json?.hotels || [], currency: c.json?.currency });
+            if (t.shop) { const sh = await dr.shop({ chain, code: list[0].code, checkIn: t.checkIn, nights: t.nights || 1 }); await Actor.pushData({ rowType: 'drShop', chain, credits: sh.credits, status: sh.json?.status, lowest: sh.json?.lowest, hotel: sh.json?.hotel, nRates: sh.json?.rates?.length }); }
         } catch (e) { log.warning(e.message); await Actor.pushData({ rowType: 'drError', chain, message: e.message, status: e.status ?? null }); }
     }
     const u = await dr.usage().catch((e) => ({ json: { error: e.message } }));
@@ -368,7 +369,11 @@ async function drFill() {
                 const r = await dr.compset({ chain: drc, codes: [...new Set(batch.map((b) => b.code))], checkIn, nights, adults });
                 const byCode = new Map((r.json?.hotels || []).map((x) => [x.code, x]));
                 for (const it of batch) {
-                    const x = byCode.get(it.code); const lo = x?.lowest || {};
+                    const x = byCode.get(it.code); let lo = x?.lowest || {};
+                    // comp set gave only the member rate: one cheap shop for the public rate
+                    if (x && lo.bar == null && lo.member != null && DR_SHOP_CREDITS[drc] === 1 && dr.credits < chainApiMaxCredits) {
+                        try { const sh = await dr.shop({ chain: drc, code: it.code, checkIn, nights, adults }); if (sh.json?.lowest?.bar != null) lo = { ...lo, ...sh.json.lowest }; } catch (e) { log.debug(e.message); }
+                    }
                     const member = lo.bar == null && lo.member != null;
                     const perNight = member ? lo.member_after_tax ?? null : lo.bar_after_tax ?? null;
                     const perNightBase = member ? lo.member : lo.bar;

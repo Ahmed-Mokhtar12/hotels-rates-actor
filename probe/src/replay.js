@@ -11,7 +11,8 @@ export async function replayOne(t, stay, req) {
             Chain: { Id: String(t.chain) }, Hotel: { Id: String(t.hotel) }, AccessCode: {}, Currency: { currencyCode: 'USD' }, ChannelList: { PrimaryChannel: { Code: 'WEB' }, SecondaryChannel: { Code: 'GC' } }, LoyaltyList: [], NumRooms: 1,
             ProductSortingType: 'RoomsThenRates', RoomStay: { EndDate: co, StartDate: ci, GuestCount: [{ AgeQualifyingCode: 'Adult', NumGuests: adults }, { AgeQualifyingCode: 'Child', NumGuests: children.length, Ages: children }], RateFilterList: [] } },
             UserDetails: { Preferences: { Language: { code: 'en-US' }, ResponseOptions: 'IncludeMealPlan' } }, Version: 1 };
-        const r = await req(SX, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json; charset=UTF-8', context: 'BE', 'x-business-context': 'BE', activityid: Math.random().toString(36).slice(2, 14), origin: 'https://be.synxis.com', referer: `https://be.synxis.com/?hotel=${t.hotel}&chain=${t.chain}` } });
+        const host = t.host || 'be.synxis.com';
+        const r = await req(`https://${host}/gw/product/v1/getProductAvailability`, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json; charset=UTF-8', context: 'BE', 'x-business-context': 'BE', activityid: Math.random().toString(36).slice(2, 14), origin: `https://${host}`, referer: `https://${host}/?hotel=${t.hotel}&chain=${t.chain}` } });
         if (!r.data) return { r, cls: r.blocked ? 'blocked' : 'unparseable' };
         const d = r.data.ProductAvailabilityDetail || {};
         const prices = d.Prices || [];

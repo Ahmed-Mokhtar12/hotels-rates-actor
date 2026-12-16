@@ -1,6 +1,8 @@
 // directrate.dev chain-rate API (paid, key in env DIRECTRATE_API_KEY). Brand-direct rates for 11 chains.
 // Docs: https://directrate.dev/llms.txt. Billing: X-Credits-Charged per response; /hotels 1 credit, /compset 0.25/hotel (min 1).
 const BASE = 'https://api.directrate.dev/v1';
+// shop weight per chain (credits); a 1-credit shop is used to get the public rate when a comp set returns only the member rate
+export const DR_SHOP_CREDITS = { marriott: 1, hilton: 1, hyatt: 1, ihg: 1, choice: 1, melia: 1, premierinn: 1, iprefer: 1, radisson: 3, bestwestern: 5, wyndham: 6 };
 export const DR_CHAINS = { marriott: 'marriott', hilton: 'hilton', hyatt: 'hyatt', ihg: 'ihg', wyndham: 'wyndham', choice: 'choice', radisson: 'radisson', melia: 'melia', bestwestern: 'bestwestern', premierinn: 'premierinn', iprefer: 'iprefer' };
 
 export function createDirectrate(key, { log } = {}) {
@@ -23,6 +25,7 @@ export function createDirectrate(key, { log } = {}) {
         hotels: (chain, q) => call('GET', `/hotels?chain=${encodeURIComponent(chain)}&q=${encodeURIComponent(q)}`),
         compset: ({ chain, codes, checkIn, nights, adults = 2, currency }) => call('POST', '/compset',
             { chain, hotel_codes: codes, checkin: checkIn, los: nights, occupancy: { adults }, ...(currency ? { currency } : {}), rates: 'lowest' }),
+        shop: ({ chain, code, checkIn, nights, adults = 2 }) => call('POST', '/shop', { chain, hotel_code: code, checkin: checkIn, los: nights, occupancy: { adults, children: [], rooms: 1 }, rate_filters: ['bar', 'member'] }),
         usage: () => call('GET', '/usage'),
     };
 }
