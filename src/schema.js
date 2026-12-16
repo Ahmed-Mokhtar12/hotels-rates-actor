@@ -12,6 +12,9 @@ export function makeRate(f) {
         pricePerNightInclTax: num(f.pricePerNightInclTax), priceBasis: f.priceBasis || 'perStay',
         currencyRequested: f.currencyRequested, currencyReturned: f.currencyReturned || null,
         checkIn: f.checkIn, checkOut: f.checkOut, nights: f.nights, adults: f.adults, children: f.children || 0,
+        // Google shows prices already converted to the requested currency at scrape time
+        fxSource: f.fxSource || (String(f.source || '').startsWith('google') ? 'google (live, at scrape time)' : null),
+        fxDate: f.fxDate || (String(f.source || '').startsWith('google') ? new Date().toISOString().slice(0, 10) : null),
         available: f.available ?? true, roomsLeft: f.roomsLeft ?? null, bookingUrl: str(f.bookingUrl), scrapedAt: new Date().toISOString(),
     };
 }

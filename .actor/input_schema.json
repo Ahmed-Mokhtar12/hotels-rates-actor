@@ -174,9 +174,27 @@
         "currency": {
             "title": "Currency",
             "type": "string",
-            "editor": "textfield",
+            "editor": "select",
+            "enum": [
+                "USD",
+                "EUR",
+                "GBP",
+                "AED",
+                "SAR",
+                "KWD",
+                "QAR",
+                "BHD",
+                "OMR",
+                "EGP",
+                "JOD",
+                "TRY",
+                "INR",
+                "CHF",
+                "JPY",
+                "CNY"
+            ],
             "default": "USD",
-            "description": "Requested currency. Direct engines may return the hotel's own currency (see currencyReturned); never converted."
+            "description": "Prices are returned in this currency. Google prices are converted by Google at scrape time; booking-engine prices in another currency get priceTotalConverted with fxRate and fxDate (daily reference rate)."
         },
         "includeGoogle": {
             "title": "Include Google official-site price",

@@ -4,6 +4,7 @@ import { createHttp, BlockedError } from './http.js';
 import { makeRate, makeSummary, makeError } from './schema.js';
 import { detect, targetFromUrl, SUPPORTED, nameFromUrl, siteKey } from './detect.js';
 import { googleUrl, parseGooglePage, entityKeys, entityPricesUrl } from './google.js';
+import { fxRate, applyFx } from './fx.js';
 import { resolveChains, chainOf, listFromSearch, chainQueries, CHAINS } from './chains.js';
 
 await Actor.init();
@@ -67,8 +68,15 @@ async function processHotel(raw) {
                 const res = await SUPPORTED[target.engine].fetchRates(target, stay, { http, currency });
                 hotelName = res.hotelName || hotelName;
                 sum.directStatus = res.status;
-                for (const r of res.rows) out.push(makeRate({ ...base, ...r, hotelName, source: 'direct', engine: target.engine, provider: 'official_booking_engine', currencyReturned: res.currency, bookingUrl: res.bookingUrl,
-                    pricePerNightInclTax: r.priceTotalInclTax != null ? r.priceTotalInclTax / nights : null }));
+                let fx = null;
+                if (res.currency && res.currency.toUpperCase() !== currency.toUpperCase() && res.rows.length) {
+                    fx = await fxRate(res.currency, currency).catch((e) => { log.warning(e.message); return null; });
+                }
+                for (const r of res.rows) {
+                    const row = makeRate({ ...base, ...r, hotelName, source: 'direct', engine: target.engine, provider: 'official_booking_engine', currencyReturned: res.currency, bookingUrl: res.bookingUrl,
+                        pricePerNightInclTax: r.priceTotalInclTax != null ? r.priceTotalInclTax / nights : null });
+                    out.push(fx ? applyFx(row, fx, currency) : row);
+                }
             } else {
                 sum.directStatus = det.unsupported ? 'engine_unsupported' : 'engine_not_found';
                 out.push(makeError({ hotelKey, input: inputStr, checkIn, code: sum.directStatus, message: det.unsupported ? `booking engine "${det.unsupported}" not supported yet` : 'no supported booking engine found on website' }));
@@ -94,11 +102,24 @@ async function processHotel(raw) {
         try {
             const gq = { checkIn, checkOut, adults, currency, gl: googleCountry };
             const names = [...new Set(nameCands.filter(Boolean))];
-            const matches = (pg) => names.some((n) => similar(n, pg.entityName) >= 0.5) || (isUrl && pg.website && siteMatch(inputStr, pg.website))
-                || pg.offers.some((o) => o.official && names.some((n) => similar(n, o.provider) >= 0.5));
-            // try up to 2 distinct name candidates until Google resolves the hotel (entity page or matched offers)
-            const cands = [...new Set(nameCands.filter((x) => x && x.length >= 3))].slice(0, 2);
+            const inSite = isUrl ? siteKey(inputStr) : null;
+            const nameSim = (x) => Math.max(0, ...names.map((n) => similar(n, x)));
+            // accept: same hotel website (strong), or similar name unless Google's website is a different domain (then need a near-exact name)
+            const matches = (pg) => {
+                if (isUrl && pg.website && siteMatch(inputStr, pg.website)) return true;
+                const sim = Math.max(nameSim(pg.entityName), ...pg.offers.filter((o) => o.official).map((o) => nameSim(o.provider)));
+                if (sim < 0.5) return false;
+                if (inSite && pg.website && siteKey(pg.website) !== inSite && !/google\./.test(pg.website)) return sim >= 0.75;
+                return true;
+            };
+            // up to 3 distinct query candidates (hint, site name, URL words) until Google resolves the hotel
+            let cands = [...new Set(nameCands.filter((x) => x && x.length >= 3).map((x) => x.trim()))].slice(0, 3);
+            // Google sometimes returns an empty search for long URL-derived names: add shorter variants (first 4 / 3 words); list results are ranked by name
+            const w0 = (cands[0] || '').split(/\s+/);
+            const shorts = [w0.length > 4 ? w0.slice(0, 4).join(' ') : null, w0.length >= 4 ? w0.slice(0, 3).join(' ') : null].filter(Boolean);
+            cands = [...new Set([...cands.slice(0, 2), ...shorts, ...cands.slice(2)])].slice(0, 4);
             let url; let p; let entityOk = false; let g;
+            const tried = new Set();
             const cachedKey = entityCache.get(hotelKey);
             if (cachedKey) {
                 url = entityPricesUrl(cachedKey, gq); p = parseGooglePage((await gget(url)).text); entityOk = p.status === 'ok' || p.status === 'no_rates_on_google';
@@ -108,19 +129,20 @@ async function processHotel(raw) {
                 g = await gget(url);
                 p = parseGooglePage(g.text);
                 if (debugSaveHtml && p.status !== 'ok') await Actor.setValue(`G_${hotelKey.replace(/[^a-z0-9]+/g, '_').slice(0, 60)}`, g.text, { contentType: 'text/html' });
+                if (p.status === 'blocked' || p.status === 'consent') break;
                 entityOk = p.status === 'ok' && matches(p);
-                // Search page shows only top offers: open the hotel's Google "Prices" page when no confirmed official offer
-                if (!(entityOk && p.offers.some((o) => o.official))) {
-                    const key = entityKeys(g.text)[0];
-                    if (key) {
-                        const eu = entityPricesUrl(key, gq);
-                        const e2 = await gget(eu);
-                        const p2 = parseGooglePage(e2.text);
-                        if ((p2.status === 'ok' || p2.status === 'no_rates_on_google') && matches(p2)) { p = p2; url = eu; entityOk = true; entityCache.set(hotelKey, key); }
-                        else if (!entityOk && p2.status !== 'ok') p = p2.status === 'no_rates_on_google' ? p2 : p;
-                    }
+                if (entityOk && p.offers.some((o) => o.official)) break;
+                // Search page shows only top offers: open the Google "Prices" page of the best-matching hotels (detail panel first, then by name)
+                const ranked = listFromSearch(g.text).map((it) => ({ key: it.key, s: nameSim(it.name) })).filter((x) => x.s >= 0.5).sort((x, y) => y.s - x.s);
+                const keys = [...new Set([entityKeys(g.text)[0], ...ranked.map((x) => x.key)].filter((k) => k && !tried.has(k)))].slice(0, 3);
+                for (const key of keys) {
+                    tried.add(key);
+                    const eu = entityPricesUrl(key, gq);
+                    const p2 = parseGooglePage((await gget(eu)).text);
+                    if ((p2.status === 'ok' || p2.status === 'no_rates_on_google') && matches(p2)) { p = p2; url = eu; entityOk = true; entityCache.set(hotelKey, key); break; }
+                    if (!entityOk && p2.status === 'no_rates_on_google') p = p2;
                 }
-                if (entityOk || p.status === 'blocked' || p.status === 'consent') break;
+                if (entityOk) break;
             }
             if (entityOk && p.entityName) hotelName = isUrl && !nameHint ? p.entityName : hotelName;
             const datesOk = !p.dates || (p.dates[0] === checkIn && p.dates[1] === checkOut);

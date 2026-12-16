@@ -25,7 +25,7 @@ export function cleanTitle(t) {
     x = x.split(/\s[|–—·•:-]\s/)[0].trim();
     x = x.replace(/,\s*(luxury |boutique |\d[- ]star )?(hotel|resort|apartment)s? (in|near) .*$/i, '').trim();
     x = x.replace(/^(overview of|welcome to|discover|book|book direct at|stay at|official site( of)?)\s+/i, '').replace(/\s+(official (web)?site|home ?page)$/i, '').trim();
-    if (!x || GENERIC.test(x) || /^(luxury |boutique |best )?(hotels?|resorts?) (in|near|at) /i.test(x) || x.length < 3) return null;
+    if (!x || GENERIC.test(x) || /^(luxury |boutique |best )?(\d[- ]star )?(hotels?|resorts?)( (in|near|at) .*)?$/i.test(x) || x.length < 3) return null;
     return x.slice(0, 120);
 }
 function ldName(html) {
@@ -81,7 +81,7 @@ const BRAND = /^(jw|hyatt|andaz|alila|hilton|doubletree|conrad|waldorf|hampton|c
 export function nameFromUrl(url) {
     try {
         const u = new URL(url);
-        const segs = u.pathname.split('/').filter((x) => x && !/^(en|ar|hotels?|home|index\.html?|overview|hoteldetail|hotel-detail|details?|rooms?|[a-z]{2}-[a-z]{2}|[a-z]{2}_[a-z]{2})$/i.test(x));
+        const segs = u.pathname.split('/').filter((x) => x && !/^(en|ar|hotels?|home|index\.html?|overview|hoteldetail|hotel-detail|details?|rooms?|[a-z]{2}-[a-z]{2}|[a-z]{2}_[a-z]{2}|book|propertycode\..*)$/i.test(x) && !(/\d{4,}/.test(x) && !/[a-z]{2,}-[a-z]{2,}/i.test(x)));
         const slug = segs.pop();
         const host = u.hostname.replace(/^www\./, '').split('.')[0];
         let raw = slug && /[a-z]-[a-z]/i.test(slug) ? slug : null;
@@ -91,7 +91,10 @@ export function nameFromUrl(url) {
             const keep = words.filter((x) => BRAND.test(x.split('-')[0]) || x.includes('-') || words.length <= 2);
             raw = [host, ...keep.filter((x) => x.toLowerCase().replace(/-/g, '') !== host.toLowerCase().replace(/-/g, ''))].join('-');
         }
-        let toks = raw.replace(/\.(html?|php|aspx)$/i, '').split(/[-_]+/).filter(Boolean);
+        // IHG: /{brand}/hotels/{cc}/{lang}/{city}/{code}/hoteldetail -> "{brand} {city}"
+        const ihg = u.pathname.match(/^\/([a-z]+)\/hotels\/[a-z]{2}\/[a-z]{2}\/([a-z-]+)\/[a-z0-9]{4,6}\/hoteldetail/i);
+        if (ihg) raw = `${({ holidayinn: 'holiday-inn', hiexpress: 'holiday-inn-express', crowneplaza: 'crowne-plaza', staybridge: 'staybridge-suites', candlewood: 'candlewood-suites' })[ihg[1].toLowerCase()] || ihg[1]}-${ihg[2]}`;
+        let toks = raw.replace(/\.(html?|php|aspx)$/i, '').split(/[-_.]+/).filter((t) => t && !/\d/.test(t));
         // chain slugs lead with a property code: "ruhkfhi-hilton-riyadh-olaya", "musca-grand-hyatt-muscat"
         const chainHost = /marriott|ritzcarlton|hilton|hyatt|ihg|starwood|sheraton|westin/i.test(u.hostname);
         if (toks.length >= 3 && /^[a-z]{4,8}$/i.test(toks[0]) && !BRAND.test(toks[0]) && (BRAND.test(toks[1]) || chainHost)) {
