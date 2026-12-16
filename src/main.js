@@ -5,6 +5,7 @@ import { makeRate, makeSummary, makeError } from './schema.js';
 import { detect, targetFromUrl, SUPPORTED, nameFromUrl, siteKey } from './detect.js';
 import { googleUrl, parseGooglePage, entityKeys, entityPricesUrl } from './google.js';
 import { fxRate, applyFx } from './fx.js';
+import { createDirectrate } from './directrate.js';
 import { resolveChains, chainOf, listFromSearch, chainQueries, CHAINS } from './chains.js';
 
 await Actor.init();
@@ -13,6 +14,26 @@ const {
     hotels = [], chains = [], locations = [], maxHotelsPerChainLocation = 30, brandsPerChain = 6, checkIn: checkIn0, checkInDates = [], dateFrom, dateTo, maxDates = 60, includeAllOffers = false, nights = 1, adults = 2, childrenAges = [], currency = 'USD',
     includeGoogle = true, googleMode = 'fallback', googleCountry = 'ae', googleCountryFallbacks = ['us', 'gb'], googleDevice = 'desktop', maxConcurrency = 5, useProxy = true, debugSaveHtml = false,
 } = input;
+
+// Dev-only: directrate API test (free credits). Input: { directrateTest: { chains, location, checkIn, nights, maxHotels, currency } }
+if (input.directrateTest && process.env.DIRECTRATE_API_KEY) {
+    const t = input.directrateTest; const dr = createDirectrate(process.env.DIRECTRATE_API_KEY, { log });
+    for (const chain of t.chains || []) {
+        try {
+            const h = await dr.hotels(chain, t.location);
+            const list = (h.json?.hotels || []).slice(0, t.maxHotels || 25);
+            log.info(`${chain} ${t.location}: ${h.json?.hotels?.length ?? 0} hotels, ${h.credits} cr`);
+            await Actor.pushData({ rowType: 'drHotels', chain, location: t.location, credits: h.credits, count: h.json?.hotels?.length ?? 0, supported: h.json?.supported, hotels: list.map((x) => ({ code: x.code, name: x.name, brand: x.brand })) });
+            if (!list.length) continue;
+            const c = await dr.compset({ chain, codes: list.map((x) => x.code), checkIn: t.checkIn, nights: t.nights || 1, currency: t.currency });
+            log.info(`${chain} compset: ${c.credits} cr`);
+            await Actor.pushData({ rowType: 'drCompset', chain, credits: c.credits, hotels: c.json?.hotels || [], currency: c.json?.currency });
+        } catch (e) { log.warning(e.message); await Actor.pushData({ rowType: 'drError', chain, message: e.message, status: e.status ?? null }); }
+    }
+    const u = await dr.usage().catch((e) => ({ json: { error: e.message } }));
+    await Actor.pushData({ rowType: 'drUsage', creditsThisRun: dr.credits, usage: u.json });
+    await Actor.exit();
+}
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 let DATES = [...new Set([checkIn0, ...(checkInDates || [])].filter(Boolean))];
