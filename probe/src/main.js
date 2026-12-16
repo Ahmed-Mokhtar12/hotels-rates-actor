@@ -76,11 +76,21 @@ async function discover(urls) {
             calls.push({ hdrs, url: req.url(), method: req.method(), status: res.status(), ct, post: (req.postData() || '').slice(0, 4000), priceLike: body ? /"(price|amount|rate|total|averageRate|totalPrice)"/i.test(body) : false, body });
         });
         let status = 0; let err = null;
-        try { const r = await page.goto(url, { waitUntil: 'networkidle', timeout: 45000 }); status = r?.status() || 0; } catch (e) { err = String(e.message).slice(0, 200); }
-        await page.waitForTimeout(4000);
+        try { const r = await page.goto(url, { waitUntil: input.waitUntil || 'networkidle', timeout: 45000 }); status = r?.status() || 0; } catch (e) { err = String(e.message).slice(0, 200); }
+        await page.waitForTimeout(input.waitMs || 4000);
+        let clicked = null; const navs = [];
+        page.on('framenavigated', (f) => { if (f === page.mainFrame()) navs.push(f.url()); });
+        if (input.clickText) {
+            try {
+                for (const re of [].concat(input.clickText)) {
+                    const loc = page.getByText(new RegExp(re, 'i')).filter({ visible: true }).first();
+                    if (await loc.count()) { clicked = re; await loc.click({ timeout: 8000 }); await page.waitForTimeout(input.waitMs || 12000); }
+                }
+            } catch (e) { err = (err ? `${err} | ` : '') + `click: ${String(e.message).slice(0, 150)}`; }
+        }
         const html = await page.content().catch(() => '');
-        await kv.setValue(`disc_${keyOf(url)}`, { url, status, err, calls });
-        await Actor.pushData({ mode, url, status, err, waf: WAF.test(html.slice(0, 20000)), calls: calls.length,
+        await kv.setValue(`disc_${keyOf(url)}`, { url, status, err, clicked, navs, finalUrl: page.url(), calls });
+        await Actor.pushData({ mode, url, status, err, clicked, finalUrl: page.url(), navs, waf: WAF.test(html.slice(0, 20000)), calls: calls.length,
             priceCalls: calls.filter((c) => c.priceLike).map((c) => `${c.method} ${c.url}`.slice(0, 300)) });
         await ctx.close();
     }
@@ -205,6 +215,6 @@ else if (mode === 'discover') await discover(list);
 else if (mode === 'render') await render(list);
 else if (mode === 'chains') await chains(input.queries || []);
 else if (mode === 'replay') await replay(input.targets || []);
-else if (mode === 'fetch') { for (const u of list) { const r = await get(u); log.info(`${r.status} ${u} ${r.text.length}`); await kv.setValue(keyOf(u), `${r.status} ${r.finalUrl}\n${r.text}`, { contentType: 'text/plain' }); } }
+else if (mode === 'fetch') { for (const u of list) { const r = await get(u, { timeoutMs: 60000 }); log.info(`${r.status} ${u} ${r.text.length}`); await kv.setValue(keyOf(u), `${r.status} ${r.finalUrl}\n${r.text}`, { contentType: 'text/plain' }); } }
 else if (mode === 'google') { for (const q of list) { await google(q); await new Promise((r) => setTimeout(r, 3000)); } }
 await Actor.exit();
