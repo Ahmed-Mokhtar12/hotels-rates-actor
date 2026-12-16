@@ -10,7 +10,7 @@ await Actor.init();
 const input = (await Actor.getInput()) || {};
 const {
     hotels = [], chains = [], locations = [], maxHotelsPerChainLocation = 30, brandsPerChain = 6, checkIn, nights = 1, adults = 2, childrenAges = [], currency = 'USD',
-    includeGoogle = true, googleMode = 'fallback', googleCountry = 'ae', maxConcurrency = 5, useProxy = true, debugSaveHtml = false,
+    includeGoogle = true, googleMode = 'fallback', googleCountry = 'ae', googleCountryFallbacks = ['us', 'gb'], googleDevice = 'desktop', maxConcurrency = 5, useProxy = true, debugSaveHtml = false,
 } = input;
 if (!checkIn || !/^\d{4}-\d{2}-\d{2}$/.test(checkIn)) throw new Error('checkIn (YYYY-MM-DD) is required');
 const checkOut = new Date(Date.parse(checkIn) + nights * 864e5).toISOString().slice(0, 10);
@@ -153,11 +153,12 @@ async function processHotel(raw) {
 // ---- Chain mode: chain(s) × location(s) → all chain hotels on Google → brand.com ("Official Site") price per hotel
 const chainName = Object.fromEntries(CHAINS.map((c) => [c.id, c.name]));
 const gstats = { req: 0, sorry: 0 };
-async function gget(url) {
+const MOBILE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+async function gget(url, { mobile = false } = {}) {
     if (gstats.req >= 50 && gstats.sorry / gstats.req > 0.02) throw new BlockedError('google rate of blocks above 2%, stopping', 429);
     gstats.req++;
     for (let attempt = 0; ; attempt++) {
-        try { return await http.request(url, { headers: { accept: 'text/html,application/xhtml+xml' }, timeoutMs: 60000 }); }
+        try { return await http.request(url, { headers: { accept: 'text/html,application/xhtml+xml', ...(mobile ? { 'user-agent': MOBILE_UA } : {}) }, timeoutMs: 60000 }); }
         catch (e) {
             if (e instanceof BlockedError) { gstats.sorry++; throw e; }
             if (attempt === 0 && /timeout|aborted|fetch failed|ECONNRESET/i.test(e.message)) continue; // one normal retry on network timeout
@@ -168,20 +169,26 @@ async function gget(url) {
 async function enumerateChainHotels(chainList, locs) {
     const found = new Map(); const jobs = [];
     for (const c of chainList) for (const loc of locs) for (const q of chainQueries(c, loc, brandsPerChain)) jobs.push({ c, loc, q });
+    // Generic city lists catch chain hotels that brand searches miss (e.g. single-property luxury brands)
+    const wanted = new Set(chainList.map((c) => c.id));
+    for (const loc of locs) for (const g of ['luxury hotels in', '5 star hotels in', '4 star hotels in', 'hotels in']) jobs.push({ c: null, loc, q: `${g} ${loc}` });
     const perCL = new Map(); let j = 0;
     await Promise.all(Array.from({ length: Math.min(maxConcurrency, jobs.length) }, async () => {
         while (j < jobs.length && !stopAll) {
             const { c, loc, q } = jobs[j++];
             if (j % 50 === 0) log.info(`chain mode: searched ${j}/${jobs.length}, hotels so far ${found.size}`);
-            const k = `${c.id}|${loc}`;
-            if ((perCL.get(k) || 0) >= maxHotelsPerChainLocation) continue;
+            const k = c ? `${c.id}|${loc}` : null;
+            if (k && (perCL.get(k) || 0) >= maxHotelsPerChainLocation) continue;
             try {
                 const g = await gget(googleUrl({ query: q, checkIn, checkOut, adults, currency, gl: googleCountry }));
                 if (/\/sorry\/|unusual traffic/i.test(g.text.slice(0, 20000))) { gstats.sorry++; continue; }
                 for (const h of listFromSearch(g.text)) {
-                    if (!c.re.test(h.name) || found.has(h.key)) continue; // name must carry one of this chain's brands
-                    if ((perCL.get(k) || 0) >= maxHotelsPerChainLocation) break;
-                    found.set(h.key, { ...h, chain: c.id, location: loc }); perCL.set(k, (perCL.get(k) || 0) + 1);
+                    if (found.has(h.key)) continue;
+                    const cid = c ? (c.re.test(h.name) ? c.id : null) : chainOf(h.name); // name must carry one of the chain's brands
+                    if (!cid || !wanted.has(cid)) continue;
+                    const kk = `${cid}|${loc}`;
+                    if ((perCL.get(kk) || 0) >= maxHotelsPerChainLocation) continue;
+                    found.set(h.key, { ...h, chain: cid, location: loc }); perCL.set(kk, (perCL.get(kk) || 0) + 1);
                 }
             } catch (e) { log.warning(`search "${q}": ${e.message}`); if (e instanceof BlockedError && /above 2%/.test(e.message)) stopAll = true; }
         }
@@ -200,8 +207,16 @@ async function processChainHotel(h) {
         checkIn, checkOut, adults, children: 0, directStatus: 'not_attempted', googleStatus: 'not_attempted', parityNote: null };
     const out = [];
     try {
-        const url = entityPricesUrl(h.key, { checkIn, checkOut, adults, currency, gl: googleCountry });
-        const p = parseGooglePage((await gget(url)).text);
+        let url = entityPricesUrl(h.key, { checkIn, checkOut, adults, currency, gl: googleCountry });
+        let p = parseGooglePage((await gget(url, { mobile: googleDevice === 'mobile' })).text);
+        // Brand.com offer can be missing for one point of sale: try other Google countries (same dates/currency)
+        for (const gl of googleCountryFallbacks) {
+            if (p.status === 'ok' && p.offers.some((o) => o.official)) break;
+            if (p.status === 'blocked' || gl === googleCountry) continue;
+            const u2 = entityPricesUrl(h.key, { checkIn, checkOut, adults, currency, gl });
+            const p2 = parseGooglePage((await gget(u2)).text);
+            if (p2.status === 'ok' && (p2.offers.some((o) => o.official) || p.status !== 'ok')) { p = p2; url = u2; sum.googlePointOfSale = gl; }
+        }
         sum.googleEntityName = p.entityName || h.name; sum.website = p.website;
         const datesOk = !p.dates || (p.dates[0] === checkIn && p.dates[1] === checkOut);
         if (p.status !== 'ok') sum.googleStatus = p.status;

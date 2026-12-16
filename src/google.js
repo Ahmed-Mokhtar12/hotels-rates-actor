@@ -26,19 +26,22 @@ export function parseGooglePage(html) {
     const noRates = tk.includes('Call or visit website for rates and availability');
     const offers = []; const seen = new Set();
     for (let i = 0; i < tk.length; i++) {
-        if (tk[i] !== 'Nightly base price' || tk[i + 1] !== 'Nightly price with taxes + fees' || tk[i + 2] !== 'Stay total with taxes + fees') continue;
+        // Layout A: base / incl-tax nightly / stay total. Layout B (taxes-included markets, e.g. gl=gb): incl-tax nightly twice / stay total.
+        const layoutA = tk[i] === 'Nightly base price' && tk[i + 1] === 'Nightly price with taxes + fees' && tk[i + 2] === 'Stay total with taxes + fees';
+        const layoutB = tk[i] === 'Nightly price with taxes + fees' && tk[i + 1] === 'Nightly price with taxes + fees' && tk[i + 2] === 'Stay total with taxes + fees' && tk[i - 1] !== 'Nightly base price';
+        if (!layoutA && !layoutB) continue;
         const p = tk.slice(i + 3, i + 7);
         if (!p.every((x) => /^[^\d\s]{0,4}\s?\d[\d,.]*$/.test(x))) continue;
         // walk back to provider name: token before badge / "N guests" / "Free cancellation" / with taxes line
         let j = i - 1; let official = false; let provider = null;
         for (let k = 0; k < 12 && j >= 0; k++, j--) {
             if (/^Official Site$/i.test(tk[j])) { official = true; continue; }
-            if (/with taxes \+ fees$|^\d+ guests?$|^Free cancellation|^[,·]$|^Deal$|^Sponsored$|^\d+% less than usual$/i.test(tk[j])) continue;
+            if (/with taxes \+ fees$|^\d+ guests?$|^Free cancellation|^[,·]$|^Deal$|^Sponsored$|^\d+% less than usual$|^Total per night$|^Nightly (base )?price$/i.test(tk[j])) continue;
             provider = tk[j]; break;
         }
         const key = `${provider}|${p.join()}`;
         if (seen.has(key)) continue; seen.add(key);
-        offers.push({ provider, official, nightlyBase: money(p[0]), nightlyInclTax: money(p[2]), stayTotalInclTax: money(p[3]), currencySymbol: p[0].replace(/[\d,.\s]/g, '') || null });
+        offers.push({ provider, official, nightlyBase: layoutA ? money(p[0]) : null, nightlyInclTax: money(p[2]), stayTotalInclTax: money(p[3]), currencySymbol: p[0].replace(/[\d,.\s]/g, '') || null, ...(layoutB ? { layout: 'taxIncl' } : {}) });
     }
     // Second layout (entity Prices tab): "<provider> | Official Site | [notes] | $a | $b | $c [| $d]" without column labels
     const isMoney = (x) => /^[^\d\s]{0,4}\s?\d[\d,.]*$/.test(x);
@@ -48,10 +51,10 @@ export function parseGooglePage(html) {
         if (offers.some((o) => o.official && o.provider === provider)) continue;
         let j = i + 1; let guard = 0;
         while (j < tk.length && !isMoney(tk[j]) && guard++ < 6) {
-            if (tk[j] === 'Nightly base price' || /^Visit site$|^Get price$/.test(tk[j])) break;
+            if (tk[j] === 'Nightly base price' || tk[j] === 'Nightly price with taxes + fees' || /^Visit site$|^Get price$/.test(tk[j])) break;
             j++;
         }
-        if (tk[j] === 'Nightly base price') continue; // handled by first layout
+        if (tk[j] === 'Nightly base price' || tk[j] === 'Nightly price with taxes + fees') continue; // handled by first loop
         const p = []; while (j < tk.length && isMoney(tk[j]) && p.length < 4) p.push(tk[j++]);
         let nb = null; let ni = null; let tot = null;
         if (p.length === 4) { nb = money(p[0]); ni = money(p[2]); tot = money(p[3]); } else if (p.length === 3) { nb = money(p[0]); ni = money(p[1]); tot = money(p[2]); } else continue;

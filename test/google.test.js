@@ -41,3 +41,13 @@ test('name from URL / title cleanup', () => {
     assert.equal(cleanTitle('Hotel in Manama, Bahrain Harbour'), null);
     assert.equal(hotelNameFromHtml('<script type="application/ld+json">{"@graph":[{"@type":"Hotel","name":"Charthouse","address":{"addressLocality":"Manama"}}]}</script><title>Home</title>'), 'Charthouse Manama');
 });
+test('tax-included layout (gl=gb): official offer parsed', () => {
+    const t = ['Back to list of all results', 'US$153', 'Visit site', 'Best Western Mornington Hotel London Hyde Park', 'Official Site', '2 guests', ',', '·', 'Total per night',
+        'Nightly price with taxes + fees', 'Nightly price with taxes + fees', 'Stay total with taxes + fees', 'US$146', 'US$146', 'US$146', 'US$292', 'Visit site', 'Vio.com', '2 guests',
+        'Total per night', 'Nightly price with taxes + fees', 'Nightly price with taxes + fees', 'Stay total with taxes + fees', 'US$144', 'US$144', 'US$144', 'US$287'];
+    const p = parseGooglePage(`<html>${t.map((x) => `<span>${x}</span>`).join('')}</html>`);
+    const o = p.offers.find((x) => x.official);
+    assert.equal(o.provider, 'Best Western Mornington Hotel London Hyde Park');
+    assert.equal(o.nightlyInclTax, 146); assert.equal(o.stayTotalInclTax, 292); assert.equal(o.nightlyBase, null);
+    assert.equal(p.offers.find((x) => !x.official).provider, 'Vio.com');
+});
