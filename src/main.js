@@ -12,7 +12,7 @@ await Actor.init();
 const input = (await Actor.getInput()) || {};
 const {
     hotels = [], chains = [], locations = [], maxHotelsPerChainLocation = 30, brandsPerChain = 6, checkIn: checkIn0, checkInDates = [], dateFrom, dateTo, maxDates = 60, includeAllOffers = false, nights = 1, adults = 2, childrenAges = [], currency = 'USD',
-    includeGoogle = true, googleMode = 'fallback', googleCountry = 'ae', googleCountryFallbacks = ['us', 'gb'], googleDevice = 'desktop', maxConcurrency = 5, useProxy = true, debugSaveHtml = false, useChainApi = false, chainApiMaxCredits = 50,
+    includeGoogle = true, googleMode = 'fallback', googleCountry = 'ae', googleCountryFallbacks = ['us', 'gb'], googleDevice = 'desktop', maxConcurrency = 5, useProxy = true, debugSaveHtml = false, useChainApi = true, chainApiMaxCredits = 25,
 } = input;
 
 // Owner-only: record chain-API quota (scheduled reminder). Input: { chainApiUsageOnly: true }
@@ -338,7 +338,7 @@ async function finalizeChainHotel(sum, out) {
 
 // Chain-rate API fill for Google misses: 1 lookup per chain+location (cached), then comp sets of up to 25 hotels.
 const dr = useChainApi && process.env.DIRECTRATE_API_KEY ? createDirectrate(process.env.DIRECTRATE_API_KEY, { log }) : null;
-if (useChainApi && !dr) log.warning('useChainApi: no DIRECTRATE_API_KEY set, skipping chain API');
+if (useChainApi && !dr) log.debug('chain API: not configured, Google only');
 const drLists = new Map(); let deferred = [];
 const drName = (x) => [x.brand && !String(x.name || '').toLowerCase().includes(String(x.brand).toLowerCase()) ? x.brand : null, x.name].filter(Boolean).join(' ');
 async function drFill() {

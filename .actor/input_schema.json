@@ -1,243 +1,250 @@
 {
-    "title": "Hotel Direct Rates input",
-    "type": "object",
-    "schemaVersion": 1,
-    "properties": {
-        "hotels": {
-            "title": "Hotels",
-            "type": "array",
-            "editor": "stringList",
-            "description": "Single hotels: website URL, booking-engine URL (Cloudbeds / SiteMinder), 'Hotel name, City', or a Google Hotels entity URL / google:ENTITY_KEY (best for monitoring the same hotel). Optional when using chain mode.",
-            "prefill": [
-                "Pulitzer Amsterdam"
-            ]
-        },
-        "chains": {
-            "title": "Hotel chains (chain mode)",
-            "type": "array",
-            "editor": "select",
-            "items": {
-                "type": "string",
-                "enum": [
-                    "all",
-                    "marriott",
-                    "hilton",
-                    "ihg",
-                    "hyatt",
-                    "accor",
-                    "jumeirah",
-                    "rotana",
-                    "fourseasons",
-                    "wyndham",
-                    "radisson",
-                    "minor",
-                    "kempinski",
-                    "shangrila",
-                    "millennium",
-                    "mandarin",
-                    "rosewood",
-                    "emaar",
-                    "melia",
-                    "bestwestern",
-                    "choice",
-                    "ihcl",
-                    "kerzner",
-                    "langham",
-                    "dusit",
-                    "oberoi",
-                    "aman",
-                    "peninsula",
-                    "barcelo"
-                ],
-                "enumTitles": [
-                    "All big chains",
-                    "Marriott International",
-                    "Hilton",
-                    "IHG Hotels & Resorts",
-                    "Hyatt",
-                    "Accor",
-                    "Jumeirah",
-                    "Rotana",
-                    "Four Seasons",
-                    "Wyndham",
-                    "Radisson Hotel Group",
-                    "Minor Hotels",
-                    "Kempinski",
-                    "Shangri-La Group",
-                    "Millennium Hotels",
-                    "Mandarin Oriental",
-                    "Rosewood Hotel Group",
-                    "Emaar Hospitality",
-                    "Meliá Hotels",
-                    "Best Western Hotels",
-                    "Choice Hotels",
-                    "IHCL (Taj)",
-                    "Kerzner (Atlantis, One&Only)",
-                    "Langham Hospitality",
-                    "Dusit",
-                    "Oberoi",
-                    "Aman",
-                    "Peninsula Hotels",
-                    "Barceló"
-                ]
-            },
-            "description": "Chain mode: pick chains (or All). Every hotel of these chains found on Google in each location gets its brand.com (Official Site) price. Needs Locations.",
-            "prefill": [
-                "marriott",
-                "hilton"
-            ]
-        },
-        "locations": {
-            "title": "Locations (chain mode)",
-            "type": "array",
-            "editor": "stringList",
-            "description": "Cities or areas, e.g. Dubai, Riyadh, London.",
-            "prefill": [
-                "Dubai"
-            ]
-        },
-        "maxHotelsPerChainLocation": {
-            "title": "Max hotels per chain per location",
-            "type": "integer",
-            "default": 30,
-            "minimum": 1,
-            "maximum": 200,
-            "description": "Cap per chain × location."
-        },
-        "brandsPerChain": {
-            "title": "Brands searched per chain",
-            "type": "integer",
-            "default": 6,
-            "minimum": 1,
-            "maximum": 25,
-            "description": "How many sub-brands to search per chain (e.g. Marriott: Marriott, JW Marriott, Ritz-Carlton, St. Regis, W, Westin…). More = more hotels found, slower."
-        },
-        "checkIn": {
-            "title": "Check-in date",
-            "type": "string",
-            "editor": "textfield",
-            "description": "YYYY-MM-DD. For several dates use Check-in dates or Date range.",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-            "prefill": "2027-01-08"
-        },
-        "checkInDates": {
-            "title": "Check-in dates (optional)",
-            "type": "array",
-            "editor": "stringList",
-            "description": "Extra check-in dates, YYYY-MM-DD. Each hotel is priced for every date."
-        },
-        "dateFrom": {
-            "title": "Date range from (optional)",
-            "type": "string",
-            "editor": "textfield",
-            "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
-            "description": "Price every check-in date from this day…"
-        },
-        "dateTo": {
-            "title": "Date range to (optional)",
-            "type": "string",
-            "editor": "textfield",
-            "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
-            "description": "…to this day (inclusive)."
-        },
-        "maxDates": {
-            "title": "Max dates per run",
-            "type": "integer",
-            "default": 60,
-            "minimum": 1,
-            "maximum": 120,
-            "description": "Safety cap on the number of check-in dates."
-        },
-        "nights": {
-            "title": "Nights",
-            "type": "integer",
-            "default": 1,
-            "minimum": 1,
-            "maximum": 30,
-            "description": "Length of stay"
-        },
-        "adults": {
-            "title": "Adults",
-            "type": "integer",
-            "default": 2,
-            "minimum": 1,
-            "maximum": 8,
-            "description": "Adults in one room"
-        },
-        "childrenAges": {
-            "title": "Children ages",
-            "type": "array",
-            "editor": "json",
-            "default": [],
-            "description": "Ages of children, e.g. [8]. Direct engines only; Google price is for adults only."
-        },
-        "currency": {
-            "title": "Currency",
-            "type": "string",
-            "editor": "select",
-            "enum": [
-                "USD",
-                "EUR",
-                "GBP",
-                "AED",
-                "SAR",
-                "KWD",
-                "QAR",
-                "BHD",
-                "OMR",
-                "EGP",
-                "JOD",
-                "TRY",
-                "INR",
-                "CHF",
-                "JPY",
-                "CNY"
-            ],
-            "default": "USD",
-            "description": "Prices are returned in this currency. Google prices are converted by Google at scrape time; booking-engine prices in another currency get priceTotalConverted with fxRate and fxDate (daily reference rate)."
-        },
-        "includeGoogle": {
-            "title": "Include Google official-site price",
-            "type": "boolean",
-            "default": true,
-            "description": "Read Google Hotels 'Official site' price and OTA minimum."
-        },
-        "includeAllOffers": {
-            "title": "Every booking site price",
-            "type": "boolean",
-            "default": false,
-            "description": "Add one row per booking site (Booking.com, Expedia, Agoda…) with its price, not only the official price and the cheapest OTA. A hotel-stay is charged when any price is returned."
-        },
-        "googleMode": {
-            "title": "Google mode",
-            "type": "string",
-            "editor": "select",
-            "enum": [
-                "fallback",
-                "always"
-            ],
-            "enumTitles": [
-                "Only when direct price not available",
-                "Always (enables parity gap)"
-            ],
-            "default": "fallback",
-            "description": "When to read Google."
-        },
-        "googleCountry": {
-            "title": "Google country (gl)",
-            "type": "string",
-            "editor": "textfield",
-            "default": "ae",
-            "description": "Point of sale country code for Google."
-        },
-        "maxConcurrency": {
-            "title": "Max concurrency",
-            "type": "integer",
-            "default": 5,
-            "minimum": 1,
-            "maximum": 10,
-            "description": "Hotels processed in parallel"
-        }
+  "title": "Hotel Direct Rates input",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "hotels": {
+      "title": "Hotels",
+      "type": "array",
+      "editor": "stringList",
+      "description": "Single hotels: website URL, booking-engine URL (Cloudbeds / SiteMinder), 'Hotel name, City', or a Google Hotels entity URL / google:ENTITY_KEY (best for monitoring the same hotel). Optional when using chain mode.",
+      "prefill": [
+        "Pulitzer Amsterdam"
+      ]
     },
-    "required": []
+    "chains": {
+      "title": "Hotel chains (chain mode)",
+      "type": "array",
+      "editor": "select",
+      "items": {
+        "type": "string",
+        "enum": [
+          "all",
+          "marriott",
+          "hilton",
+          "ihg",
+          "hyatt",
+          "accor",
+          "jumeirah",
+          "rotana",
+          "fourseasons",
+          "wyndham",
+          "radisson",
+          "minor",
+          "kempinski",
+          "shangrila",
+          "millennium",
+          "mandarin",
+          "rosewood",
+          "emaar",
+          "melia",
+          "bestwestern",
+          "choice",
+          "ihcl",
+          "kerzner",
+          "langham",
+          "dusit",
+          "oberoi",
+          "aman",
+          "peninsula",
+          "barcelo"
+        ],
+        "enumTitles": [
+          "All big chains",
+          "Marriott International",
+          "Hilton",
+          "IHG Hotels & Resorts",
+          "Hyatt",
+          "Accor",
+          "Jumeirah",
+          "Rotana",
+          "Four Seasons",
+          "Wyndham",
+          "Radisson Hotel Group",
+          "Minor Hotels",
+          "Kempinski",
+          "Shangri-La Group",
+          "Millennium Hotels",
+          "Mandarin Oriental",
+          "Rosewood Hotel Group",
+          "Emaar Hospitality",
+          "Meli\u00e1 Hotels",
+          "Best Western Hotels",
+          "Choice Hotels",
+          "IHCL (Taj)",
+          "Kerzner (Atlantis, One&Only)",
+          "Langham Hospitality",
+          "Dusit",
+          "Oberoi",
+          "Aman",
+          "Peninsula Hotels",
+          "Barcel\u00f3"
+        ]
+      },
+      "description": "Chain mode: pick chains (or All). Every hotel of these chains found on Google in each location gets its brand.com (Official Site) price. Needs Locations.",
+      "prefill": [
+        "marriott",
+        "hilton"
+      ]
+    },
+    "locations": {
+      "title": "Locations (chain mode)",
+      "type": "array",
+      "editor": "stringList",
+      "description": "Cities or areas, e.g. Dubai, Riyadh, London.",
+      "prefill": [
+        "Dubai"
+      ]
+    },
+    "maxHotelsPerChainLocation": {
+      "title": "Max hotels per chain per location",
+      "type": "integer",
+      "default": 30,
+      "minimum": 1,
+      "maximum": 200,
+      "description": "Cap per chain \u00d7 location."
+    },
+    "brandsPerChain": {
+      "title": "Brands searched per chain",
+      "type": "integer",
+      "default": 6,
+      "minimum": 1,
+      "maximum": 25,
+      "description": "How many sub-brands to search per chain (e.g. Marriott: Marriott, JW Marriott, Ritz-Carlton, St. Regis, W, Westin\u2026). More = more hotels found, slower."
+    },
+    "checkIn": {
+      "title": "Check-in date",
+      "type": "string",
+      "editor": "textfield",
+      "description": "YYYY-MM-DD. For several dates use Check-in dates or Date range.",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "prefill": "2027-01-08"
+    },
+    "checkInDates": {
+      "title": "Check-in dates (optional)",
+      "type": "array",
+      "editor": "stringList",
+      "description": "Extra check-in dates, YYYY-MM-DD. Each hotel is priced for every date."
+    },
+    "dateFrom": {
+      "title": "Date range from (optional)",
+      "type": "string",
+      "editor": "textfield",
+      "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+      "description": "Price every check-in date from this day\u2026"
+    },
+    "dateTo": {
+      "title": "Date range to (optional)",
+      "type": "string",
+      "editor": "textfield",
+      "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+      "description": "\u2026to this day (inclusive)."
+    },
+    "maxDates": {
+      "title": "Max dates per run",
+      "type": "integer",
+      "default": 60,
+      "minimum": 1,
+      "maximum": 120,
+      "description": "Safety cap on the number of check-in dates."
+    },
+    "nights": {
+      "title": "Nights",
+      "type": "integer",
+      "default": 1,
+      "minimum": 1,
+      "maximum": 30,
+      "description": "Length of stay"
+    },
+    "adults": {
+      "title": "Adults",
+      "type": "integer",
+      "default": 2,
+      "minimum": 1,
+      "maximum": 8,
+      "description": "Adults in one room"
+    },
+    "childrenAges": {
+      "title": "Children ages",
+      "type": "array",
+      "editor": "json",
+      "default": [],
+      "description": "Ages of children, e.g. [8]. Direct engines only; Google price is for adults only."
+    },
+    "currency": {
+      "title": "Currency",
+      "type": "string",
+      "editor": "select",
+      "enum": [
+        "USD",
+        "EUR",
+        "GBP",
+        "AED",
+        "SAR",
+        "KWD",
+        "QAR",
+        "BHD",
+        "OMR",
+        "EGP",
+        "JOD",
+        "TRY",
+        "INR",
+        "CHF",
+        "JPY",
+        "CNY"
+      ],
+      "default": "USD",
+      "description": "Prices are returned in this currency. Google prices are converted by Google at scrape time; booking-engine prices in another currency get priceTotalConverted with fxRate and fxDate (daily reference rate)."
+    },
+    "includeGoogle": {
+      "title": "Include Google official-site price",
+      "type": "boolean",
+      "default": true,
+      "description": "Read Google Hotels 'Official site' price and OTA minimum."
+    },
+    "includeAllOffers": {
+      "title": "Every booking site price",
+      "type": "boolean",
+      "default": false,
+      "description": "Add one row per booking site (Booking.com, Expedia, Agoda\u2026) with its price, not only the official price and the cheapest OTA. A hotel-stay is charged when any price is returned."
+    },
+    "googleMode": {
+      "title": "Google mode",
+      "type": "string",
+      "editor": "select",
+      "enum": [
+        "fallback",
+        "always"
+      ],
+      "enumTitles": [
+        "Only when direct price not available",
+        "Always (enables parity gap)"
+      ],
+      "default": "fallback",
+      "description": "When to read Google."
+    },
+    "googleCountry": {
+      "title": "Google country (gl)",
+      "type": "string",
+      "editor": "textfield",
+      "default": "ae",
+      "description": "Point of sale country code for Google."
+    },
+    "maxConcurrency": {
+      "title": "Max concurrency",
+      "type": "integer",
+      "default": 5,
+      "minimum": 1,
+      "maximum": 10,
+      "description": "Hotels processed in parallel"
+    },
+    "useChainApi": {
+      "title": "Brand-direct fallback (Marriott, Hilton, Hyatt, IHG, Radisson, Wyndham, Best Western, Meli\u00e1, Choice)",
+      "type": "boolean",
+      "description": "Chain mode: when Google shows no brand.com price for a hotel of these chains, fetch the chain's own lowest rate (public, or member where only that is returned). Rows have source=chain_api. Same price per hotel-stay.",
+      "default": true,
+      "editor": "checkbox"
+    }
+  },
+  "required": []
 }
