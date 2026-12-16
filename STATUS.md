@@ -17,3 +17,10 @@ Updated: 2026-12-16
 - Known gaps: Google price is adults-only; Cloudbeds prices are base (taxes not itemized) in hotel currency; fuzzy entity match (token overlap ≥0.5) can accept rebrands (e.g. Yas Hotel → W Abu Dhabi).
 - P0b (15 Dec, Ahmed ≤$1.5): docs/P0b-RESULTS.md. URL-flow official hit 41% → v3 ≈57% (63% best date), 65% with `url | name`. Ceiling ≈69% (Google official offer exists). SynXis browser not viable (~$0.01/hotel). Direct engines ≈0 on top GCC hotels. v3 PUBLISHED 15 Dec (Ahmed OK) as build 0.1.7; smoke 3/3 official prices.
 - Apify spend: ≈$0.70 / cap $10.
+
+
+## 16 Dec — build 0.1.12 PUBLISHED (Ahmed OK)
+- URL auto-detect: ranked Google entity verification + short-name fallback + IHG/BW URL names → 85% (51/60) official on chain URLs (was 71%).
+- Currency select (16 currencies); Google native curr; direct rows converted via open.er-api.com with fxRate/fxDate/fxSource.
+- Smoke: 2/2 ok in AED, 2 hotel-stay charged.
+- Next: directrate.dev paid chain API test (key on dev as DIRECTRATE_API_KEY) — waiting on Ahmed's explicit OK (auto mode block).
