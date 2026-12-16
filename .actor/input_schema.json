@@ -7,7 +7,7 @@
             "title": "Hotels",
             "type": "array",
             "editor": "stringList",
-            "description": "Single hotels: website URL, booking-engine URL (Cloudbeds / SiteMinder direct-book), or 'Hotel name, City'. Optional when using chain mode.",
+            "description": "Single hotels: website URL, booking-engine URL (Cloudbeds / SiteMinder), 'Hotel name, City', or a Google Hotels entity URL / google:ENTITY_KEY (best for monitoring the same hotel). Optional when using chain mode.",
             "prefill": [
                 "Pulitzer Amsterdam"
             ]
@@ -116,9 +116,37 @@
             "title": "Check-in date",
             "type": "string",
             "editor": "textfield",
-            "description": "YYYY-MM-DD",
+            "description": "YYYY-MM-DD. For several dates use Check-in dates or Date range.",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "prefill": "2027-01-08"
+        },
+        "checkInDates": {
+            "title": "Check-in dates (optional)",
+            "type": "array",
+            "editor": "stringList",
+            "description": "Extra check-in dates, YYYY-MM-DD. Each hotel is priced for every date."
+        },
+        "dateFrom": {
+            "title": "Date range from (optional)",
+            "type": "string",
+            "editor": "textfield",
+            "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+            "description": "Price every check-in date from this day…"
+        },
+        "dateTo": {
+            "title": "Date range to (optional)",
+            "type": "string",
+            "editor": "textfield",
+            "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+            "description": "…to this day (inclusive)."
+        },
+        "maxDates": {
+            "title": "Max dates per run",
+            "type": "integer",
+            "default": 60,
+            "minimum": 1,
+            "maximum": 120,
+            "description": "Safety cap on the number of check-in dates."
         },
         "nights": {
             "title": "Nights",
@@ -156,6 +184,12 @@
             "default": true,
             "description": "Read Google Hotels 'Official site' price and OTA minimum."
         },
+        "includeAllOffers": {
+            "title": "Every booking site price",
+            "type": "boolean",
+            "default": false,
+            "description": "Add one row per booking site (Booking.com, Expedia, Agoda…) with its price, not only the official price and the cheapest OTA. A hotel-stay is charged when any price is returned."
+        },
         "googleMode": {
             "title": "Google mode",
             "type": "string",
@@ -187,7 +221,5 @@
             "description": "Hotels processed in parallel"
         }
     },
-    "required": [
-        "checkIn"
-    ]
+    "required": []
 }

@@ -1,5 +1,7 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
-Updated: 2026-12-15
+Updated: 2026-12-16
+
+- 16 Dec: weak-chain fixes PUBLISHED (0.1.9). P1 'best actor' on dev: date sweep (checkInDates/dateFrom-dateTo, cap 60, entity resolved once), includeAllOffers (row per OTA, refundable flag, charge when any price), Google entity key/URL input, block breaker in hotel mode. Tests 16/16. Awaiting Ahmed OK to publish P1. Spend ≈ $1.15.
 
 - CHAIN MODE (15 Dec, Ahmed chose 'Google chain mode + open APIs'): branch claude/project-thread-zrkkbx. `chains` + `locations` input → every chain hotel on Google → brand.com official price. 28 chains. 3-date test: 80% of 1,073 chain hotels priced, 0 Google blocks (docs/CHAINS-RESULTS.md). PUBLISHED 16 Dec (Ahmed OK) as public build 0.1.8, same $4/1K; smoke 7/7 priced + charged. Spend this step ≈ $0.33.
 

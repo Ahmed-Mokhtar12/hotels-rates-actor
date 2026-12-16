@@ -39,9 +39,19 @@ Supported chains: Marriott, Hilton, IHG, Hyatt, Accor, Jumeirah, Rotana, Four Se
 
 Notes: the price is the chain's public (non-member) price as listed on Google; some hotels show only OTA prices on Google (`no_official_price`). Chain sites themselves are not scraped. Hotels not on Google, or a chain with no hotel in a location, give a free row that says so.
 
+## Date sweeps, every booking site, stable hotel IDs
+
+- **Many dates in one run:** `checkInDates` (list) or `dateFrom` + `dateTo` (every check-in day in between), up to `maxDates` (default 60). Each hotel is found on Google once, then priced for every date.
+- **Every booking site:** `includeAllOffers: true` adds one `rate` row per site (`source: "google_ota"`, e.g. Booking.com, Expedia, Agoda) with stay total, nightly price and `refundable` when the site shows free cancellation.
+- **Same hotel every run:** put a Google Hotels entity URL (`https://www.google.com/travel/hotels/entity/Ch…`) or `google:Ch…` in `hotels`. The `googleEntityKey` of every summary row can be reused this way for scheduled monitoring.
+
+```json
+{ "hotels": ["Atlantis The Palm Dubai"], "dateFrom": "2027-02-10", "dateTo": "2027-02-16", "nights": 1, "includeAllOffers": true }
+```
+
 ## Pricing
 
-Pay per event: **$4.00 per 1,000 hotel-stays with a price.** One hotel-stay = one hotel × one check-in date × one occupancy. You are charged only when at least one price is found for that stay. Sold out, blocked, not found and summary rows are free. Reading Google and a booking engine for the same hotel is still one event.
+Pay per event: **$4.00 per 1,000 hotel-stays with a price.** One hotel-stay = one hotel × one check-in date × one occupancy. You are charged only when at least one price is found for that stay (the official price, or any booking-site price when `includeAllOffers` is on). Sold out, blocked, not found and summary rows are free. Reading Google and a booking engine for the same hotel is still one event.
 
 ## Input
 

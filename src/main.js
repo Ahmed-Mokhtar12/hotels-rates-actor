@@ -9,12 +9,25 @@ import { resolveChains, chainOf, listFromSearch, chainQueries, CHAINS } from './
 await Actor.init();
 const input = (await Actor.getInput()) || {};
 const {
-    hotels = [], chains = [], locations = [], maxHotelsPerChainLocation = 30, brandsPerChain = 6, checkIn, nights = 1, adults = 2, childrenAges = [], currency = 'USD',
+    hotels = [], chains = [], locations = [], maxHotelsPerChainLocation = 30, brandsPerChain = 6, checkIn: checkIn0, checkInDates = [], dateFrom, dateTo, maxDates = 60, includeAllOffers = false, nights = 1, adults = 2, childrenAges = [], currency = 'USD',
     includeGoogle = true, googleMode = 'fallback', googleCountry = 'ae', googleCountryFallbacks = ['us', 'gb'], googleDevice = 'desktop', maxConcurrency = 5, useProxy = true, debugSaveHtml = false,
 } = input;
-if (!checkIn || !/^\d{4}-\d{2}-\d{2}$/.test(checkIn)) throw new Error('checkIn (YYYY-MM-DD) is required');
-const checkOut = new Date(Date.parse(checkIn) + nights * 864e5).toISOString().slice(0, 10);
-const stay = { checkIn, checkOut, nights, adults, childrenAges };
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+let DATES = [...new Set([checkIn0, ...(checkInDates || [])].filter(Boolean))];
+if (dateFrom || dateTo) {
+    if (!ISO.test(dateFrom || '') || !ISO.test(dateTo || '')) throw new Error('dateFrom and dateTo must both be YYYY-MM-DD');
+    for (let d = dateFrom; d <= dateTo && DATES.length < 400; d = addDays(d, 1)) DATES.push(d);
+    DATES = [...new Set(DATES)];
+}
+DATES = DATES.filter((d) => d !== undefined).sort();
+if (!DATES.length || DATES.some((d) => !ISO.test(d))) throw new Error('checkIn (YYYY-MM-DD), checkInDates or dateFrom/dateTo is required');
+if (DATES.length > maxDates) { log.warning(`${DATES.length} check-in dates requested, capped to maxDates=${maxDates}`); DATES = DATES.slice(0, maxDates); }
+let checkIn = DATES[0];
+let checkOut = addDays(checkIn, nights);
+let stay = { checkIn, checkOut, nights, adults, childrenAges };
+const setDate = (d) => { checkIn = d; checkOut = addDays(d, nights); stay = { checkIn, checkOut, nights, adults, childrenAges }; };
+const entityCache = new Map(); // hotel input → Google entity key (resolved once, reused for every date)
 const http = await createHttp({ useProxy });
 const charged = (await Actor.getValue('CHARGED')) || {};
 let stopAll = false;
@@ -86,9 +99,13 @@ async function processHotel(raw) {
             // try up to 2 distinct name candidates until Google resolves the hotel (entity page or matched offers)
             const cands = [...new Set(nameCands.filter((x) => x && x.length >= 3))].slice(0, 2);
             let url; let p; let entityOk = false; let g;
-            for (const q of cands) {
+            const cachedKey = entityCache.get(hotelKey);
+            if (cachedKey) {
+                url = entityPricesUrl(cachedKey, gq); p = parseGooglePage((await gget(url)).text); entityOk = p.status === 'ok' || p.status === 'no_rates_on_google';
+            }
+            for (const q of (entityOk ? [] : cands)) {
                 url = googleUrl({ query: q, ...gq });
-                g = await http.request(url, { headers: { accept: 'text/html,application/xhtml+xml' } });
+                g = await gget(url);
                 p = parseGooglePage(g.text);
                 if (debugSaveHtml && p.status !== 'ok') await Actor.setValue(`G_${hotelKey.replace(/[^a-z0-9]+/g, '_').slice(0, 60)}`, g.text, { contentType: 'text/html' });
                 entityOk = p.status === 'ok' && matches(p);
@@ -97,9 +114,9 @@ async function processHotel(raw) {
                     const key = entityKeys(g.text)[0];
                     if (key) {
                         const eu = entityPricesUrl(key, gq);
-                        const e2 = await http.request(eu, { headers: { accept: 'text/html,application/xhtml+xml' } });
+                        const e2 = await gget(eu);
                         const p2 = parseGooglePage(e2.text);
-                        if ((p2.status === 'ok' || p2.status === 'no_rates_on_google') && matches(p2)) { p = p2; url = eu; entityOk = true; }
+                        if ((p2.status === 'ok' || p2.status === 'no_rates_on_google') && matches(p2)) { p = p2; url = eu; entityOk = true; entityCache.set(hotelKey, key); }
                         else if (!entityOk && p2.status !== 'ok') p = p2.status === 'no_rates_on_google' ? p2 : p;
                     }
                 }
@@ -117,12 +134,13 @@ async function processHotel(raw) {
                 sum.googleStatus = off.length ? 'ok' : 'no_official_price';
                 sum.googleCurrency = currency;
                 if (ota.length) { const m = ota.reduce((a, b) => (a.stayTotalInclTax <= b.stayTotalInclTax ? a : b)); sum.otaMin = m.stayTotalInclTax; sum.otaMinProvider = m.provider; }
+                if (includeAllOffers) pushOtaRows(out, ota, { ...base, hotelName: p.entityName || hotelName }, url);
                 if (off.length) {
                     const o = off.reduce((a, b) => (a.stayTotalInclTax <= b.stayTotalInclTax ? a : b));
                     sum.googleOfficial = o.stayTotalInclTax; sum.googleOfficialProvider = o.provider; hotelName = hotelName || o.provider;
                     out.push(makeRate({ ...base, hotelName: p.entityName || hotelName, source: 'google_official', engine: 'google', provider: o.provider, roomName: null,
                         priceBeforeTax: o.nightlyBase != null ? o.nightlyBase * nights : null, taxesAndFees: o.nightlyBase != null ? o.stayTotalInclTax - o.nightlyBase * nights : null,
-                        priceTotalInclTax: o.stayTotalInclTax, pricePerNightInclTax: o.nightlyInclTax, currencyReturned: currency, bookingUrl: url }));
+                        priceTotalInclTax: o.stayTotalInclTax, pricePerNightInclTax: o.nightlyInclTax, refundable: o.freeCancellation ? true : null, currencyReturned: currency, bookingUrl: url }));
                 }
             }
         } catch (e) {
@@ -148,6 +166,15 @@ async function processHotel(raw) {
     }
     sum.charged = priced;
     await Actor.pushData([...out, makeSummary(sum)]);
+}
+
+function pushOtaRows(out, ota, base, url) {
+    for (const o of ota) {
+        if (!(o.stayTotalInclTax > 0)) continue;
+        out.push(makeRate({ ...base, source: 'google_ota', engine: 'google', provider: o.provider,
+            priceBeforeTax: o.nightlyBase != null ? o.nightlyBase * nights : null, taxesAndFees: o.nightlyBase != null ? o.stayTotalInclTax - o.nightlyBase * nights : null,
+            priceTotalInclTax: o.stayTotalInclTax, pricePerNightInclTax: o.nightlyInclTax, refundable: o.freeCancellation ? true : null, currencyReturned: currency, bookingUrl: url }));
+    }
 }
 
 // ---- Chain mode: chain(s) × location(s) → all chain hotels on Google → brand.com ("Official Site") price per hotel
@@ -203,7 +230,7 @@ async function enumerateChainHotels(chainList, locs) {
 async function processChainHotel(h) {
     const hotelKey = `google:${h.key}`;
     const base = { hotelKey, checkIn, checkOut, nights, adults, children: 0, currencyRequested: currency, chain: h.chain };
-    const sum = { hotelKey, input: `${chainName[h.chain]} @ ${h.location}`, hotelName: h.name, chain: h.chain, chainName: chainName[h.chain], location: h.location, googleEntityKey: h.key,
+    const sum = { hotelKey, input: h.input || `${chainName[h.chain]} @ ${h.location}`, hotelName: h.name, chain: h.chain, chainName: chainName[h.chain], location: h.location, googleEntityKey: h.key,
         checkIn, checkOut, adults, children: 0, directStatus: 'not_attempted', googleStatus: 'not_attempted', parityNote: null };
     const out = [];
     try {
@@ -218,6 +245,7 @@ async function processChainHotel(h) {
             if (p2.status === 'ok' && (p2.offers.some((o) => o.official) || p.status !== 'ok')) { p = p2; url = u2; sum.googlePointOfSale = gl; }
         }
         sum.googleEntityName = p.entityName || h.name; sum.website = p.website;
+        if (!h.chain) { sum.chain = chainOf(sum.googleEntityName); sum.chainName = chainName[sum.chain] || null; sum.hotelName = sum.googleEntityName; }
         const datesOk = !p.dates || (p.dates[0] === checkIn && p.dates[1] === checkOut);
         if (p.status !== 'ok') sum.googleStatus = p.status;
         else if (!datesOk) sum.googleStatus = 'date_mismatch';
@@ -225,12 +253,13 @@ async function processChainHotel(h) {
             const off = p.offers.filter((o) => o.official); const ota = p.offers.filter((o) => !o.official);
             sum.googleStatus = off.length ? 'ok' : 'no_official_price'; sum.googleCurrency = currency;
             if (ota.length) { const m = ota.reduce((a, b) => (a.stayTotalInclTax <= b.stayTotalInclTax ? a : b)); sum.otaMin = m.stayTotalInclTax; sum.otaMinProvider = m.provider; }
+            if (includeAllOffers) pushOtaRows(out, ota, { ...base, hotelName: sum.googleEntityName }, url);
             if (off.length) {
                 const o = off.reduce((a, b) => (a.stayTotalInclTax <= b.stayTotalInclTax ? a : b));
                 sum.googleOfficial = o.stayTotalInclTax; sum.googleOfficialProvider = o.provider;
                 out.push(makeRate({ ...base, hotelName: sum.googleEntityName, source: 'google_official', engine: 'google', provider: o.provider,
                     priceBeforeTax: o.nightlyBase != null ? o.nightlyBase * nights : null, taxesAndFees: o.nightlyBase != null ? o.stayTotalInclTax - o.nightlyBase * nights : null,
-                    priceTotalInclTax: o.stayTotalInclTax, pricePerNightInclTax: o.nightlyInclTax, currencyReturned: currency, bookingUrl: url }));
+                    priceTotalInclTax: o.stayTotalInclTax, pricePerNightInclTax: o.nightlyInclTax, refundable: o.freeCancellation ? true : null, currencyReturned: currency, bookingUrl: url }));
             }
         }
     } catch (e) {
@@ -267,11 +296,25 @@ if (!list.length && !wantChains) throw new Error('Give "hotels", or "chains" + "
 if (wantChains && !locs.length) throw new Error('Chain mode needs "locations" (e.g. ["Dubai", "Riyadh"]).');
 const chainList = wantChains ? resolveChains(chains) : [];
 log.info(`hotels=${list.length} chains=${chainList.map((c) => c.id).join(',') || '-'} locations=${locs.join('|') || '-'} stay=${checkIn}..${checkOut} adults=${adults} children=${childrenAges.length} google=${includeGoogle}/${googleMode} proxy=${http.hasProxy}`);
-if (list.length) await runPool(list, processHotel);
-if (wantChains && !stopAll) {
-    if (childrenAges.length) log.warning('Chain mode uses Google prices: adults only, children ignored.');
-    const chainHotels = await enumerateChainHotels(chainList, locs);
-    await runPool(chainHotels, processChainHotel);
+// Google entity keys / Google Hotels entity URLs in "hotels" go straight to the hotel's Prices page (stable for monitoring)
+const entityOf = (x) => { const m = String(typeof x === 'string' ? x : x.url || '').trim().match(/^google:(Ch[\w-]{8,})$|\/travel\/hotels\/entity\/(Ch[\w-]{8,})/); return m ? (m[1] || m[2]) : null; };
+const entityItems = list.filter((x) => entityOf(x)).map((x) => ({ key: entityOf(x), name: null, chain: null, location: null, input: String(typeof x === 'string' ? x : x.url) }));
+const plainList = list.filter((x) => !entityOf(x));
+let chainHotels = null;
+log.info(`dates=${DATES.length} (${DATES[0]}..${DATES[DATES.length - 1]}), nights=${nights}`);
+for (const d of DATES) {
+    if (stopAll) break;
+    setDate(d);
+    if (plainList.length) await runPool(plainList, processHotel);
+    if (entityItems.length) await runPool(entityItems, processChainHotel);
+    if (wantChains && !stopAll) {
+        if (!chainHotels) {
+            if (childrenAges.length) log.warning('Chain mode uses Google prices: adults only, children ignored.');
+            chainHotels = await enumerateChainHotels(chainList, locs);
+            log.info(`estimated Google requests: ≈${chainHotels.length * DATES.length} hotel pages for ${DATES.length} date(s)`);
+        }
+        await runPool(chainHotels, processChainHotel);
+    }
 }
 log.info(`google requests=${gstats.req} blocked=${gstats.sorry}`);
 await Actor.exit();

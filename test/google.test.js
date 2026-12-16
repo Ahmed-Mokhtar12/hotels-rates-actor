@@ -51,3 +51,8 @@ test('tax-included layout (gl=gb): official offer parsed', () => {
     assert.equal(o.nightlyInclTax, 146); assert.equal(o.stayTotalInclTax, 292); assert.equal(o.nightlyBase, null);
     assert.equal(p.offers.find((x) => !x.official).provider, 'Vio.com');
 });
+test('free cancellation flag on offer', () => {
+    const t = ['Booking.com', 'Free cancellation until Feb 8', 'Nightly base price', 'Nightly price with taxes + fees', 'Stay total with taxes + fees', '$100', '$100', '$120', '$120'];
+    const p = parseGooglePage(`<html>${t.map((x) => `<span>${x}</span>`).join('')}</html>`);
+    assert.equal(p.offers[0].provider, 'Booking.com'); assert.equal(p.offers[0].freeCancellation, true); assert.equal(p.offers[0].stayTotalInclTax, 120);
+});
