@@ -1,8 +1,8 @@
 {
   "actorSpecification": 1,
   "name": "hotels-direct-rates",
-  "title": "Hotel Direct Rates \u2013 Official Site vs OTA Prices",
-  "description": "Get a hotel's own booking-engine price (Cloudbeds, SiteMinder) and Google Hotels official-site price, with OTA minimum and parity gap.",
+  "title": "Hotel Direct Rates – Official Site vs OTA Prices",
+  "description": "Hotel's own price vs OTAs: official-site price (Google Hotels + Cloudbeds/SiteMinder) for any hotel, plus chain mode for every hotel of 28 big chains (Marriott, Hilton, IHG, Hyatt, Accor, Jumeirah, Rotana, Four Seasons…) in a city. OTA minimum and parity gap.",
   "version": "0.1",
   "buildTag": "latest",
   "input": "./input_schema.json",

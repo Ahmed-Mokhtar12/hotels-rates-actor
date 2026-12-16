@@ -1,7 +1,7 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2026-12-15
 
-- CHAIN MODE (15 Dec, Ahmed chose 'Google chain mode + open APIs'): branch claude/project-thread-zrkkbx. `chains` + `locations` input → every chain hotel on Google → brand.com official price. 28 chains. 3-date test: 80% of 1,073 chain hotels priced, 0 Google blocks (docs/CHAINS-RESULTS.md). On dev actor only; public update awaits Ahmed OK. Spend this step ≈ $0.33.
+- CHAIN MODE (15 Dec, Ahmed chose 'Google chain mode + open APIs'): branch claude/project-thread-zrkkbx. `chains` + `locations` input → every chain hotel on Google → brand.com official price. 28 chains. 3-date test: 80% of 1,073 chain hotels priced, 0 Google blocks (docs/CHAINS-RESULTS.md). PUBLISHED 16 Dec (Ahmed OK) as public build 0.1.8, same $4/1K; smoke 7/7 priced + charged. Spend this step ≈ $0.33.
 
 - Phase: P4 PUBLISHED 15 Dec 2026: https://apify.com/digitlab-dubai/hotels-direct-rates (PPE $4/1K hotel-stay). Next: monitor first users, coverage (SynXis session, Google hit rate), date-range mode, bundle note in Reviews actor (needs sister-repo owner).
 - MVP shape (Ahmed 15 Dec): Google official-site price primary + Cloudbeds / SiteMinder direct (1 try, then Google).
