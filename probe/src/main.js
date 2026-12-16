@@ -90,6 +90,7 @@ async function discover(urls) {
         }
         const html = await page.content().catch(() => '');
         await kv.setValue(`disc_${keyOf(url)}`, { url, status, err, clicked, navs, finalUrl: page.url(), calls });
+        if (input.saveHtml) await kv.setValue(`html_${keyOf(url)}`, html, { contentType: 'text/html' });
         await Actor.pushData({ mode, url, status, err, clicked, finalUrl: page.url(), navs, waf: WAF.test(html.slice(0, 20000)), calls: calls.length,
             priceCalls: calls.filter((c) => c.priceLike).map((c) => `${c.method} ${c.url}`.slice(0, 300)) });
         await ctx.close();
