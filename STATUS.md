@@ -24,3 +24,8 @@ Updated: 2026-12-16
 - Currency select (16 currencies); Google native curr; direct rows converted via open.er-api.com with fxRate/fxDate/fxSource.
 - Smoke: 2/2 ok in AED, 2 hotel-stay charged.
 - Next: directrate.dev paid chain API test (key on dev as DIRECTRATE_API_KEY) — waiting on Ahmed's explicit OK (auto mode block).
+
+## 16 Dec — build 0.1.15 PUBLISHED (Ahmed OK): brand-direct fallback (hybrid)
+- Chain mode: Google first; for Marriott/Hilton/Hyatt/IHG/Radisson/Wyndham/BW/Meliá/Choice hotels with no brand.com price on Google → directrate.dev comp set (source=chain_api). Key: DIRECTRATE_API_KEY secret on dev + public actor. Cap 25 credits/run.
+- Dubai test 8 chains: 93% → 99%. Public smoke (hyatt/wyndham/hilton Dubai): 37/38 priced, 37 charged. Fix 0.1.15: one chain code per hotel.
+- Credits: Free 250/month; daily reminder scheduled (9:36 Dubai) → subscribe Lite $10 when <50 left.
