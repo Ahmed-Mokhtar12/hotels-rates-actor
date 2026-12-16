@@ -26,7 +26,7 @@ export function makeSummary(f) {
         checkIn: f.checkIn, checkOut: f.checkOut, adults: f.adults, children: f.children || 0,
         lowestDirect: num(f.lowestDirect), lowestDirectCurrency: f.lowestDirectCurrency || null,
         googleOfficial: num(f.googleOfficial), otaMin: num(f.otaMin), otaMinProvider: str(f.otaMinProvider), googleCurrency: f.googleCurrency || null,
-        googleEntityName: str(f.googleEntityName), googleOfficialProvider: str(f.googleOfficialProvider), parityDiff: num(f.parityDiff), parityNote: f.parityNote || null, charged: !!f.charged, scrapedAt: new Date().toISOString(),
+        googleEntityName: str(f.googleEntityName), googleOfficialProvider: str(f.googleOfficialProvider), parityDiff: num(f.parityDiff), parityNote: f.parityNote || null, chainApiStatus: f.chainApiStatus || null, chainApiOfficial: num(f.chainApiOfficial), chainApiCurrency: f.chainApiCurrency || null, charged: !!f.charged, scrapedAt: new Date().toISOString(),
     };
 }
 export function makeError(f) {
