@@ -19,13 +19,14 @@ The Actor never logs in, never solves CAPTCHAs and never guesses. If a source bl
 ## Features
 
 - **Official-site price and OTA minimum side by side**, both for your exact check-in and check-out dates. Pages with other dates are rejected.
+- **URL auto-detect**: paste any hotel website URL. The actor reads the hotel name, city and brand from the page or URL and confirms the exact hotel on Google (same website or name) before taking a price.
 - **Parity gap** (`parityDiff`): official price minus cheapest OTA, calculated only when both are tax-inclusive and in the same currency.
 - **Three row types** marked by `rowType`:
   - `rate`: one per room/rate (direct engines) or per official-site offer (Google).
   - `hotelSummary`: free. Lowest direct price, Google official price, cheapest OTA and its name, parity gap, status of each source.
   - `error`: free. Explains why a hotel or source produced nothing.
 - **Hotel matching check.** The Google hotel must match the name you gave; if not, you get `hotel_mismatch` and no price.
-- **No currency conversion.** `currencyReturned` shows what the source returned. Direct engines may return the hotel's own currency.
+- **Currency of your choice** (USD, EUR, GBP, AED, SAR, KWD, QAR, EGP and more). Google prices come natively in that currency at scrape time. When a direct booking engine returns another currency, the row keeps the original and adds `priceTotalConverted`, `fxRate`, `fxDate` and `fxSource`.
 
 ## Chain mode: every hotel of a chain in a city
 
@@ -63,7 +64,7 @@ Pay per event: **$4.00 per 1,000 hotel-stays with a price.** One hotel-stay = on
 | `nights` | Default 1. |
 | `adults` | Default 2. |
 | `childrenAges` | e.g. `[8]`. Used by direct engines only; Google prices are for adults. |
-| `currency` | Default `USD`. |
+| `currency` | Output currency, default `USD` (USD, EUR, GBP, AED, SAR, KWD, QAR, BHD, OMR, EGP, JOD, TRY, INR, CHF, JPY, CNY). |
 | `includeGoogle` | Default `true`. |
 | `googleMode` | `fallback` (default: Google only when no direct price) or `always` (needed for parity gap on every hotel). |
 | `googleCountry` | Google point of sale, default `ae`. |
