@@ -74,3 +74,5 @@ Re-check 22 Dec 11:40 Dubai: full Cairo on 0.1.39 stopped again (11 of 57 Google
 - US resort fees: Google official total = base x ~1.13 (LV/Miami room tax), consistent with base already including mandatory resort fees under the FTC total-price rule (inferred, not verified per hotel).
 - Recurring misses: Millennium (Kuwait 2, Doha 2, NY 2; site bot-walled), Four Seasons, Taj (The Pierre), NH Collection.
 - Spend ≈ $0.15 this step.
+- Resort-fee check (22 Dec): Hilton LV via chain API (hilton.com engine) = our Google official total exactly (Conrad RW $259/$293.65 per night; LV Hilton RW $219/$248.30). After-tax = base × 1.1338 (LV room tax) → resort fee is inside base. Brand sites hilton/marriott/hyatt return 403 (not bypassed).
+- directrate credits: 79.44/250 left on 22 Dec (resets 2027-01-16).
