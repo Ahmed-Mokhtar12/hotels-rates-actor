@@ -26,7 +26,8 @@ Official-site price vs cheapest OTA for any hotel and date: Google Hotels offici
 
 ## Example inputs
 1. Parity check for a competitor set (googleMode always) – see README.
-2. Daily monitoring of one hotel for the next 30 check-in dates: schedule one run per date (date-range mode planned).
+2. Monitoring one hotel over many dates: `dateFrom` + `dateTo` in one run.
+   Prefilled test input: Pulitzer Amsterdam + Atlantis The Palm Dubai, no date (= 30 days from today).
 3. Direct engine: `["https://hotels.cloudbeds.com/en/reservation/02znt9"]`.
 
 ## Competitors (15 Dec 2026)

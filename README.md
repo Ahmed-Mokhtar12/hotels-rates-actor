@@ -27,7 +27,9 @@ The Actor never logs in, never solves CAPTCHAs and never guesses. If a source bl
   - `rate`: one per room/rate (direct engines) or per official-site offer (Google).
   - `hotelSummary`: free. Lowest direct price, Google official price, cheapest OTA and its name, parity gap, status of each source.
   - `error`: free. Explains why a hotel or source produced nothing.
-- **Hotel matching check.** The Google hotel must match the name you gave; if not, you get `hotel_mismatch` and no price.
+- **Hotel matching check.** The Google hotel must match the name you gave; if not, you get `hotel_mismatch` and no price. `matchConfidence` (`exact`, `high`, `medium`) tells you how close the match is. A name that fits many hotels (for example only `Hilton`) is refused with suggestions, not guessed.
+- **Public and member prices kept apart.** Rate rows carry `memberRate`; the summary has `lowestDirect` (public price) and `lowestMember`. `lowestDirectBasis` says whether the price includes tax.
+- **Link to the hotel's own offer.** `bookingUrl` on official rows opens the hotel's own booking page when Google gives that link; `sourceUrl` is the page the price was read from.
 - **Currency of your choice** (USD, EUR, GBP, AED, SAR, KWD, QAR, EGP and more). Google prices come natively in that currency at scrape time. When a direct booking engine returns another currency, the row keeps the original and adds `priceTotalConverted`, `fxRate`, `fxDate` and `fxSource`.
 
 ## Chain mode: every hotel of a chain in a city
@@ -40,7 +42,7 @@ Pick chains (or **All**) and locations. The Actor finds every hotel of those cha
 
 Supported chains: Marriott, Hilton, IHG, Hyatt, Accor, Jumeirah, Rotana, Four Seasons, Wyndham, Radisson, Minor (Anantara, Avani, NH), Kempinski, Shangri-La, Millennium, Mandarin Oriental, Rosewood, Emaar (Address, Vida, Rove), Meliá, Best Western, Choice, IHCL (Taj), Kerzner (Atlantis, One&Only), Langham, Dusit, Oberoi, Aman, Peninsula, Barceló.
 
-Notes: the price is the chain's public (non-member) price as listed on Google; some hotels show only OTA prices on Google (`no_official_price`). Chain sites themselves are not scraped. Hotels not on Google, or a chain with no hotel in a location, give a free row that says so.
+Notes: the price is the chain's public (non-member) price as listed on Google; some hotels show only OTA prices on Google (`no_official_price`). Chain sites themselves are not scraped. Only hotels in and around the location are returned (`distanceKm` shows the distance from its centre), and the brand is checked against the hotel's website or name (`chainVerifiedBy`), so look-alike names are left out. Hotels not on Google, or a chain with no hotel in a location, give a free row that says so.
 
 ## Date sweeps, every booking site, stable hotel IDs
 
@@ -62,7 +64,7 @@ Pay per event: **$4.00 per 1,000 hotel-stays with a price.** One hotel-stay = on
 |---|---|
 | `chains` / `locations` | Chain mode (see above). `maxHotelsPerChainLocation` (default 30) and `brandsPerChain` (default 6) control how wide the search is. |
 | `hotels` | Hotel names (`"Atlantis The Palm Dubai"`), hotel website URLs or Cloudbeds / direct-book.com URLs. Best accuracy: URL plus name, `"https://www.hotel.com | Hotel Name Dubai"`. |
-| `checkIn` | `YYYY-MM-DD`. |
+| `checkIn` | `YYYY-MM-DD`, today or later. Empty = 30 days from today. Wrong or past dates stop the run with a clear message, free of charge. |
 | `nights` | Default 1. |
 | `adults` | Default 2. |
 | `childrenAges` | e.g. `[8]`. Used by direct engines only; Google prices are for adults. |
@@ -103,6 +105,7 @@ Pay per event: **$4.00 per 1,000 hotel-stays with a price.** One hotel-stay = on
 
 - Google shows an official-site price only when the hotel advertises it there. In our test of 30 Gulf hotels, 11 had one and 21 had an OTA minimum. Some hotels show no prices on Google at all (`no_rates_on_google`).
 - Cloudbeds prices are the engine's room rate before taxes, in the hotel's currency.
+- Google sometimes blocks part of the requests. The Actor then slows down, and stops if blocks continue. Hotels it could not read get a free `google_blocked` row, and the run's status message says how many hotel-stays were priced. Run it again later.
 - Booking engines sometimes block cloud IPs. Blocked = free error row, no retries loop.
 
 ## Works well with

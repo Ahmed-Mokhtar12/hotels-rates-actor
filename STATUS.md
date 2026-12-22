@@ -1,5 +1,5 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
-Updated: 2026-12-16
+Updated: 2026-12-22
 
 - 16 Dec: weak-chain fixes PUBLISHED (0.1.9). P1 'best actor' on dev: date sweep (checkInDates/dateFrom-dateTo, cap 60, entity resolved once), includeAllOffers (row per OTA, refundable flag, charge when any price), Google entity key/URL input, block breaker in hotel mode. Tests 16/16. P1 PUBLISHED 16 Dec (Ahmed OK), build 0.1.11; smoke OK (2 dates → 2 charges). Next: P2 (monitoring onlyChanges, pacing, parser HTML tests). Spend ≈ $1.2.
 
@@ -39,3 +39,15 @@ Updated: 2026-12-16
 - Sources: almost all from Google's brand.com (official) offer; chain API filled 4 (Riyadh), 0 (Cairo), 7 (London).
 - Remaining real gaps: Taj London (ihcl 0/2), Four Seasons, Oberoi/Kerzner Cairo, Rotana Palace Suites Cairo, a few Accor (Novotel/Mercure) without brand.com offer.
 - Spend this step ≈ $0.21; total ≈ $2.3.
+
+## 22 Dec — quality pass (branch claude/project-thread-38hk8y, dev build 0.1.39, NOT published)
+Defects found in public 0.1.17 and fixed on dev:
+- A brand or city alone ("Hilton", "Dubai") returned and charged a random hotel → refused as ambiguous, with suggestions.
+- Chain mode let in hotels from other places (Cairo, Illinois; Shangri-La Jeddah under Riyadh) and look-alike names (Cairo Taj Tower, Ginger, an OYO listing) → distance check + brand proof by website or name (src/match.js).
+- Rotana rows were all named "Members Rate" and the lowest direct price was the member price → real rate names, `memberRate`, separate `lowestDirect` / `lowestMember`.
+- Past or impossible dates, empty input and duplicate inputs were handled badly → clear free message, default date = today + 30, one row per hotel.
+- A run stopped by Google blocks looked successful and empty → a row per unread hotel and a status message "X of Y priced".
+- `bookingUrl` now opens the hotel's own offer.
+Price checks against the hotel's own site, 10-12 Feb 2027: Towers Rotana 720 AED (≈196.05 USD) vs 195.98; W Riyadh KAFD public rate 1,419 AED/night vs 1,416. Hyatt (429) and Hilton (403) refused our browser → not compared.
+Checks: 26/26 unit tests; "Hilton" refused live; live chain run Hilton + Taj Cairo 7/7 priced, all in Cairo.
+Open: Google blocked ~12-20 % of requests on 22 Dec (seen while the sister reviews actor was running too; shared proxy pool is a possible cause, not proven). Full Cairo runs stopped early, so full-city coverage on this build is not measured yet. Meaning of chain API prices (per night or per stay) is not confirmed against a chain site.
