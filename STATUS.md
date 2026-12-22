@@ -60,3 +60,17 @@ Re-check 22 Dec 11:40 Dubai: full Cairo on 0.1.39 stopped again (11 of 57 Google
 - Public smoke test: names 2/2, "Hilton" refused, past date refused, Rotana public + member price, Hyatt Cairo 2/2; 5 hotel-stays charged, all priced.
 - Open: Google's list varies between runs, so a real hotel can be missing from one run (Radisson Blu Hotel, Riyadh). When Google blocks, a whole-city run stops at 2% blocked. Chain API price meaning and the Hilton/Hyatt own-site comparison remain unconfirmed.
 - Test cost of the whole quality pass ≈ $0.18.
+
+## 22 Dec — 6 more cities measured (dev 0.1.41 = public 0.1.18 code; Feb 10, 2 nights, USD, max 40/chain, chain API cap 10 credits/run)
+| City | Priced / hotels | % of priceable |
+|---|---|---|
+| Kuwait City | 20/26 (77%) | 87% |
+| Doha | 65/71 (92%) | 93% |
+| Paris | 136/145 (94%) | 96% |
+| New York | 191/218 (88%) | 96% (19 with no rates on Google) |
+| Miami | 107/117 (91%) | 93% |
+| Las Vegas | 77/84 (92%) | 94% |
+- Source: almost all from Google's brand.com offer; chain API 1 (Doha). The 10-credit cap left ~26 hotels "skipped" (NY 18) that the default 25 cap would try.
+- US resort fees: Google official total = base x ~1.13 (LV/Miami room tax), consistent with base already including mandatory resort fees under the FTC total-price rule (inferred, not verified per hotel).
+- Recurring misses: Millennium (Kuwait 2, Doha 2, NY 2; site bot-walled), Four Seasons, Taj (The Pierre), NH Collection.
+- Spend ≈ $0.15 this step.
