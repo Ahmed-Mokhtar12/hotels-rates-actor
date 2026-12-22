@@ -8,6 +8,38 @@ export function googleUrl({ query, checkIn, checkOut, adults = 2, currency = 'US
 const decode = (s) => s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&middot;/g, '·').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)));
 const money = (s) => { const m = s && s.replace(/,/g, '').match(/(\d+(?:\.\d+)?)/); return m ? Number(m[1]) : null; };
 
+// Booking link behind Google's official offer (the hotel's own site, with the dates). Paid ad links (/aclk) are never used.
+export function unwrapUrl(u) {
+    let x = u.replace(/&amp;/g, '&');
+    for (let i = 0; i < 5; i++) {
+        let next = null;
+        try { const q = new URL(x).searchParams; next = ['destination', 'destinationURL', 'redirect', 'redirect_url', 'url', 'dest', 'goto'].map((k) => q.get(k)).find((v) => /^https?:\/\//i.test(v || '')); } catch { return x; }
+        if (!next) { const m = x.slice(8).match(/[?;]\s*(https?:\/\/.+)$/i); next = m ? m[1] : null; }
+        if (!next) break;
+        x = next;
+    }
+    return x;
+}
+const OTA_HOST = /(agoda|booking|expedia|hotels|trip|vio|trivago|priceline|tripadvisor|kiwi|kayak|hotwire|orbitz|travelocity|wotif|lastminute|ebookers|almosafer|wego|cleartrip|makemytrip|goibibo|skyscanner|super|traveluro)\.(com|net|co\.uk)$/i;
+export function officialLink(html) {
+    // In an offer row the link comes before the "Official Site" badge.
+    const re = />Official Site</gi; let m;
+    while ((m = re.exec(html))) {
+        const before = html.slice(Math.max(0, m.index - 4000), m.index);
+        const hrefs = [...before.matchAll(/href="(\/travel\/lodging\/clk\?[^"]+|\/aclk\?[^"]+)"/g)];
+        const last = hrefs.length ? decode(hrefs[hrefs.length - 1][1]) : '';
+        const pc = last.startsWith('/travel/lodging/clk') && last.match(/[?&]pcurl=([^&]+)/);
+        if (!pc) continue;
+        try { const u = unwrapUrl(decodeURIComponent(pc[1])); if (/^https?:\/\//.test(u) && !OTA_HOST.test(new URL(u).hostname)) return u; } catch { /* malformed link */ }
+    }
+    return null;
+}
+// Hotels with coordinates embedded in a Google Hotels page: [{ name, geo: [lat, lng] }]. On a hotel page the first one is the hotel itself.
+export function geoList(html) {
+    return [...html.matchAll(/\[null,"((?:[^"\\]|\\.){3,160})",\[\[(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)\]/g)]
+        .map((m) => { let name = m[1]; try { name = JSON.parse(`"${m[1]}"`); } catch { /* keep raw */ } return { name, geo: [Number(m[2]), Number(m[3])] }; });
+}
+
 export function htmlToTokens(html) {
     const body = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '');
     return decode(body.replace(/<[^>]+>/g, '|')).split('|').map((x) => x.trim()).filter(Boolean);
@@ -65,7 +97,7 @@ export function parseGooglePage(html) {
     }
     const am = html.match(/hotel address is ([^"<]{5,200})/);
     const address = am ? JSON.parse(JSON.stringify(am[1].replace(/&amp;/g, '&').replace(/&#39;/g, "'").trim())) : null;
-    return { status: offers.length ? 'ok' : (noRates ? 'no_rates_on_google' : 'no_prices'), dates: dd ? dd.split(',') : null, entityName, website, address, offers };
+    return { status: offers.length ? 'ok' : (noRates ? 'no_rates_on_google' : 'no_prices'), dates: dd ? dd.split(',') : null, entityName, website, address, geo: geoList(html).find((g) => !entityName || g.name === entityName)?.geo || null, officialUrl: officialLink(html), offers };
 }
 
 // Entity keys from a search page, in page order (first = top match / detail panel).

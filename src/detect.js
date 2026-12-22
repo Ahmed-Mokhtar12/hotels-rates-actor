@@ -82,6 +82,7 @@ const BRAND = /^(jw|hyatt|andaz|alila|hilton|doubletree|conrad|waldorf|hampton|c
 export function nameFromUrl(url) {
     try {
         const u = new URL(url);
+        if (/(^|\.)(cloudbeds|direct-book)\.com$/i.test(u.hostname)) return null; // booking-engine URLs carry a code, not a hotel name
         const segs = u.pathname.split('/').filter((x) => x && !/^(en|ar|hotels?|home|index\.html?|overview|hoteldetail|hotel-detail|details?|rooms?|[a-z]{2}-[a-z]{2}|[a-z]{2}_[a-z]{2}|book|propertycode\..*)$/i.test(x) && !(/\d{4,}/.test(x) && !/[a-z]{2,}-[a-z]{2,}/i.test(x)));
         const slug = segs.pop();
         const host = u.hostname.replace(/^www\./, '').split('.')[0];

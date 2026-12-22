@@ -24,6 +24,7 @@ export const rotanaUrl = (code, { checkIn, checkOut, adults = 2 }) => `https://b
 export function parseRotana(html) {
     const name = (html.match(/<title>([^<]*)/) || [])[1]?.split(/[|•]/)[0].trim() || null;
     const idx = [...html.matchAll(/raterule room-offer/g)].map((m) => m.index);
+    const rooms = new Map([...html.matchAll(/showfatures\((\d+)\)"[^>]*title="([^"]*)"/g)].map((m) => [m[1], strip(m[2])]));
     const rows = [];
     for (let i = 0; i < idx.length; i++) {
         const head = html.slice(idx[i], html.indexOf('"', idx[i])); // the class attribute only
@@ -32,13 +33,17 @@ export function parseRotana(html) {
         const tot = txt.match(/Total (USD|AED|EUR|SAR|GBP|QAR|BHD|OMR|KWD|EGP) ([0-9][0-9,.]*)/);
         if (!tot || !(num(tot[2]) > 0)) continue;
         const base = txt.match(/(USD|AED|EUR|SAR|GBP|QAR|BHD|OMR|KWD|EGP) [0-9][0-9,.]* x \d+ Nights? (?:USD|AED|EUR|SAR|GBP|QAR|BHD|OMR|KWD|EGP) ([0-9][0-9,.]*)/);
-        const rateName = strip((blk.match(/class="rate-name[^"]*"[^>]*>([\s\S]{1,200}?)<\//) || [])[1] || '') || null;
-        rows.push({ ratePlan: rateName && /membership-rate-plan|member-room/.test(head) && !/member/i.test(rateName) ? `${rateName} (member)` : rateName, member: /membership-rate-plan|member-room/.test(head), currency: tot[1], priceTotalInclTax: num(tot[2]), priceBeforeTax: base ? num(base[2]) : null,
-            refundable: /cancel up to|free cancellation|flexible/i.test(txt) ? true : (/non[- ]?refundable|advance purchase/i.test(txt) ? false : null), mealPlan: /breakfast/i.test(rateName || '') ? 'breakfast' : null });
+        // The page carries two names per rate; the generic "Members Rate" one is hidden. The shown name has class "bookandjoinshow".
+        const shown = blk.match(/class="[^"]*rate-name[^"]*bookandjoinshow[^"]*"[^>]*title="([^"]*)"/) || blk.match(/class="rate-name[^"]*"[^>]*>([\s\S]{1,200}?)<\//);
+        const rateName = strip((shown || [])[1] || '') || null;
+        const member = /membership-rate-plan/.test(head) || /\bmembers?\b|loyalty/i.test(rateName || '');
+        const roomId = (blk.match(/id="(\d+)-\d+"/) || [])[1];
+        rows.push({ roomName: rooms.get(roomId) || null, ratePlan: rateName, memberRate: member, currency: tot[1], priceTotalInclTax: num(tot[2]), priceBeforeTax: base ? num(base[2]) : null,
+            refundable: /cancel up to|free cancellation|flexible/i.test(txt) ? true : (/non[- ]?refundable|advance purchase/i.test(txt) ? false : null), mealPlan: /all inclusive/i.test(rateName || '') ? 'all inclusive' : (/breakfast/i.test(rateName || '') ? 'breakfast' : null) });
     }
-    // same rate repeats for each room type; keep distinct (plan, price)
+    // drop exact repeats (same room, plan and price)
     const seen = new Set();
-    return { name, rows: rows.filter((r) => { const k = `${r.ratePlan}|${r.priceTotalInclTax}`; if (seen.has(k)) return false; seen.add(k); return true; }) };
+    return { name, rows: rows.filter((r) => { const k = `${r.roomName}|${r.ratePlan}|${r.priceTotalInclTax}`; if (seen.has(k)) return false; seen.add(k); return true; }) };
 }
 
 export async function fetchRotana(code, stay, { http }) {

@@ -7,9 +7,10 @@
       "title": "Hotels",
       "type": "array",
       "editor": "stringList",
-      "description": "Single hotels: website URL, booking-engine URL (Cloudbeds / SiteMinder), 'Hotel name, City', or a Google Hotels entity URL / google:ENTITY_KEY (best for monitoring the same hotel). Optional when using chain mode.",
+      "description": "Single hotels: 'Hotel name, City' (a brand alone such as 'Hilton' is refused as ambiguous), website URL, booking-engine URL (Cloudbeds / SiteMinder), or a Google Hotels entity URL / google:ENTITY_KEY (best for monitoring the same hotel). Optional when using chain mode.",
       "prefill": [
-        "Pulitzer Amsterdam"
+        "Pulitzer Amsterdam",
+        "Atlantis The Palm Dubai"
       ]
     },
     "chains": {
@@ -68,7 +69,7 @@
           "Mandarin Oriental",
           "Rosewood Hotel Group",
           "Emaar Hospitality",
-          "Meli\u00e1 Hotels",
+          "Meliá Hotels",
           "Best Western Hotels",
           "Choice Hotels",
           "IHCL (Taj)",
@@ -78,23 +79,16 @@
           "Oberoi",
           "Aman",
           "Peninsula Hotels",
-          "Barcel\u00f3"
+          "Barceló"
         ]
       },
-      "description": "Chain mode: pick chains (or All). Every hotel of these chains found on Google in each location gets its brand.com (Official Site) price. Needs Locations.",
-      "prefill": [
-        "marriott",
-        "hilton"
-      ]
+      "description": "Chain mode: pick chains (or All). Every hotel of these chains found on Google in each location gets its brand.com (Official Site) price. Needs Locations."
     },
     "locations": {
       "title": "Locations (chain mode)",
       "type": "array",
       "editor": "stringList",
-      "description": "Cities or areas, e.g. Dubai, Riyadh, London.",
-      "prefill": [
-        "Dubai"
-      ]
+      "description": "Cities or areas, e.g. Dubai, Riyadh, London. Only hotels in and around the place are returned."
     },
     "maxHotelsPerChainLocation": {
       "title": "Max hotels per chain per location",
@@ -102,7 +96,7 @@
       "default": 30,
       "minimum": 1,
       "maximum": 200,
-      "description": "Cap per chain \u00d7 location."
+      "description": "Cap per chain × location."
     },
     "brandsPerChain": {
       "title": "Brands searched per chain",
@@ -110,15 +104,14 @@
       "default": 6,
       "minimum": 1,
       "maximum": 25,
-      "description": "How many sub-brands to search per chain (e.g. Marriott: Marriott, JW Marriott, Ritz-Carlton, St. Regis, W, Westin\u2026). More = more hotels found, slower."
+      "description": "How many sub-brands to search per chain (e.g. Marriott: Marriott, JW Marriott, Ritz-Carlton, St. Regis, W, Westin…). More = more hotels found, slower."
     },
     "checkIn": {
       "title": "Check-in date",
       "type": "string",
       "editor": "textfield",
-      "description": "YYYY-MM-DD. For several dates use Check-in dates or Date range.",
-      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-      "prefill": "2027-01-08"
+      "description": "YYYY-MM-DD, today or later. Empty = 30 days from today. For several dates use Check-in dates or Date range.",
+      "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$"
     },
     "checkInDates": {
       "title": "Check-in dates (optional)",
@@ -131,14 +124,14 @@
       "type": "string",
       "editor": "textfield",
       "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
-      "description": "Price every check-in date from this day\u2026"
+      "description": "Price every check-in date from this day…"
     },
     "dateTo": {
       "title": "Date range to (optional)",
       "type": "string",
       "editor": "textfield",
       "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
-      "description": "\u2026to this day (inclusive)."
+      "description": "…to this day (inclusive)."
     },
     "maxDates": {
       "title": "Max dates per run",
@@ -206,7 +199,7 @@
       "title": "Every booking site price",
       "type": "boolean",
       "default": false,
-      "description": "Add one row per booking site (Booking.com, Expedia, Agoda\u2026) with its price, not only the official price and the cheapest OTA. A hotel-stay is charged when any price is returned."
+      "description": "Add one row per booking site (Booking.com, Expedia, Agoda…) with its price, not only the official price and the cheapest OTA. A hotel-stay is charged when any price is returned."
     },
     "googleMode": {
       "title": "Google mode",
@@ -239,7 +232,7 @@
       "description": "Hotels processed in parallel"
     },
     "useChainApi": {
-      "title": "Brand-direct fallback (Marriott, Hilton, Hyatt, IHG, Radisson, Wyndham, Best Western, Meli\u00e1, Choice)",
+      "title": "Brand-direct fallback (Marriott, Hilton, Hyatt, IHG, Radisson, Wyndham, Best Western, Meliá, Choice)",
       "type": "boolean",
       "description": "Chain mode: when Google shows no brand.com price for a hotel of these chains, fetch the chain's own lowest rate (public, or member where only that is returned). Rows have source=chain_api. Same price per hotel-stay.",
       "default": true,
