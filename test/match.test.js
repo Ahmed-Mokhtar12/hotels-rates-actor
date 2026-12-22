@@ -55,3 +55,7 @@ test('rotana: shown rate name, member flag and room, not the hidden "Members Rat
     const { rows } = parseRotana(`<a onClick="showfatures(7)" atr="7" title="Guest Room - King ">x</a>${blk(1, 'Rotana DISCOVERY Member Rate', 'membership-rate-plan')}${blk(2, 'Getaway Deal', 'member-raterule')}`);
     assert.deepEqual(rows.map((r) => [r.roomName, r.ratePlan, r.memberRate]), [['Guest Room - King', 'Rotana DISCOVERY Member Rate', true], ['Guest Room - King', 'Getaway Deal', false]]);
 });
+test('WorldHotels is a Best Western group brand; the bare collection page is not a hotel', () => {
+    assert.equal(chainProof('bestwestern', 'The Crown London, WorldHotels Distinctive', 'https://www.aghotels.co.uk/the-crown-hotel/'), 'name');
+    assert.equal(chainProof('bestwestern', 'Sure Hotel Collection', null), null);
+});

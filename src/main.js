@@ -302,7 +302,7 @@ async function enumerateChainHotels(chainList, locs) {
                 if (!c) points.set(loc, [...(points.get(loc) || []), ...geos.values()]);
                 for (const h of listFromSearch(g.text)) {
                     if (found.has(h.key)) continue;
-                    if (far(loc, geos.get(h.name))) { gstats.skipped++; continue; }
+                    if (far(loc, geos.get(h.name))) { gstats.skipped++; log.info(`skip, outside ${loc}: ${h.name}`); continue; }
                     const cid = c ? (c.re.test(h.name) ? c.id : null) : chainOf(h.name); // name must carry one of the chain's brands
                     if (!cid || !wanted.has(cid)) continue;
                     const kk = `${cid}|${loc}`;
@@ -316,7 +316,7 @@ async function enumerateChainHotels(chainList, locs) {
     await runJobs(jobs.filter((x) => !x.c));
     for (const [loc, pts] of points) { const a = placeArea(pts); if (a) { areas.set(loc, a); log.info(`chain mode: ${loc} centre ${a.center.map((x) => x.toFixed(3)).join(',')} radius ${a.radiusKm} km`); } }
     await runJobs(jobs.filter((x) => x.c));
-    for (const [key, h] of found) if (far(h.location, h.geo)) { found.delete(key); gstats.skipped++; }
+    for (const [key, h] of found) if (far(h.location, h.geo)) { found.delete(key); gstats.skipped++; log.info(`skip, outside ${h.location}: ${h.name}`); }
     log.info(`chain mode: ${found.size} hotels found (${[...perCL].map(([k, n]) => `${k}=${n}`).join(', ')})`);
     if (gstats.tripped) await Actor.pushData(makeError({ hotelKey: 'search', input: locs.join(', '), checkIn, code: 'google_blocked', message: 'Google blocked too many searches, so the hotel list is not complete. Nothing was charged for missing hotels. Try again later.' }));
     else for (const c of chainList) for (const loc of locs) if (!perCL.get(`${c.id}|${loc}`)) {
