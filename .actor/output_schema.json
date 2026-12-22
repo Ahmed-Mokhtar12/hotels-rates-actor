@@ -1,0 +1,9 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "Hotel Direct Rates output",
+  "properties": {
+    "rates": { "type": "string", "title": "Rates", "template": "{{links.apiDefaultDatasetUrl}}/items?view=rates" },
+    "summary": { "type": "string", "title": "Hotel summary", "template": "{{links.apiDefaultDatasetUrl}}/items?view=summary" },
+    "allRows": { "type": "string", "title": "All rows (rates, summaries, errors)", "template": "{{links.apiDefaultDatasetUrl}}/items" }
+  }
+}

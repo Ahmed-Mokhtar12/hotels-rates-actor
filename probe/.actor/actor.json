@@ -1,0 +1,9 @@
+{
+  "actorSpecification": 1,
+  "name": "hotels-rates-probe",
+  "title": "Hotels rates Phase 0 probe (private)",
+  "version": "0.0",
+  "buildTag": "latest",
+  "input": "./input_schema.json",
+  "dockerfile": "../Dockerfile"
+}

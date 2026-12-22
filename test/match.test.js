@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { nameConfidence, chainProof, placeArea, distanceKm, dateProblem } from '../src/match.js';
+import { chainOf } from '../src/chains.js';
+import { officialLink, unwrapUrl, geoList } from '../src/google.js';
+import { nameFromUrl } from '../src/detect.js';
+import { parseRotana } from '../src/engines/rotana.js';
+
+const conf = (a, b, c) => nameConfidence(a, b, c, chainOf);
+test('typed names: brand or place alone is ambiguous, full names are not', () => {
+    assert.equal(conf('Hilton', 'DoubleTree by Hilton Resort & Spa Marjan Island', 'Marjan Island, Ras Al Khaimah, UAE'), 'ambiguous');
+    assert.equal(conf('Hilton', 'Hilton Abu Dhabi Yas Island', 'Yas Island, Abu Dhabi, UAE'), 'ambiguous');
+    assert.equal(conf('Dubai', 'Anantara The Palm Dubai Resort', 'Palm Jumeirah, Dubai, UAE'), 'ambiguous');
+    assert.equal(conf('5 star hotels in Dubai', 'Grand Hyatt Dubai', 'Dubai, UAE'), 'ambiguous');
+    assert.equal(conf('The Savoy London', 'The Savoy', 'Strand, London WC2R 0EZ, UK'), 'high');
+    assert.equal(conf('Atlantis The Palm Dubai', 'Atlantis The Palm', 'Crescent Rd, The Palm Jumeirah, Dubai'), 'high');
+    assert.equal(conf('Hilton Dubai', 'Hilton Dubai Jumeirah', 'Jumeirah Beach Rd, Dubai'), 'medium');
+    assert.equal(conf('Raffles Dubai', 'Raffles Dubai', 'Dubai'), 'exact');
+    assert.equal(conf('Yas Hotel', 'W Abu Dhabi', 'Yas Marina, Abu Dhabi'), 'ambiguous');
+    assert.equal(conf('Zzqx Foobar Palace', 'Grand Plaza', 'Dubai'), 'none');
+});
+test('chain proof: own website or full brand name, never look-alikes', () => {
+    assert.equal(chainProof('marriott', 'W Riyadh - KAFD', 'https://www.marriott.com/x'), 'website');
+    assert.equal(chainProof('bestwestern', 'Best Western Centria', 'https://centriasa.com/'), 'name');
+    assert.equal(chainProof('accor', 'Sunday Hotel Al Olaya Formerly Novotel Suites Riyadh Centre', 'https://www.oyorooms.com/SA/354577/'), null);
+    for (const [c, n, w] of [['ihcl', 'Cairo Taj Tower', 'https://www.cairotajhotels.com/'], ['rotana', 'Rotana Palace Suites', 'https://www.rotanapalacesuites.com/'], ['choice', 'Sleep Inn Apart-Hotel', null],
+        ['kerzner', 'Atlantis Hotel', null], ['ihcl', 'Ginger Hotel & Restaurant', null], ['oberoi', 'The Oberoi Zahra, Luxury Nile Cruiser', 'https://www.oberoihotels.com/z'], ['oberoi', 'Oberoi Sales office', 'https://www.oberoihotels.com/']]) assert.equal(chainProof(c, n, w), null, n);
+});
+test('place area: city drops far hotels, a country keeps its spread', () => {
+    const cairo = placeArea([[30.04, 31.23], [30.05, 31.23], [30.03, 31.22], [30.11, 31.4], [30.02, 31.21], [30.0, 31.2]]);
+    assert.ok(distanceKm(cairo.center, [37.0, -89.18]) > cairo.radiusKm); // Cairo, Illinois
+    assert.ok(distanceKm(cairo.center, [29.97, 30.95]) < cairo.radiusKm); // 6th of October, Giza
+    const uae = placeArea([[24.49, 54.38], [25.66, 55.74], [25.2, 55.27], [22.99, 53.7], [25.81, 55.95], [25.1, 55.2]]);
+    assert.ok(distanceKm(uae.center, [24.45, 54.6]) < uae.radiusKm);
+    assert.equal(placeArea([[1, 1]]), null);
+});
+test('dates: real, not past', () => {
+    const now = new Date('2026-12-22T10:00:00Z');
+    assert.equal(dateProblem('2027-02-10', now), null); assert.equal(dateProblem('2026-12-22', now), null);
+    assert.match(dateProblem('2027-02-31', now), /not a real/); assert.match(dateProblem('2026-01-10', now), /past/); assert.match(dateProblem('10/02/2027', now), /YYYY-MM-DD/);
+});
+test('official booking link: the offer’s own link, never an ad or the next OTA', () => {
+    const own = '<a href="/travel/lodging/clk?pc=A&amp;pcurl=https://ex.com/c?destination%3Dhttps%253A%252F%252Fwww.hotel.com%252Fbook%253Fin%253D2027-02-10&amp;x=1"><span>Hotel</span><span>Official Site</span></a>';
+    const ota = '<a href="/travel/lodging/clk?pc=B&amp;pcurl=https://www.agoda.com/x"><span>Agoda</span></a>';
+    assert.equal(officialLink(own + ota), 'https://www.hotel.com/book?in=2027-02-10');
+    assert.equal(officialLink(`<a href="/aclk?sa=l&amp;pcurl=https://hotel.com"><b>Official Site</b></a>${ota}`), null);
+    assert.equal(unwrapUrl('https://www.hotel.com/a?b=1'), 'https://www.hotel.com/a?b=1');
+});
+test('coordinates from page data; no name from booking-engine URLs', () => {
+    assert.deepEqual(geoList('data:[[null,"W Riyadh - KAFD",[[24.764101,46.6436837],[')[0], { name: 'W Riyadh - KAFD', geo: [24.764101, 46.6436837] });
+    assert.equal(nameFromUrl('https://hotels.cloudbeds.com/en/reservation/02znt9'), null);
+});
+test('rotana: shown rate name, member flag and room, not the hidden "Members Rate"', () => {
+    const blk = (id, shown, cls) => `<div class="row raterule room-offer ${cls}" id="7-${id}"><span class="rate-name bookandjoinhide" title="Members Rate">Members Rate</span><span class="rate-name bookandjoinshow a" title="${shown}">${shown}</span> Total USD 100.00 </div>`;
+    const { rows } = parseRotana(`<a onClick="showfatures(7)" atr="7" title="Guest Room - King ">x</a>${blk(1, 'Rotana DISCOVERY Member Rate', 'membership-rate-plan')}${blk(2, 'Getaway Deal', 'member-raterule')}`);
+    assert.deepEqual(rows.map((r) => [r.roomName, r.ratePlan, r.memberRate]), [['Guest Room - King', 'Rotana DISCOVERY Member Rate', true], ['Guest Room - King', 'Getaway Deal', false]]);
+});
+test('WorldHotels is a Best Western group brand; the bare collection page is not a hotel', () => {
+    assert.equal(chainProof('bestwestern', 'The Crown London, WorldHotels Distinctive', 'https://www.aghotels.co.uk/the-crown-hotel/'), 'name');
+    assert.equal(chainProof('bestwestern', 'Sure Hotel Collection', null), null);
+});

@@ -1,0 +1,60 @@
+{
+  "title": "Probe input",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "mode": {
+      "title": "Mode",
+      "type": "string",
+      "editor": "select",
+      "enum": [
+        "detect",
+        "render",
+        "discover",
+        "replay",
+        "google"
+      ],
+      "default": "detect",
+      "description": "Mode"
+    },
+    "urls": {
+      "title": "URLs",
+      "type": "array",
+      "editor": "json",
+      "description": "Homepages (detect), BE result URLs (discover) or Google hotel queries (google)"
+    },
+    "maxItems": {
+      "title": "Max items",
+      "type": "integer",
+      "default": 200,
+      "description": "Max items"
+    },
+    "useProxy": {
+      "title": "Use Apify datacenter proxy",
+      "type": "boolean",
+      "default": true,
+      "description": "Use Apify datacenter proxy"
+    },
+    "concurrency": {
+      "title": "Concurrency",
+      "type": "integer",
+      "default": 6,
+      "description": "Parallel requests"
+    },
+    "targets": {
+      "title": "Replay targets",
+      "type": "array",
+      "editor": "json",
+      "description": "[{engine, hotel, chain} | {engine, code}]"
+    },
+    "stays": {
+      "title": "Stays",
+      "type": "array",
+      "editor": "json",
+      "description": "[{ci, co, adults, children:[ages]}]"
+    }
+  },
+  "required": [
+    "mode"
+  ]
+}

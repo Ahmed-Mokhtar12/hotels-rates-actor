@@ -1,9 +1,62 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
-Updated: 2026-12-14
+Updated: 2026-12-22
 
-- Phase: Step 1 research DONE (desk). Step 2 Phase 0 probes BLOCKED (no Apify API/network access in session).
-- Done: repo skeleton, docs/RESEARCH.md, docs/PLAN.md v0.2 (critic-revised).
-- Next: Phase 0 probe actor on Apify (DC proxy, plain HTTP), ~$1 budget.
-- Blockers: need cloud env with network secret api.apify.com (Bearer token) + allowed hosts; Ahmed OK for Phase 0 spend.
-- Apify spend: $0.00 / cap $10.
-- Sister repo: hotels-reviews-actor has no STATUS.md / SHARED.md yet (read CONTRACT.md, http.js, schema.js).
+- 16 Dec: weak-chain fixes PUBLISHED (0.1.9). P1 'best actor' on dev: date sweep (checkInDates/dateFrom-dateTo, cap 60, entity resolved once), includeAllOffers (row per OTA, refundable flag, charge when any price), Google entity key/URL input, block breaker in hotel mode. Tests 16/16. P1 PUBLISHED 16 Dec (Ahmed OK), build 0.1.11; smoke OK (2 dates → 2 charges). Next: P2 (monitoring onlyChanges, pacing, parser HTML tests). Spend ≈ $1.2.
+
+- CHAIN MODE (15 Dec, Ahmed chose 'Google chain mode + open APIs'): branch claude/project-thread-zrkkbx. `chains` + `locations` input → every chain hotel on Google → brand.com official price. 28 chains. 3-date test: 80% of 1,073 chain hotels priced, 0 Google blocks (docs/CHAINS-RESULTS.md). PUBLISHED 16 Dec (Ahmed OK) as public build 0.1.8, same $4/1K; smoke 7/7 priced + charged. Spend this step ≈ $0.33.
+
+- Phase: P4 PUBLISHED 15 Dec 2026: https://apify.com/digitlab-dubai/hotels-direct-rates (PPE $4/1K hotel-stay). Next: monitor first users, coverage (SynXis session, Google hit rate), date-range mode, bundle note in Reviews actor (needs sister-repo owner).
+- MVP shape (Ahmed 15 Dec): Google official-site price primary + Cloudbeds / SiteMinder direct (1 try, then Google).
+- Done:
+  - P0 probes (docs/P0-RESULTS.md), probe/ actor.
+  - src/: http (DC proxy, per-host delay), schema, gts (Google `ts` dates param), google parser (official + OTA + entity check), engines cloudbeds + siteminder, detect, main (PPE `hotel-stay`, KV dedupe, charge-limit stop).
+  - Tests: 10/10 (node --test test/*.test.js), fixtures from real P0/P1 responses.
+- P1 results (30 GCC hotels, 2 nights, Feb 2027): Google official price 11/30, OTA min 21/30, no /sorry; `no_rates_on_google` 4 (hotel not on Google prices), `no_prices` 5.
+  Direct: Cloudbeds/SiteMinder priced when not 403 (~20-30% on DC IPs).
+- Cost: ~0.0035 CU per 30 hotels → ~0.12 CU/1K hotel-stays (+ tiny storage). Far under $1.5/1K target.
+- Known gaps: Google price is adults-only; Cloudbeds prices are base (taxes not itemized) in hotel currency; fuzzy entity match (token overlap ≥0.5) can accept rebrands (e.g. Yas Hotel → W Abu Dhabi).
+- P0b (15 Dec, Ahmed ≤$1.5): docs/P0b-RESULTS.md. URL-flow official hit 41% → v3 ≈57% (63% best date), 65% with `url | name`. Ceiling ≈69% (Google official offer exists). SynXis browser not viable (~$0.01/hotel). Direct engines ≈0 on top GCC hotels. v3 PUBLISHED 15 Dec (Ahmed OK) as build 0.1.7; smoke 3/3 official prices.
+- Apify spend: ≈$0.70 / cap $10.
+
+
+## 16 Dec — build 0.1.12 PUBLISHED (Ahmed OK)
+- URL auto-detect: ranked Google entity verification + short-name fallback + IHG/BW URL names → 85% (51/60) official on chain URLs (was 71%).
+- Currency select (16 currencies); Google native curr; direct rows converted via open.er-api.com with fxRate/fxDate/fxSource.
+- Smoke: 2/2 ok in AED, 2 hotel-stay charged.
+- Next: directrate.dev paid chain API test (key on dev as DIRECTRATE_API_KEY) — waiting on Ahmed's explicit OK (auto mode block).
+
+## 16 Dec — build 0.1.15 PUBLISHED (Ahmed OK): brand-direct fallback (hybrid)
+- Chain mode: Google first; for Marriott/Hilton/Hyatt/IHG/Radisson/Wyndham/BW/Meliá/Choice hotels with no brand.com price on Google → directrate.dev comp set (source=chain_api). Key: DIRECTRATE_API_KEY secret on dev + public actor. Cap 25 credits/run.
+- Dubai test 8 chains: 93% → 99%. Public smoke (hyatt/wyndham/hilton Dubai): 37/38 priced, 37 charged. Fix 0.1.15: one chain code per hotel.
+- Credits: Free 250/month; daily reminder scheduled (9:36 Dubai) → subscribe Lite $10 when <50 left.
+
+## 17 Dec — build 0.1.16 PUBLISHED (Ahmed OK): Rotana own engine (63 hotels) + Marriott public rate via directrate /shop. Smoke 2/2 priced+charged.
+
+## 22 Dec — Riyadh / Cairo / London measured (dev)
+- Before city filter: Riyadh 72/82 (88%), Cairo 40/49 (82%), London 145/157 (92%).
+- Fix (published as public build 0.1.17 on 22 Dec, smoke test OK): chain mode now reads the hotel address from Google and skips hotels in another country than the searched city, plus brand/sales-office listings. New `address` field on summary rows.
+- After: Riyadh 68/75 (91%, 96% of priceable), Cairo 42/47 (89%, 93%), London 140/147 (95%, 96%).
+- Sources: almost all from Google's brand.com (official) offer; chain API filled 4 (Riyadh), 0 (Cairo), 7 (London).
+- Remaining real gaps: Taj London (ihcl 0/2), Four Seasons, Oberoi/Kerzner Cairo, Rotana Palace Suites Cairo, a few Accor (Novotel/Mercure) without brand.com offer.
+- Spend this step ≈ $0.21; total ≈ $2.3.
+
+## 22 Dec — quality pass (branch claude/project-thread-38hk8y, dev build 0.1.39, NOT published)
+Defects found in public 0.1.17 and fixed on dev:
+- A brand or city alone ("Hilton", "Dubai") returned and charged a random hotel → refused as ambiguous, with suggestions.
+- Chain mode let in hotels from other places (Cairo, Illinois; Shangri-La Jeddah under Riyadh) and look-alike names (Cairo Taj Tower, Ginger, an OYO listing) → distance check + brand proof by website or name (src/match.js).
+- Rotana rows were all named "Members Rate" and the lowest direct price was the member price → real rate names, `memberRate`, separate `lowestDirect` / `lowestMember`.
+- Past or impossible dates, empty input and duplicate inputs were handled badly → clear free message, default date = today + 30, one row per hotel.
+- A run stopped by Google blocks looked successful and empty → a row per unread hotel and a status message "X of Y priced".
+- `bookingUrl` now opens the hotel's own offer.
+Price checks against the hotel's own site, 10-12 Feb 2027: Towers Rotana 720 AED (≈196.05 USD) vs 195.98; W Riyadh KAFD public rate 1,419 AED/night vs 1,416. Hyatt (429) and Hilton (403) refused our browser → not compared.
+Checks: 26/26 unit tests; "Hilton" refused live; live chain run Hilton + Taj Cairo 7/7 priced, all in Cairo.
+Open: Google blocked ~12-20 % of requests on 22 Dec (seen while the sister reviews actor was running too; shared proxy pool is a possible cause, not proven). Full Cairo runs stopped early, so full-city coverage on this build is not measured yet. Meaning of chain API prices (per night or per stay) is not confirmed against a chain site.
+
+Re-check 22 Dec 11:40 Dubai: full Cairo on 0.1.39 stopped again (11 of 57 Google requests blocked, 0 priced). The old build 0.1.36 on the same input, one minute later: 9 of 50 blocked, 0 priced. So the blocks are not caused by the new code. Before 10:36 Dubai the same day: 0 blocks in about 1,800 requests. While this lasts, chain mode for a whole city gives no prices on the public build either. Cause not known (our own test volume or the shared datacenter proxies). Riyadh and London not run. Not published: Ahmed's OK was tied to a passed city check.
+
+## 22 Dec 14:43-15:05 Dubai — city check PASSED, PUBLISHED as public build 0.1.18 (Ahmed's OK: publish after the check passes)
+- Google blocks were gone (0 blocks in about 800 requests). Chain mode, 10 Feb 2027, 2 nights, chain API off, 28 chains, max 20 hotels per chain: Cairo 39/41 priced (old build 42/47), Riyadh 62/73 (65/75), London 131/145 (136/147). The old runs used the chain API, so the counts are not like for like.
+- Removed correctly: Cairo Illinois, Cairo Taj Tower, two London Ontario hotels, Shangri-La Jeddah, an OYO listing. No price moved more than 10% except one (The Hari London 699 → 894 USD, not investigated).
+- Public smoke test: names 2/2, "Hilton" refused, past date refused, Rotana public + member price, Hyatt Cairo 2/2; 5 hotel-stays charged, all priced.
+- Open: Google's list varies between runs, so a real hotel can be missing from one run (Radisson Blu Hotel, Riyadh). When Google blocks, a whole-city run stops at 2% blocked. Chain API price meaning and the Hilton/Hyatt own-site comparison remain unconfirmed.
+- Test cost of the whole quality pass ≈ $0.18.
