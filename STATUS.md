@@ -53,3 +53,10 @@ Checks: 26/26 unit tests; "Hilton" refused live; live chain run Hilton + Taj Cai
 Open: Google blocked ~12-20 % of requests on 22 Dec (seen while the sister reviews actor was running too; shared proxy pool is a possible cause, not proven). Full Cairo runs stopped early, so full-city coverage on this build is not measured yet. Meaning of chain API prices (per night or per stay) is not confirmed against a chain site.
 
 Re-check 22 Dec 11:40 Dubai: full Cairo on 0.1.39 stopped again (11 of 57 Google requests blocked, 0 priced). The old build 0.1.36 on the same input, one minute later: 9 of 50 blocked, 0 priced. So the blocks are not caused by the new code. Before 10:36 Dubai the same day: 0 blocks in about 1,800 requests. While this lasts, chain mode for a whole city gives no prices on the public build either. Cause not known (our own test volume or the shared datacenter proxies). Riyadh and London not run. Not published: Ahmed's OK was tied to a passed city check.
+
+## 22 Dec 14:43-15:05 Dubai — city check PASSED, PUBLISHED as public build 0.1.18 (Ahmed's OK: publish after the check passes)
+- Google blocks were gone (0 blocks in about 800 requests). Chain mode, 10 Feb 2027, 2 nights, chain API off, 28 chains, max 20 hotels per chain: Cairo 39/41 priced (old build 42/47), Riyadh 62/73 (65/75), London 131/145 (136/147). The old runs used the chain API, so the counts are not like for like.
+- Removed correctly: Cairo Illinois, Cairo Taj Tower, two London Ontario hotels, Shangri-La Jeddah, an OYO listing. No price moved more than 10% except one (The Hari London 699 → 894 USD, not investigated).
+- Public smoke test: names 2/2, "Hilton" refused, past date refused, Rotana public + member price, Hyatt Cairo 2/2; 5 hotel-stays charged, all priced.
+- Open: Google's list varies between runs, so a real hotel can be missing from one run (Radisson Blu Hotel, Riyadh). When Google blocks, a whole-city run stops at 2% blocked. Chain API price meaning and the Hilton/Hyatt own-site comparison remain unconfirmed.
+- Test cost of the whole quality pass ≈ $0.18.
