@@ -234,7 +234,7 @@ function pushOtaRows(out, ota, base, url) {
 
 // ---- Chain mode: chain(s) × location(s) → all chain hotels on Google → brand.com ("Official Site") price per hotel
 const chainName = Object.fromEntries(CHAINS.map((c) => [c.id, c.name]));
-const gstats = { req: 0, sorry: 0 };
+const gstats = { req: 0, sorry: 0, skipped: 0 };
 const MOBILE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 async function gget(url, { mobile = false } = {}) {
     if (gstats.req >= 50 && gstats.sorry / gstats.req > 0.02) throw new BlockedError('google rate of blocks above 2%, stopping', 429);
@@ -282,6 +282,7 @@ async function enumerateChainHotels(chainList, locs) {
     return [...found.values()];
 }
 
+const locCountry = new Map();
 async function processChainHotel(h) {
     const hotelKey = `google:${h.key}`;
     const base = { hotelKey, checkIn, checkOut, nights, adults, children: 0, currencyRequested: currency, chain: h.chain };
@@ -300,6 +301,18 @@ async function processChainHotel(h) {
             if (p2.status === 'ok' && (p2.offers.some((o) => o.official) || p.status !== 'ok')) { p = p2; url = u2; sum.googlePointOfSale = gl; }
         }
         sum.googleEntityName = p.entityName || h.name; sum.website = p.website;
+        sum.address = p.address || null;
+        // Chain mode: Google city searches also list far-away hotels of the brand and brand/sales pages. Skip those.
+        if (h.location && !h.input) {
+            const nm = sum.googleEntityName || '';
+            if (/\b(sales|office|headquarters|corporate)\b|hotels? (&|and) resorts$/i.test(nm)) { gstats.skipped++; log.debug(`skip non-hotel: ${nm}`); return; }
+            if (p.address) {
+                const loc = h.location.toLowerCase(); const addr = p.address.toLowerCase();
+                const country = addr.split(',').pop().trim();
+                if (addr.includes(loc)) locCountry.set(loc, country);
+                else if (locCountry.has(loc) && locCountry.get(loc) !== country) { gstats.skipped++; log.debug(`skip outside ${h.location}: ${nm} (${p.address})`); return; }
+            }
+        }
         if (!h.chain) { sum.chain = chainOf(sum.googleEntityName); sum.chainName = chainName[sum.chain] || null; sum.hotelName = sum.googleEntityName; }
         const datesOk = !p.dates || (p.dates[0] === checkIn && p.dates[1] === checkOut);
         if (p.status !== 'ok') sum.googleStatus = p.status;
@@ -463,5 +476,5 @@ for (const d of DATES) {
     if (dr && deferred.length) await drFill();
 }
 if (dr && input.trackChainApiUsage) await drTrackUsage(); // owner-only: writes a named store in the running account
-log.info(`google requests=${gstats.req} blocked=${gstats.sorry}`);
+log.info(`google requests=${gstats.req} blocked=${gstats.sorry} skipped_outside_location=${gstats.skipped || 0}`);
 await Actor.exit();

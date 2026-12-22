@@ -63,7 +63,9 @@ export function parseGooglePage(html) {
         if (!(nb <= ni && tot >= ni * 0.95)) continue; // inconsistent block (e.g. member price mixed in) → skip, never guess
         offers.push({ provider, official: true, nightlyBase: nb, nightlyInclTax: ni, stayTotalInclTax: tot, currencySymbol: p[0].replace(/[\d,.\s]/g, '') || null, layout: 'compact' });
     }
-    return { status: offers.length ? 'ok' : (noRates ? 'no_rates_on_google' : 'no_prices'), dates: dd ? dd.split(',') : null, entityName, website, offers };
+    const am = html.match(/hotel address is ([^"<]{5,200})/);
+    const address = am ? JSON.parse(JSON.stringify(am[1].replace(/&amp;/g, '&').replace(/&#39;/g, "'").trim())) : null;
+    return { status: offers.length ? 'ok' : (noRates ? 'no_rates_on_google' : 'no_prices'), dates: dd ? dd.split(',') : null, entityName, website, address, offers };
 }
 
 // Entity keys from a search page, in page order (first = top match / detail panel).

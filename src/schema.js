@@ -21,7 +21,7 @@ export function makeRate(f) {
 export function makeSummary(f) {
     return {
         rowType: ROW.SUMMARY,
-        hotelKey: f.hotelKey, input: f.input, hotelName: str(f.hotelName), chain: f.chain || null, chainName: f.chainName || null, location: f.location || null, googleEntityKey: f.googleEntityKey || null, googlePointOfSale: f.googlePointOfSale || null, website: str(f.website),
+        hotelKey: f.hotelKey, input: f.input, hotelName: str(f.hotelName), chain: f.chain || null, chainName: f.chainName || null, location: f.location || null, googleEntityKey: f.googleEntityKey || null, googlePointOfSale: f.googlePointOfSale || null, website: str(f.website), address: str(f.address),
         engine: f.engine || null, engineId: f.engineId || null, directStatus: f.directStatus, googleStatus: f.googleStatus,
         checkIn: f.checkIn, checkOut: f.checkOut, adults: f.adults, children: f.children || 0,
         lowestDirect: num(f.lowestDirect), lowestDirectCurrency: f.lowestDirectCurrency || null,

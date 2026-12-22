@@ -31,3 +31,11 @@ Updated: 2026-12-16
 - Credits: Free 250/month; daily reminder scheduled (9:36 Dubai) → subscribe Lite $10 when <50 left.
 
 ## 17 Dec — build 0.1.16 PUBLISHED (Ahmed OK): Rotana own engine (63 hotels) + Marriott public rate via directrate /shop. Smoke 2/2 priced+charged.
+
+## 22 Dec — Riyadh / Cairo / London measured (dev)
+- Before city filter: Riyadh 72/82 (88%), Cairo 40/49 (82%), London 145/157 (92%).
+- Fix (dev only, not published): chain mode now reads the hotel address from Google and skips hotels in another country than the searched city, plus brand/sales-office listings. New `address` field on summary rows.
+- After: Riyadh 68/75 (91%, 96% of priceable), Cairo 42/47 (89%, 93%), London 140/147 (95%, 96%).
+- Sources: almost all from Google's brand.com (official) offer; chain API filled 4 (Riyadh), 0 (Cairo), 7 (London).
+- Remaining real gaps: Taj London (ihcl 0/2), Four Seasons, Oberoi/Kerzner Cairo, Rotana Palace Suites Cairo, a few Accor (Novotel/Mercure) without brand.com offer.
+- Spend this step ≈ $0.21; total ≈ $2.3.
