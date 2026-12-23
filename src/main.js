@@ -291,10 +291,10 @@ async function processHotel(raw) {
     await finish();
 }
 
-// Page not readable, or without any price block: read it once more after the others, a fresh page often has it. Blocked pages are never read again.
+// Page not readable, or without any price block: read it once more after the others, a fresh page often has it. A blocked page is asked once more too, at the end and after the pause, never more (Ahmed's OK, 23 Dec 2026).
 let secondLook = new Set(); let isSecondLook = false;
 function readAgain(item, sum, out) {
-    if (isSecondLook || halted() || deadline.closing() || out.some((r) => r.rowType === 'rate') || !/^(error|no_prices|date_mismatch|consent)$/.test(sum.googleStatus)) return false;
+    if (isSecondLook || halted() || gstats.tripped || deadline.closing() || out.some((r) => r.rowType === 'rate') || !/^(error|no_prices|date_mismatch|consent|blocked)$/.test(sum.googleStatus)) return false;
     secondLook.add(item); return true;
 }
 
@@ -363,7 +363,7 @@ async function gget(url, { mobile = false } = {}) {
         if (blockWatch.ok()) http.faster();
         return r;
     } catch (e) {
-        // A block is never retried: everything waits, longer each time, and the rest of the run asks more slowly
+        // A blocked page is not asked again now: everything waits, longer each time, and the rest of the run asks more slowly
         if (e instanceof BlockedError) {
             gstats.sorry++; const known = address?.good > 0; addresses.drop(address); const wait = blockWatch.blocked(known) * PAUSE_SCALE; gstats.pauseUntil = Math.max(gstats.pauseUntil, Date.now() + wait); if (known) http.slower();
             log.info(`Google blocked a request (${gstats.sorry} of ${gstats.req}): ${known ? `address worked ${address.good} times before` : 'address was blocked already'}, ${addresses.left} left, waiting ${Math.round(wait / 1000)} s`);
@@ -402,7 +402,7 @@ async function enumerateChainHotels(chainList, locs) {
                 }
             } catch (e) {
                 log.warning(`search "${q}": ${e.message}`);
-                if (!(e instanceof BlockedError) && !job.again) failed.push({ ...job, again: true }); // read again at the end
+                if (!job.again) failed.push({ ...job, again: true }); // read again at the end
                 else if (c && !area) broken.add(`${c.id}|${loc}`);
             }
         }

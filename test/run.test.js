@@ -69,9 +69,9 @@ test('whole runs', T, async (t) => {
             assert.ok(r.req.length <= 60, `${r.req.length} requests`); assert.equal(new Set(r.req.map((x) => x.google)).size, r.req.length, 'asked twice');
             assert.ok(r.sums.every((s) => s.googleStatus === 'blocked' && s.noPriceReason));
         }),
-        t.test('Google blocks 1 request in 25: the run goes on, only the blocked hotels are missing', async () => {
+        t.test('Google blocks 1 request in 25: the run goes on, a blocked page is asked once more at the end', async () => {
             const r = await run(setup({ hotels: Array.from({ length: 150 }, (_, i) => `google:ChTestHotel${String(i).padStart(4, '0')}`), chains: [], locations: [] }), { blockEvery: 25, hotels: 150 }, { TEST_PAUSE_SCALE: '0.001' });
-            assert.equal(r.code, 0, r.log); assert.equal(uniq(r), 150); assert.equal(r.rates.length, 144); assert.equal(r.sums.filter((s) => s.googleStatus === 'blocked').length, 6);
+            assert.equal(r.code, 0, r.log); assert.equal(uniq(r), 150); assert.equal(r.rates.length, 150); assert.equal(r.req.length, 156);
         }),
         t.test('chain API fills hotels without an official price', async () => {
             const r = await run(setup({}), { apiHotels: 5 });
