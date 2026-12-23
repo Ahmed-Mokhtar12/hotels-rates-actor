@@ -123,7 +123,7 @@ Public smoke test on 0.1.20: Hyatt Regency Cairo West 500 USD and W Riyadh KAFD 
 - Pay-as-you-go exists: directrate's own Apify actor `mu0i/hotel-rates-award-points`, $0.003 per quarter credit ($12 per 1,000 credits), no monthly fee. On an Apify Free plan it is limited to 5 credits a run and 50 a month. Using it needs a small code change; not built, and not checked whether Ahmed's Apify credit covers it.
 - Ahmed's decision (23 Dec): avoid paying without need, but we can pay if it is necessary or important. The daily check tells him when and why, and he decides. Nothing needs paying now. Customer runs = the actor's total runs minus our own runs (45 and 45 on 23 Dec, so none yet).
 
-## 23 Dec — no failures (dev build 0.1.61, NOT published)
+## 23 Dec — no failures (PUBLISHED as public build 0.1.21 on 23 Dec, 20:11 Dubai, Ahmed's OK)
 Ahmed 23 Dec: "have this actor be the best-performing actor. I don't want any failure."
 What could break a run, and what happens now:
 - **Google blocks (the main risk).** Three big cities at once on the old rule (stop above 2% blocked): Miami 0 of 179 and New York 0 of 329 priced, Paris 23 of 234. Slowing down alone did not help (Miami 0 of 109), because the old code took a new proxy address for every request and kept meeting blocked ones. Now: a fixed set of 20 datacenter addresses per run, a blocked one rests 4 to 16 minutes and is not replaced, waits of 10 to 60 s, half speed after a block, a 5 minute break when 8 of the last 40 are blocked, stop only at the third time. A blocked page is asked once more at the end (Ahmed's choice on the card, 23 Dec). No residential proxies, no stealth.
@@ -140,5 +140,15 @@ Same three cities at the same time on 0.1.61 (10-12 Feb 2027, chain API off, 512
 | Miami | 242/269 | 1 | 34 of 684 | 40 min |
 | New York | 388/430 | 1 | 32 of 862 | 41 min |
 Alone on 0.1.56: Kuwait City 23/29 (4 min), Doha 76/85 (6 min with the restart).
-At publishing: raise the public actor's default time limit from 3,600 to 7,200 s.
+Public default time limit is now 7,200 s (was 3,600). Smoke test on 0.1.21: 6 of 7 hotel-stays priced and charged, "Hilton" refused, one blocked page read at the end.
 Open: three cities at once are slow (about 40 minutes). A run in a customer's account uses that account's proxy addresses, so customers should not disturb each other; not proven.
+
+## 23 Dec — shared speed (dev build 0.1.62, NOT published)
+Runs of this actor in one Apify account share the proxy addresses, so they now share one Google speed: each run leaves a sign of life in the named storage `hotels-direct-rates-speed` and divides the speed by the number of runs alive (`src/share.js`). It cannot work across customers: a run sees only its own account's storage. On Apify's free plan (5 addresses) the address set is 5 instead of 20.
+Same three cities at the same time:
+| City | Priced | Still blocked | Blocks on the way | Time (before) |
+|---|---|---|---|---|
+| Paris | 219/240 | 0 | 0 of 607 | 13 min (36) |
+| Miami | 249/275 | 0 | 6 of 669 | 20 min (40) |
+| New York | 381/427 | 0 | 5 of 823 | 25 min (41) |
+One measurement each, about an hour after the previous test, so part of the gain can come from rested addresses.
