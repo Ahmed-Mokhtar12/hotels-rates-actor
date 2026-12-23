@@ -61,28 +61,35 @@ export function createGuard({ maxFailures = 8, budgetMs = 240_000 } = {}) {
     };
 }
 
-// What to do when Google blocks: wait longer each time, ask more slowly, and stop only when blocks are widespread.
+// What to do when Google blocks: wait longer each time and ask more slowly. When blocks are widespread, take a long break;
+// stop only when they are still widespread after two breaks.
 // A few blocks in a long run are normal; stopping for them would throw away a whole city.
-export function createBlockWatch({ pausesMs = [10_000, 30_000, 60_000, 120_000], window = 40, stopAt = 8, calmAfter = 40 } = {}) {
-    const last = []; let calm = 0; let tripped = false;
+export function createBlockWatch({ pausesMs = [10_000, 20_000, 30_000, 60_000], window = 40, wideAt = 8, breakMs = 300_000, breaks = 2, calmAfter = 40 } = {}) {
+    const last = []; let taken = 0; let calm = 0; let tripped = false;
     const add = (blocked) => { last.push(blocked); if (last.length > window) last.shift(); };
     return {
         get tripped() { return tripped; },
         // returns how long everything waits
         // `known`: the address had answered before, so the block is about our speed; otherwise it was blocked before we came
-        blocked(known = true) { add(true); calm = 0; const n = last.filter(Boolean).length; if (n >= stopAt) tripped = true; return known ? pausesMs[Math.min(n, pausesMs.length) - 1] : pausesMs[0]; },
+        blocked(known = true) { add(true); calm = 0; const n = last.filter(Boolean).length; if (n >= wideAt) { last.length = 0; if (++taken > breaks) tripped = true; return breakMs; } return known ? pausesMs[Math.min(n, pausesMs.length) - 1] : pausesMs[0]; },
         // returns true when it has been calm long enough to go faster again
         ok() { add(false); calm++; if (calm < calmAfter) return false; calm = 0; return true; },
     };
 }
 
-// A small fixed set of proxy addresses for Google, used in turn. An address that Google blocks is not used again and not replaced.
-export function createAddressPool(size = 20, tag = Math.random().toString(36).slice(2, 8)) {
-    const alive = Array.from({ length: size }, (_, i) => ({ id: `g${tag}x${i}`, good: 0 })); let i = 0;
+// A small fixed set of proxy addresses for Google, used in turn. An address that Google blocks rests for some minutes,
+// longer each time, and is not replaced by a new one. When all rest, the run waits for the first to come back.
+export function createAddressPool(size = 20, { tag = Math.random().toString(36).slice(2, 8), restMs = 240_000, maxRestMs = 960_000 } = {}) {
+    const all = Array.from({ length: size }, (_, i) => ({ id: `g${tag}x${i}`, good: 0, blocks: 0, until: 0 })); let i = 0;
+    const awake = (now) => all.filter((a) => a.until <= now);
     return {
-        get left() { return alive.length; },
-        next() { return alive.length ? alive[i++ % alive.length] : null; },
+        left: (now = Date.now()) => awake(now).length,
+        next(now = Date.now()) {
+            for (let k = 0; k < all.length; k++) { const a = all[i++ % all.length]; if (a.until <= now) return a; }
+            return all.reduce((x, y) => (x.until <= y.until ? x : y)); // all rest: the first to come back
+        },
+        waitMs: (now = Date.now()) => (awake(now).length ? 0 : Math.min(...all.map((a) => a.until)) - now),
         ok(a) { if (a) a.good++; },
-        drop(a) { const k = alive.indexOf(a); if (k >= 0) alive.splice(k, 1); },
+        rest(a, now = Date.now()) { if (a) { a.until = now + Math.min(maxRestMs, restMs * 2 ** a.blocks); a.blocks++; } },
     };
 }

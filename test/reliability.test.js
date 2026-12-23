@@ -24,11 +24,14 @@ test('a dead service is left alone', async () => {
     const q = createGuard(); await assert.rejects(q.run(async () => { throw Object.assign(new Error('x'), { quota: true }); })); assert.ok(q.dead);
 });
 test('blocks: longer waits, stop only when widespread', () => {
-    const w = createBlockWatch(); assert.deepEqual([w.blocked(), w.blocked(), w.blocked(), w.blocked(), w.blocked()], [10000, 30000, 60000, 120000, 120000]); assert.equal(w.tripped, false);
-    for (let i = 0; i < 3; i++) w.blocked(); assert.equal(w.tripped, true);
+    const w = createBlockWatch(); assert.deepEqual([w.blocked(), w.blocked(), w.blocked(), w.blocked(), w.blocked()], [10000, 20000, 30000, 60000, 60000]); assert.equal(w.tripped, false);
+    w.blocked(); w.blocked(); assert.equal(w.blocked(), 300000); assert.equal(w.tripped, false); for (let i = 0; i < 16; i++) w.blocked(); assert.equal(w.tripped, true);
     const few = createBlockWatch(); for (let i = 1; i <= 1000; i++) { if (i % 20 === 0) few.blocked(); else few.ok(); } assert.equal(few.tripped, false); // 5%
     const calm = createBlockWatch(); assert.equal(Array.from({ length: 80 }, () => calm.ok()).filter(Boolean).length, 2);
 });
-test('a blocked address is dropped and not replaced', () => {
-    const p = createAddressPool(3); const a = p.next(); p.drop(a); assert.equal(p.left, 2); for (let i = 0; i < 6; i++) assert.notEqual(p.next().id, a.id);
+test('a blocked address rests, longer each time, and is not replaced', () => {
+    const p = createAddressPool(3, { restMs: 100 }); const a = p.next(0); p.rest(a, 0); assert.equal(p.left(50), 2);
+    for (let i = 0; i < 6; i++) assert.notEqual(p.next(50).id, a.id);
+    assert.equal(p.left(100), 3); p.rest(a, 100); assert.equal(p.left(250), 2); assert.equal(p.left(300), 3);
+    const q = createAddressPool(1, { restMs: 100 }); q.rest(q.next(0), 0); assert.equal(q.left(40), 0); assert.equal(q.waitMs(40), 60);
 });
