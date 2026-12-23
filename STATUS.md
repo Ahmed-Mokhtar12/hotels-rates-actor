@@ -77,10 +77,10 @@ Re-check 22 Dec 11:40 Dubai: full Cairo on 0.1.39 stopped again (11 of 57 Google
 - Resort-fee check (22 Dec): Hilton LV via chain API (hilton.com engine) = our Google official total exactly (Conrad RW $259/$293.65 per night; LV Hilton RW $219/$248.30). After-tax = base × 1.1338 (LV room tax) → resort fee is inside base. Brand sites hilton/marriott/hyatt return 403 (not bypassed).
 - directrate credits: 79.44/250 left on 22 Dec (resets 2027-01-16).
 
-## 23 Dec — "keep working until 100%" (branch claude/project-thread-38hk8y, dev build 0.1.49, NOT published)
+## 23 Dec — "keep working until 100%" (branch claude/project-thread-38hk8y, dev, NOT published, PR 2)
 Ahmed 23 Dec: keep working until the quality is 100%. Working meaning: every hotel of the chain is found, each has the right official price, or a clear, checked, uncharged reason why not.
 Found and fixed on dev:
-- **Missing hotels.** Las Vegas had 28 Hilton hotels, the chain knows 42. All sub-brands are searched now (232 searches per city, `brandsPerChain` default 25), hotels linked from hotel pages are added, cap per chain 100 (was 30). Las Vegas: Hilton 40 of 42, all chains 116 hotels (was 84).
+- **Missing hotels.** Las Vegas had 28 Hilton hotels, the chain knows 42. All sub-brands are searched now (232 searches per city, `brandsPerChain` default 25), hotels linked from hotel pages are added, cap per chain 100 (was 30). Las Vegas: Hilton 40 of 42, all chains 116 hotels (was 84). A brand that fills a page is also searched by part of the city (north, south, east, west, airport): this found 17 more IHG and Best Western hotels in London, among them the 3 that one London run had missed.
 - **Closed hotels** are recognised from Google's page (13 of the 92 unpriced hotels in the nine cities).
 - **`noPriceReason`**: every hotel without a price says why.
 - **Chain API asks with the hotel's own code**, read from its web address (Marriott, Hilton, Hyatt, IHG, Choice, Wyndham, Best Western, Radisson). No paid lookup, no name guessing, works for single hotels too. One bad code no longer loses a whole batch.
@@ -89,3 +89,17 @@ Found and fixed on dev:
 - Real hotels dropped by mistake: Crockfords (LXR Hotels & Resorts), W Las Vegas (partner-run). Fixed.
 Price check of Google's official price against the chain's own booking system, 10-12 Feb 2027: Hilton Las Vegas 14/14 within 0.2%, Hilton Miami 7/7 exact, Marriott Miami 2/2, Hyatt 11/12 explained (9 within 0.5%, 2 are a different public rate). Andaz Miami Beach: Google showed 1,885 USD on 22 Dec, the chain and all big booking sites 2,392; on 23 Dec Google no longer shows the 1,885. So Google can hold an old price for a while.
 Google blocks: they began 22 Dec 10:36 Dubai after about 40 minutes with up to 6 runs at once of this actor and the reviews actor, and lasted at least one hour after the load stopped. One run at a time: 0 blocks in over 3,500 requests (22 Dec afternoon and 23 Dec). Strong sign of load on the shared proxies, not proof.
+
+City runs, all 28 chains, 10-12 Feb 2027, 2 nights, 0 blocks in about 3,100 requests:
+| City | Hotels before | Hotels now | Closed | Priced (Google) | Checked with the chain API |
+|---|---|---|---|---|---|
+| Las Vegas | 84 | 116 | 0 | 106 | +2 priced, 4 sold out |
+| Riyadh | 73 | 73 | 3 | 63 | +2 priced, 1 sold out |
+| Cairo | 41 | 42 | 1 | 40 | not needed (Barcelo, not covered) |
+| London | 145 | 271 | 2 | 233 | 25 of 36 asked or known: +5 priced, 15 sold out, not on sale or stay length refused |
+| New York (60 km) | 218 | 512 | 3 | 472 | sample of 5 unpriced: 4 sold out, 1-2 priced |
+Riyadh run twice: the same 63 priced hotels with exactly the same prices; only two unpriced listings came and went.
+Run time: New York 12 minutes with 8 at once (new default, was 5). The public actor's default time limit is 1,800 s: raise it to 3,600 when publishing.
+What cannot be filled within the rules: chains with a bot wall and no chain API (Four Seasons, Taj, Millennium, NH/Minor, Barcelo, some Accor) when Google shows only booking sites. These hotels get a reason and are not charged.
+Google shows a public rate that is not always the cheapest one on the hotel's site (Hyatt Place Heathrow: Google 211 GBP flexible, site also has 179 prepaid).
+directrate credits: about 33 of 250 left, reset 16 Jan 2027. Spend today about $0.35.

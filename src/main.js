@@ -4,7 +4,7 @@ import { createHttp, BlockedError } from './http.js';
 import { makeRate, makeSummary, makeError } from './schema.js';
 import { detect, targetFromUrl, SUPPORTED, nameFromUrl, siteKey } from './detect.js';
 import { googleUrl, parseGooglePage, entityKeys, entityPricesUrl, geoList } from './google.js';
-import { similar, jaccard, nameConfidence, chainProof, distanceKm, placeArea, dateProblem, countryCode } from './match.js';
+import { similar, jaccard, nameConfidence, chainProof, chainOfSite, distanceKm, placeArea, dateProblem, countryCode } from './match.js';
 import { fxRate, applyFx } from './fx.js';
 import { createDirectrate, chainCodeFromUrl, perNightRate, DR_CHAINS, DR_SHOP_CREDITS } from './directrate.js';
 import { resolveChains, chainOf, listFromSearch, chainQueries, CHAINS } from './chains.js';
@@ -13,7 +13,7 @@ await Actor.init();
 const input = (await Actor.getInput()) || {};
 const {
     hotels = [], chains = [], locations = [], maxHotelsPerChainLocation = 100, brandsPerChain = 25, checkIn: checkIn0, checkInDates = [], dateFrom, dateTo, maxDates = 60, includeAllOffers = false, nights = 1, adults = 2, childrenAges = [], currency = 'USD',
-    includeGoogle = true, googleMode = 'fallback', googleCountry = 'ae', googleCountryFallbacks = ['us', 'gb'], googleDevice = 'desktop', maxConcurrency = 5, useProxy = true, debugSaveHtml = false, useChainApi = true, chainApiMaxCredits = 25,
+    includeGoogle = true, googleMode = 'fallback', googleCountry = 'ae', googleCountryFallbacks = ['us', 'gb'], googleDevice = 'desktop', maxConcurrency = 8, useProxy = true, debugSaveHtml = false, useChainApi = true, chainApiMaxCredits = 25,
 } = input;
 
 // Owner-only: record chain-API quota (scheduled reminder). Input: { chainApiUsageOnly: true }
@@ -390,7 +390,10 @@ async function processChainHotel(h) {
             const area = areas.get(h.location); const km = area && p.geo ? distanceKm(area.center, p.geo) : null;
             if (km != null && km > area.radiusKm) { gstats.skipped++; log.info(`skip, ${Math.round(km)} km from ${h.location}: ${nm}`); return; }
             sum.distanceKm = km;
-            const proof = chainProof(h.chain, nm, p.website);
+            let proof = chainProof(h.chain, nm, p.website);
+            // The name fits one chain but the website is another's ("DoubleTree by Hilton Fairfield"): the website decides
+            const site = proof ? null : chainOfSite(p.website);
+            if (site && enumState.wanted.has(site) && (proof = chainProof(site, nm, p.website))) { h.chain = site; sum.chain = site; sum.chainName = chainName[site]; }
             if (!proof) { gstats.skipped++; log.info(`skip, not a ${chainName[h.chain]} hotel: ${nm} (${p.website || 'no website'})`); return; }
             sum.chainVerifiedBy = proof;
             addNearby(h, p.nearby);

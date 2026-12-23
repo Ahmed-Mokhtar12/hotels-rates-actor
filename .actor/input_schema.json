@@ -226,7 +226,7 @@
     "maxConcurrency": {
       "title": "Max concurrency",
       "type": "integer",
-      "default": 5,
+      "default": 8,
       "minimum": 1,
       "maximum": 10,
       "description": "Hotels processed in parallel"

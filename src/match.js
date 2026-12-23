@@ -36,7 +36,7 @@ export const CHAIN_DOMAINS = {
     marriott: /marriott|ritzcarlton|stregis|editionhotels|bulgarihotels|sheraton|westin/, hilton: /hilton|conradhotels|waldorfastoria/, ihg: /ihg|intercontinental|crowneplaza|holidayinn|sixsenses|kimpton|regenthotels|vocohotels/,
     hyatt: /hyatt|andaz|alilahotels/, accor: /accor|fairmont|raffles|sofitel|novotel|mercure|swissotel|movenpick|rixos|banyantree|mondrian|slshotels|25hours|mamashelter|ennismore|delano|mgallery|adagio/, jumeirah: /^jumeirah\.com$/, rotana: /^rotana\.com$/,
     fourseasons: /^fourseasons\.com$/, wyndham: /wyndham|ramada|daysinn|super8/, radisson: /radisson|parkinn|artotel/, minor: /anantara|avani|nh-hotels|nhcollection|tivoli|minorhotels|oakshotels/, kempinski: /^kempinski\.com$/, shangrila: /shangri-?la/,
-    millennium: /millenniumhotels|msocial/, mandarin: /mandarinoriental/, rosewood: /rosewoodhotels|khoshotels/, emaar: /addresshotels|vidahotels|rovehotels|armanihotel|emaar/, melia: /melia/, bestwestern: /bestwestern|worldhotels/, choice: /choicehotels/,
+    millennium: /millenniumhotels|msocial/, mandarin: /mandarinoriental/, rosewood: /rosewoodhotels|khoshotels/, emaar: /addresshotels|vidahotels|rovehotels|armanihotel|emaar/, melia: /melia/, bestwestern: /bestwestern|worldhotels/, choice: /choicehotels|woodspring/,
     ihcl: /^tajhotels\.com$|^taj51buckinghamgate|^stjamescourthotel|ihcl|seleqtions|vivanta|gingerhotels/, kerzner: /^atlantis\.com$|oneandonlyresorts|sirohotels|kerzner/, langham: /langhamhotels|cordishotels/, dusit: /^dusit\.com$/, oberoi: /oberoihotels|tridenthotels/, aman: /^aman\.com$|janu\.com$/,
     peninsula: /^peninsula\.com$/, barcelo: /barcelo/,
 };
@@ -45,6 +45,12 @@ const STRONG = /marriott|ritz-?carlton|\bst\.? regis|sheraton|westin|(luxury|aut
 const NOT_NOW = /\b(formerly|former|ex-|previously|sales|office|headquarters|corporate|cruise|cruiser|nile ship|dahabiya)\b|^[^,]*hotels? (&|and) resorts$/i; // "Crockfords, LXR Hotels & Resorts" is a hotel, "Wyndham Hotels & Resorts" is a company
 const DOMAIN_CC = /\.(co|com|org|net)\.[a-z]{2}$/i;
 export const siteHost = (url) => { try { const h = new URL(url).hostname.replace(/^www\./, ''); return DOMAIN_CC.test(h) ? h.split('.').slice(-3).join('.') : siteKey(url); } catch { return null; } };
+
+// Chain whose own site the hotel's web address is on, or null
+export function chainOfSite(website) {
+    const host = website ? siteHost(website) : null;
+    return host ? Object.keys(CHAIN_DOMAINS).find((id) => CHAIN_DOMAINS[id].test(host)) || null : null;
+}
 
 // -> 'website' | 'name' | null (not a hotel of this chain)
 export function chainProof(chain, name, website) {
@@ -57,6 +63,8 @@ export function chainProof(chain, name, website) {
     const rawHost = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
     const flat = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     if (chain === 'marriott' && /^w [a-z]/i.test(name || '') && flat(name).length >= 5 && flat(rawHost(website)).startsWith(flat(name))) return 'website';
+    // A listing with only a brand word and no website ("Novotel hotel") is not a hotel anyone can book
+    if (!host && String(name || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w && !/^(the|hotels?|resorts?)$/.test(w)).length < 2) return null;
     return STRONG.test(name || '') ? 'name' : null;
 }
 

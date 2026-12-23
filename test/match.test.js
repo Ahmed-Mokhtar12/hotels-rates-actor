@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nameConfidence, chainProof, placeArea, distanceKm, dateProblem, countryCode } from '../src/match.js';
+import { nameConfidence, chainProof, chainOfSite, placeArea, distanceKm, dateProblem, countryCode } from '../src/match.js';
 import { chainOf } from '../src/chains.js';
 import { officialLink, unwrapUrl, geoList, parseGooglePage } from '../src/google.js';
 import { nameFromUrl } from '../src/detect.js';
@@ -86,4 +86,15 @@ test('a hotel site whose name ends like a booking site is still the hotel site',
     for (const u of ['https://www.radissonhotels.com/en-us/booking', 'https://www.millenniumhotels.com/x', 'https://upperbooking.com/en/booking']) assert.equal(officialLink(page(u)), u);
     assert.equal(officialLink(page('https://www.booking.com/x')), null);
     assert.equal(officialLink(page('https://hotels.com/x')), null);
+});
+
+test('a brand word without a website is not a hotel', () => {
+    assert.equal(chainProof('accor', 'Novotel hotel', null), null);
+    assert.equal(chainProof('accor', 'Novotel Riyadh Sahafa', null), 'name');
+});
+
+test('the website decides which chain a hotel belongs to', () => {
+    assert.equal(chainOfSite('https://www.hilton.com/en/hotels/ewrfjdt-doubletree-fairfield/'), 'hilton');
+    assert.equal(chainOfSite('https://www.woodspring.com/extended-stay-hotels/locations/new-jersey/'), 'choice');
+    assert.equal(chainOfSite('https://www.grimsdyke.com/'), null);
 });
