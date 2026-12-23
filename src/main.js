@@ -88,9 +88,11 @@ const saveState = () => (queued ||= (writing = writing.then(() => { queued = nul
 const stayKey = (hotelKey) => `${hotelKey}|${checkIn}`;
 const push = (rows) => withRetry(() => Actor.pushData(rows), { retryIf: () => true, onRetry: (e) => log.warning(`saving rows failed, trying again: ${e.message}`) });
 const deadline = createDeadline(Actor.isAtHome() ? Actor.getEnv().timeoutAt : (process.env.TEST_TIMEOUT_AT || null));
+const delivering = new Set(); // hotels being charged and saved right now: they finish before the run leaves
+const leave = async () => { await Promise.race([Promise.allSettled([...delivering]), new Promise((r) => setTimeout(r, 10000).unref())]); await saveState(); };
 let leaving = false; // the platform moves the run to another server: start nothing new, the restarted run goes on
-Actor.on('migrating', () => { leaving = true; log.info('The platform moves this run to another server. Progress is saved.'); saveState(); });
-Actor.on('aborting', () => { stopAll = true; saveState(); });
+Actor.on('migrating', () => { leaving = true; log.info('The platform moves this run to another server. Progress is saved.'); return leave(); });
+Actor.on('aborting', () => { stopAll = true; return leave(); });
 const halted = () => stopAll || leaving;
 state.priced0 = 0;
 if (state.started) {
@@ -315,7 +317,11 @@ async function chargeStay(key) {
     charged[key] = true; await saveState();
     return true;
 }
-async function deliver(sum, out, chargeKey) {
+async function deliver(...args) {
+    const p = deliverNow(...args); delivering.add(p);
+    try { await p; } finally { delivering.delete(p); }
+}
+async function deliverNow(sum, out, chargeKey) {
     const priced = out.some((r) => r.rowType === 'rate' && (r.priceTotalInclTax ?? r.priceBeforeTax) > 0);
     const paid = priced ? await chargeStay(chargeKey) : false;
     if (priced && !paid) return;
