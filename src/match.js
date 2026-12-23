@@ -52,7 +52,7 @@ export function chainProof(chain, name, website) {
     const host = website ? siteHost(website) : null;
     if (host && CHAIN_DOMAINS[chain]?.test(host)) return 'website';
     if (host && Object.entries(CHAIN_DOMAINS).some(([id, re]) => id !== chain && re.test(host))) return null;
-    if (host && /oyorooms|booking\.com|agoda|expedia|airbnb/.test(host)) return null;
+    if (host && /oyorooms|booking\.com|agoda|expedia|airbnb|vrbo/.test(host)) return null;
     // W hotels run with a partner have their own address, e.g. "W Las Vegas" on wlasvegas.mgmresorts.com
     const rawHost = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
     const flat = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');

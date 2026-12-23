@@ -76,3 +76,16 @@ Re-check 22 Dec 11:40 Dubai: full Cairo on 0.1.39 stopped again (11 of 57 Google
 - Spend ≈ $0.15 this step.
 - Resort-fee check (22 Dec): Hilton LV via chain API (hilton.com engine) = our Google official total exactly (Conrad RW $259/$293.65 per night; LV Hilton RW $219/$248.30). After-tax = base × 1.1338 (LV room tax) → resort fee is inside base. Brand sites hilton/marriott/hyatt return 403 (not bypassed).
 - directrate credits: 79.44/250 left on 22 Dec (resets 2027-01-16).
+
+## 23 Dec — "keep working until 100%" (branch claude/project-thread-38hk8y, dev build 0.1.49, NOT published)
+Ahmed 23 Dec: keep working until the quality is 100%. Working meaning: every hotel of the chain is found, each has the right official price, or a clear, checked, uncharged reason why not.
+Found and fixed on dev:
+- **Missing hotels.** Las Vegas had 28 Hilton hotels, the chain knows 42. All sub-brands are searched now (232 searches per city, `brandsPerChain` default 25), hotels linked from hotel pages are added, cap per chain 100 (was 30). Las Vegas: Hilton 40 of 42, all chains 116 hotels (was 84).
+- **Closed hotels** are recognised from Google's page (13 of the 92 unpriced hotels in the nine cities).
+- **`noPriceReason`**: every hotel without a price says why.
+- **Chain API asks with the hotel's own code**, read from its web address (Marriott, Hilton, Hyatt, IHG, Choice, Wyndham, Best Western, Radisson). No paid lookup, no name guessing, works for single hotels too. One bad code no longer loses a whole batch.
+- **Tax meaning of chain API prices**: Radisson's "after tax" figure has no tax in it (4 of 4 hotels match Google's before-tax price within 5%), so it is now a before-tax price. Best Western has one figure, tax included in UK/EU. Hyatt and IHG give one tax-included figure.
+- **Booking link** was lost for sites such as radissonhotels.com or millenniumhotels.com (mistaken for hotels.com). Fixed.
+- Real hotels dropped by mistake: Crockfords (LXR Hotels & Resorts), W Las Vegas (partner-run). Fixed.
+Price check of Google's official price against the chain's own booking system, 10-12 Feb 2027: Hilton Las Vegas 14/14 within 0.2%, Hilton Miami 7/7 exact, Marriott Miami 2/2, Hyatt 11/12 explained (9 within 0.5%, 2 are a different public rate). Andaz Miami Beach: Google showed 1,885 USD on 22 Dec, the chain and all big booking sites 2,392; on 23 Dec Google no longer shows the 1,885. So Google can hold an old price for a while.
+Google blocks: they began 22 Dec 10:36 Dubai after about 40 minutes with up to 6 runs at once of this actor and the reviews actor, and lasted at least one hour after the load stopped. One run at a time: 0 blocks in over 3,500 requests (22 Dec afternoon and 23 Dec). Strong sign of load on the shared proxies, not proof.

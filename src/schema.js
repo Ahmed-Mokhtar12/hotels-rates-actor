@@ -32,7 +32,7 @@ const NO_PRICE = {
     blocked: 'Google blocked the request. Try again later.',
     error: 'The page could not be read. Try again later.',
 };
-const CHAIN_SAYS = { error: ' The chain\'s own booking system did not answer for this hotel.', sold_out: ' The chain\'s own booking system says it is sold out.', closed: ' The chain\'s own booking system says it is not open for sale on these dates.' };
+const CHAIN_SAYS = { restricted_los: ' The chain\'s own booking system does not accept a stay of this length on these dates.', error: ' The chain\'s own booking system did not answer for this hotel.', sold_out: ' The chain\'s own booking system says it is sold out.', closed: ' The chain\'s own booking system says it is not open for sale on these dates.' };
 export function noPriceReason(f) {
     if (f.googleOfficial != null || f.lowestDirect != null || f.lowestMember != null || f.chainApiOfficial != null) return null;
     return NO_PRICE[f.googleStatus] ? NO_PRICE[f.googleStatus] + (CHAIN_SAYS[f.chainApiStatus] || '') : null;
