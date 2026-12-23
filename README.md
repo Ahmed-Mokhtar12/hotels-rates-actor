@@ -106,7 +106,10 @@ Pay per event: **$4.00 per 1,000 hotel-stays with a price.** One hotel-stay = on
 - Google shows an official-site price only when the hotel advertises it there. In our test of 30 Gulf hotels, 11 had one and 21 had an OTA minimum. Some hotels show no prices on Google at all (`no_rates_on_google`).
 - Google's official price is the hotel's public rate (not the member rate). Google can hold it for some hours, so it can differ from the hotel's site after a price change.
 - Cloudbeds prices are the engine's room rate before taxes, in the hotel's currency.
-- Google sometimes blocks part of the requests. The Actor then slows down, and stops if blocks continue. Hotels it could not read get a free `google_blocked` row, and the run's status message says how many hotel-stays were priced. Run it again later.
+- Google sometimes blocks part of the requests. The Actor then waits, asks more slowly and goes on, so a run can take longer. A blocked page is asked once more at the end. Hotels it still could not read get a free `google_blocked` row. It gives up only when blocks stay widespread after long breaks.
+- Several big cities at the same time make blocks more likely. One city after another is faster.
+- A big city takes 5 to 15 minutes, and up to an hour when Google is slow. When the run's time limit comes close, the Actor stops in time and lists the hotels it did not read as free `time_limit` rows. Raise the timeout for more.
+- If the platform restarts a run, it goes on where it stopped. No hotel is delivered or charged twice.
 - Booking engines sometimes block cloud IPs. Blocked = free error row, no retries loop.
 
 ## Works well with
