@@ -636,7 +636,7 @@ if (deadline.hardStopInMs) setTimeout(async () => {
     log.warning('The run time limit is almost reached: ending now with what was read.');
     await saveState(); await Actor.exit(`${ending()}; the run time limit was reached, raise the timeout for more`);
 }, deadline.hardStopInMs).unref();
-setInterval(() => { if (!halted()) Actor.setStatusMessage(`${gstats.seen} hotel-stays read, ${gstats.priced} priced so far`).catch(() => {}); }, 30000).unref();
+setInterval(() => { if (!halted() && (gstats.seen || enumState.found)) Actor.setStatusMessage(gstats.seen ? `${gstats.stays} hotel-stays read, ${gstats.priced} priced so far` : `Searching: ${enumState.found?.size || 0} hotels found so far`).catch(() => {}); }, 30000).unref();
 // A bug in one place must not throw away the hotels already read
 process.on('unhandledRejection', (e) => log.exception(e instanceof Error ? e : new Error(String(e)), 'unexpected error, the run goes on'));
 
