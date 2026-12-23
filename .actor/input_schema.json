@@ -90,10 +90,18 @@
       "editor": "stringList",
       "description": "Cities or areas, e.g. Dubai, Riyadh, London. Only hotels in and around the place are returned."
     },
+    "maxDistanceKm": {
+      "title": "Max distance from the centre (km)",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 300,
+      "nullable": true,
+      "description": "Chain mode: leave out hotels farther than this from the centre of the location. Empty = automatic, usually 60 km, which covers a big city with its airports and suburbs. Use 10 to 20 for a small town."
+    },
     "maxHotelsPerChainLocation": {
       "title": "Max hotels per chain per location",
       "type": "integer",
-      "default": 30,
+      "default": 100,
       "minimum": 1,
       "maximum": 200,
       "description": "Cap per chain × location."
@@ -101,10 +109,10 @@
     "brandsPerChain": {
       "title": "Brands searched per chain",
       "type": "integer",
-      "default": 6,
+      "default": 25,
       "minimum": 1,
       "maximum": 25,
-      "description": "How many sub-brands to search per chain (e.g. Marriott: Marriott, JW Marriott, Ritz-Carlton, St. Regis, W, Westin…). More = more hotels found, slower."
+      "description": "How many sub-brands to search per chain (e.g. Marriott: Marriott, JW Marriott, Ritz-Carlton, St. Regis, W, Westin…). The default searches them all; a lower number is faster but can miss hotels."
     },
     "checkIn": {
       "title": "Check-in date",
@@ -226,7 +234,7 @@
     "maxConcurrency": {
       "title": "Max concurrency",
       "type": "integer",
-      "default": 5,
+      "default": 8,
       "minimum": 1,
       "maximum": 10,
       "description": "Hotels processed in parallel"

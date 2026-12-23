@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nameConfidence, chainProof, placeArea, distanceKm, dateProblem } from '../src/match.js';
+import { nameConfidence, chainProof, chainOfSite, placeArea, distanceKm, dateProblem, countryCode } from '../src/match.js';
 import { chainOf } from '../src/chains.js';
-import { officialLink, unwrapUrl, geoList } from '../src/google.js';
+import { officialLink, unwrapUrl, geoList, parseGooglePage } from '../src/google.js';
 import { nameFromUrl } from '../src/detect.js';
+import { noPriceReason } from '../src/schema.js';
 import { parseRotana } from '../src/engines/rotana.js';
 
 const conf = (a, b, c) => nameConfidence(a, b, c, chainOf);
@@ -58,4 +59,42 @@ test('rotana: shown rate name, member flag and room, not the hidden "Members Rat
 test('WorldHotels is a Best Western group brand; the bare collection page is not a hotel', () => {
     assert.equal(chainProof('bestwestern', 'The Crown London, WorldHotels Distinctive', 'https://www.aghotels.co.uk/the-crown-hotel/'), 'name');
     assert.equal(chainProof('bestwestern', 'Sure Hotel Collection', null), null);
+});
+test('Google country from the address', () => {
+    assert.equal(countryCode('King Fahd Rd, Riyadh 12211, Saudi Arabia'), 'sa');
+    assert.equal(countryCode('Friedrichstr. 1, 10117 Berlin, Germany'), 'de');
+    assert.equal(countryCode('Strand, London WC2R 0EZ, United Kingdom'), 'gb');
+    assert.equal(countryCode(null), null);
+});
+test('closed hotels are named as closed, and every unpriced summary says why', () => {
+    const page = (m) => `<title>X Hotel - Google hotels</title><script>[null,null,null,[[["${m} closed",4289930782]]]]</script>`;
+    assert.equal(parseGooglePage(page('Permanently')).status, 'permanently_closed');
+    assert.equal(parseGooglePage(page('Temporarily')).status, 'temporarily_closed');
+    assert.match(noPriceReason({ googleStatus: 'no_prices', chainApiStatus: 'sold_out' }), /sold out/);
+    assert.equal(noPriceReason({ googleStatus: 'ok', googleOfficial: 100 }), null);
+});
+
+test('collection name after a comma is a hotel, a company name is not', () => {
+    assert.equal(chainProof('hilton', 'Crockfords Las Vegas, LXR Hotels & Resorts', 'https://www.hilton.com/en/hotels/lascfol-crockfords-las-vegas/'), 'website');
+    assert.equal(chainProof('wyndham', 'Wyndham Hotels & Resorts', 'https://www.wyndhamhotels.com/'), null);
+    assert.equal(chainProof('marriott', 'W Las Vegas', 'https://wlasvegas.mgmresorts.com/en.html'), 'website');
+    assert.equal(chainProof('marriott', 'W Guest House', 'https://guesthouse.example.com/'), null);
+});
+
+test('a hotel site whose name ends like a booking site is still the hotel site', () => {
+    const page = (u) => `<a href="/travel/lodging/clk?pc=x&amp;pcurl=${encodeURIComponent(u)}">x</a><span>Official Site</span>`;
+    for (const u of ['https://www.radissonhotels.com/en-us/booking', 'https://www.millenniumhotels.com/x', 'https://upperbooking.com/en/booking']) assert.equal(officialLink(page(u)), u);
+    assert.equal(officialLink(page('https://www.booking.com/x')), null);
+    assert.equal(officialLink(page('https://hotels.com/x')), null);
+});
+
+test('a brand word without a website is not a hotel', () => {
+    assert.equal(chainProof('accor', 'Novotel hotel', null), null);
+    assert.equal(chainProof('accor', 'Novotel Riyadh Sahafa', null), 'name');
+});
+
+test('the website decides which chain a hotel belongs to', () => {
+    assert.equal(chainOfSite('https://www.hilton.com/en/hotels/ewrfjdt-doubletree-fairfield/'), 'hilton');
+    assert.equal(chainOfSite('https://www.woodspring.com/extended-stay-hotels/locations/new-jersey/'), 'choice');
+    assert.equal(chainOfSite('https://www.grimsdyke.com/'), null);
 });
