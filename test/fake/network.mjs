@@ -1,0 +1,43 @@
+// Replaces the network for whole-run tests: a small fake Google Hotels and chain API that can be told to misbehave.
+// FAKE is JSON: { hotels, slowMs, netFailEvery, blockAll, blockEvery, emptyFirst, api: 'down'|'quota', apiHotels, crashAfter, migrateAfter }
+import { appendFileSync } from 'node:fs';
+
+const F = JSON.parse(process.env.FAKE || '{}');
+const N = F.hotels ?? 20;
+let n = 0; let pages = 0; const seen = new Map();
+const note = (x) => appendFileSync(process.env.FAKE_LOG, `${JSON.stringify(x)}\n`);
+const key = (i) => `ChTestHotel${String(i).padStart(4, '0')}`;
+const nameOf = (i) => `Hilton Test City ${i}`;
+const list = () => `<html><title>hotels</title>${Array.from({ length: N }, (_, i) => `<div>[null,"${nameOf(i)}",[[25.${String(1000 + i)},55.${String(1000 + i)}]]${'<i></i>'.repeat(300)}<span aria-label="${nameOf(i)}"></span><a href="/travel/hotels/entity/${key(i)}">x</a></div>`).join('')}</html>`;
+const page = (i, days, official) => `<html><title>${nameOf(i)} - Google hotels</title><div data-default-days="${days}"></div>
+<span>Open ${nameOf(i)} in a new tab.</span><span>Website</span><a href="https://www.hilton.com/en/hotels/dxb${String(1000 + i)}-test/">w</a>
+<div>${official ? nameOf(i) : 'Booking.com'}</div>${official ? '<div>Official Site</div>' : ''}<div>Nightly base price</div><div>Nightly price with taxes + fees</div><div>Stay total with taxes + fees</div><div>$100</div><div>$100</div><div>$120</div><div>$${120 + i}</div></html>`;
+const html = (t, status = 200) => new Response(t, { status, headers: { 'content-type': 'text/html' } });
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+
+const real = globalThis.fetch;
+globalThis.fetch = async (url, opt = {}) => {
+    const u = new URL(String(url));
+    if (u.hostname === 'api.directrate.dev') {
+        note({ api: u.pathname });
+        if (u.pathname.endsWith('/usage')) return F.api === 'down' ? Promise.reject(new TypeError('fetch failed')) : json({ credits_remaining: 50 });
+        if (F.api === 'down') throw new TypeError('fetch failed');
+        if (F.api === 'quota') return json({ error: { message: 'quota_exceeded' } }, 429);
+        const { hotel_codes: codes } = JSON.parse(opt.body);
+        return json({ hotels: codes.map((code) => ({ code, status: 'available', currency: 'USD', lowest: { bar: 100, bar_after_tax: 120 } })) });
+    }
+    if (u.hostname !== 'www.google.com') return real(url, opt);
+    n++; const m = u.pathname.match(/entity\/ChTestHotel(\d+)/); const id = m ? Number(m[1]) : null;
+    note({ google: id ?? u.searchParams.get('q'), t: Date.now() });
+    if (id != null) pages++; // crashAfter and migrateAfter count hotel pages
+    if (F.crashAfter && pages > F.crashAfter) process.kill(process.pid, 'SIGKILL');
+    if (F.migrateAfter && id != null && pages === F.migrateAfter) { const { Actor } = await import('apify'); Actor.config.getEventManager().emit('migrating', {}); }
+    if (F.slowMs) await new Promise((r) => setTimeout(r, F.slowMs));
+    if (F.netFailEvery && n % F.netFailEvery === 0) throw new TypeError('fetch failed');
+    if (F.blockAll || (F.blockEvery && n % F.blockEvery === 0)) return html('sorry', 429);
+    if (id == null) return html(list());
+    const k = `${id}|${u.searchParams.get('ts')}`; seen.set(k, (seen.get(k) || 0) + 1);
+    if (F.emptyFirst && id % 2 === 0 && seen.get(k) === 1) return html('<html><title>x</title></html>');
+    const ci = F.days || '2030-01-10,2030-01-11';
+    return html(page(id, ci, !(F.apiHotels > id)));
+};

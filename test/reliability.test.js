@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { isTransient, withRetry, createPacer, createDeadline, createGuard } from '../src/reliability.js';
+import { BlockedError } from '../src/http.js';
+
+test('network trouble is retried, a block never', async () => {
+    assert.ok(isTransient(new TypeError('fetch failed'))); assert.ok(isTransient(new Error('www.google.com HTTP 502')));
+    assert.ok(!isTransient(new BlockedError('www.google.com returned 429 socket', 429))); assert.ok(!isTransient(new Error('HTTP 404')));
+    let n = 0; assert.equal(await withRetry(async () => { if (++n < 3) throw new Error('terminated'); return 'ok'; }, { delays: [1, 1] }), 'ok'); assert.equal(n, 3);
+    n = 0; await assert.rejects(withRetry(async () => { n++; throw new BlockedError('x', 429); }, { delays: [1, 1] })); assert.equal(n, 1);
+});
+test('parallel workers are spaced, and slower after a block', async () => {
+    const p = createPacer(40); const t0 = Date.now(); const at = [];
+    await Promise.all([1, 2, 3, 4].map(async () => { await p.wait('h'); at.push(Date.now() - t0); }));
+    assert.ok(at[3] >= 115, `${at}`); p.slower(); assert.equal(p.delayMs, 80); for (let i = 0; i < 9; i++) p.slower(); assert.equal(p.delayMs, 320);
+});
+test('time budget closes before the limit', () => {
+    const d = createDeadline(new Date(3600_000), 0); assert.equal(d.closing(3_400_000), false); assert.equal(d.closing(3_510_000), true); assert.ok(d.hardStopInMs < 3600_000 && d.hardStopInMs > 3_510_000);
+    assert.equal(createDeadline(null).closing(), false);
+});
+test('a dead service is left alone', async () => {
+    const g = createGuard({ maxFailures: 3 }); let calls = 0; const bad = () => g.run(async () => { calls++; throw new Error('down'); });
+    for (let i = 0; i < 10; i++) await assert.rejects(bad()); assert.equal(calls, 3);
+    const q = createGuard(); await assert.rejects(q.run(async () => { throw Object.assign(new Error('x'), { quota: true }); })); assert.ok(q.dead);
+});

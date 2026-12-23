@@ -1,7 +1,8 @@
 // Plain HTTP client (adapted from hotels-reviews-actor). No stealth/impersonation/CAPTCHA.
 // Apify DATACENTER proxy on every request when available; per-host min delay; 1 attempt (503 → 1 retry after 2s).
-import { Actor } from 'apify';
+import { Actor, log } from 'apify';
 import { ProxyAgent } from 'undici';
+import { createPacer } from './reliability.js';
 
 export class BlockedError extends Error { constructor(msg, status) { super(msg); this.name = 'BlockedError'; this.status = status; } }
 export const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -11,12 +12,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function createHttp({ useProxy = true, minDelayMs = 400 } = {}) {
     let proxyConfig = null;
-    if (useProxy) { try { proxyConfig = await Actor.createProxyConfiguration({ groups: ['AUTO'] }); } catch { proxyConfig = null; } }
-    const lastByHost = new Map(); let session = 0;
+    for (let i = 0; useProxy && !proxyConfig && i < 2; i++) {
+        if (i) await sleep(3000);
+        try { proxyConfig = await Actor.createProxyConfiguration({ groups: ['AUTO'] }) || null; } catch (e) { log.warning(`proxy not available: ${e.message}`); }
+    }
+    const pacer = createPacer(minDelayMs); let session = 0;
     async function request(url, { method = 'GET', headers = {}, body, timeoutMs = 30000, allow404 = false } = {}) {
         const host = new URL(url).host;
-        const wait = (lastByHost.get(host) || 0) + minDelayMs - Date.now(); if (wait > 0) await sleep(wait);
-        lastByHost.set(host, Date.now());
+        await pacer.wait(host);
         for (let attempt = 0; attempt < 2; attempt++) {
             const dispatcher = proxyConfig ? new ProxyAgent(await proxyConfig.newUrl(`s${++session}`)) : undefined;
             let res; let text;
@@ -34,5 +37,5 @@ export async function createHttp({ useProxy = true, minDelayMs = 400 } = {}) {
         }
         throw new BlockedError(`${host} 503`, 503);
     }
-    return { request, hasProxy: !!proxyConfig };
+    return { request, slower: () => pacer.slower(), hasProxy: !!proxyConfig };
 }
