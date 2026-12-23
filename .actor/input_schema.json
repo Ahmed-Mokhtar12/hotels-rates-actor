@@ -90,6 +90,14 @@
       "editor": "stringList",
       "description": "Cities or areas, e.g. Dubai, Riyadh, London. Only hotels in and around the place are returned."
     },
+    "maxDistanceKm": {
+      "title": "Max distance from the centre (km)",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 300,
+      "nullable": true,
+      "description": "Chain mode: leave out hotels farther than this from the centre of the location. Empty = automatic, usually 60 km, which covers a big city with its airports and suburbs. Use 10 to 20 for a small town."
+    },
     "maxHotelsPerChainLocation": {
       "title": "Max hotels per chain per location",
       "type": "integer",

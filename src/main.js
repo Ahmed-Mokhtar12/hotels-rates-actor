@@ -12,7 +12,7 @@ import { resolveChains, chainOf, listFromSearch, chainQueries, CHAINS } from './
 await Actor.init();
 const input = (await Actor.getInput()) || {};
 const {
-    hotels = [], chains = [], locations = [], maxHotelsPerChainLocation = 100, brandsPerChain = 25, checkIn: checkIn0, checkInDates = [], dateFrom, dateTo, maxDates = 60, includeAllOffers = false, nights = 1, adults = 2, childrenAges = [], currency = 'USD',
+    hotels = [], chains = [], locations = [], maxHotelsPerChainLocation = 100, maxDistanceKm = null, brandsPerChain = 25, checkIn: checkIn0, checkInDates = [], dateFrom, dateTo, maxDates = 60, includeAllOffers = false, nights = 1, adults = 2, childrenAges = [], currency = 'USD',
     includeGoogle = true, googleMode = 'fallback', googleCountry = 'ae', googleCountryFallbacks = ['us', 'gb'], googleDevice = 'desktop', maxConcurrency = 8, useProxy = true, debugSaveHtml = false, useChainApi = true, chainApiMaxCredits = 25,
 } = input;
 
@@ -345,7 +345,7 @@ async function enumerateChainHotels(chainList, locs) {
     })); };
     // City lists first: they give the centre and size of the place, so far-away hotels of the brand are dropped in the brand searches
     await runJobs(jobs.filter((x) => !x.c));
-    for (const [loc, pts] of points) { const a = placeArea(pts); if (a) { areas.set(loc, a); log.info(`chain mode: ${loc} centre ${a.center.map((x) => x.toFixed(3)).join(',')} radius ${a.radiusKm} km`); } }
+    for (const [loc, pts] of points) { const a = placeArea(pts); if (a && maxDistanceKm > 0) a.radiusKm = maxDistanceKm; if (a) { areas.set(loc, a); log.info(`chain mode: ${loc} centre ${a.center.map((x) => x.toFixed(3)).join(',')} radius ${a.radiusKm} km`); } }
     await runJobs(jobs.filter((x) => x.c));
     if (more.length) { const n = found.size; await runJobs(more); log.info(`chain mode: ${more.length} more searches by part of the city, ${found.size - n} more hotels`); }
     for (const [key, h] of found) if (far(h.location, h.geo)) { found.delete(key); gstats.skipped++; log.info(`skip, outside ${h.location}: ${h.name}`); }

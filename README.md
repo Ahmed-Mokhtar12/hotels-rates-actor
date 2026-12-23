@@ -62,7 +62,7 @@ Pay per event: **$4.00 per 1,000 hotel-stays with a price.** One hotel-stay = on
 
 | Field | Description |
 |---|---|
-| `chains` / `locations` | Chain mode (see above). `maxHotelsPerChainLocation` (default 100) and `brandsPerChain` (default 25, which covers every sub-brand) control how wide the search is. |
+| `chains` / `locations` | Chain mode (see above). `maxHotelsPerChainLocation` (default 100) and `brandsPerChain` (default 25, which covers every sub-brand) control how wide the search is. `maxDistanceKm` leaves out hotels farther from the centre than you want (automatic: usually 60 km). |
 | `hotels` | Hotel names (`"Atlantis The Palm Dubai"`), hotel website URLs or Cloudbeds / direct-book.com URLs. Best accuracy: URL plus name, `"https://www.hotel.com | Hotel Name Dubai"`. |
 | `checkIn` | `YYYY-MM-DD`, today or later. Empty = 30 days from today. Wrong or past dates stop the run with a clear message, free of charge. |
 | `nights` | Default 1. |

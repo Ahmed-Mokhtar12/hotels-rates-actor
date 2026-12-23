@@ -96,10 +96,10 @@ City runs, all 28 chains, 10-12 Feb 2027, 2 nights, 0 blocks in about 3,100 requ
 | Las Vegas | 84 | 116 | 0 | 106 | +2 priced, 4 sold out |
 | Riyadh | 73 | 73 | 3 | 63 | +2 priced, 1 sold out |
 | Cairo | 41 | 42 | 1 | 40 | not needed (Barcelo, not covered) |
-| London | 145 | 271 | 2 | 233 | 25 of 36 asked or known: +5 priced, 15 sold out, not on sale or stay length refused |
-| New York (60 km) | 218 | 512 | 3 | 472 | sample of 5 unpriced: 4 sold out, 1-2 priced |
+| London | 145 | 271 | 2 | 233 | 22 asked: +5 priced, 8 sold out, 6 not on sale, 1 refuses this stay length, 2 without a code |
+| New York (60 km) | 218 | 512 | 3 | 472 | 6 asked: +2 priced, 4 sold out |
 Riyadh run twice: the same 63 priced hotels with exactly the same prices; only two unpriced listings came and went.
 Run time: New York 12 minutes with 8 at once (new default, was 5). The public actor's default time limit is 1,800 s: raise it to 3,600 when publishing.
 What cannot be filled within the rules: chains with a bot wall and no chain API (Four Seasons, Taj, Millennium, NH/Minor, Barcelo, some Accor) when Google shows only booking sites. These hotels get a reason and are not charged.
 Google shows a public rate that is not always the cheapest one on the hotel's site (Hyatt Place Heathrow: Google 211 GBP flexible, site also has 179 prepaid).
-directrate credits: about 33 of 250 left, reset 16 Jan 2027. Spend today about $0.35.
+directrate credits: about 28 of 250 left, reset 16 Jan 2027. Test spend on 23 Dec about $0.55.
