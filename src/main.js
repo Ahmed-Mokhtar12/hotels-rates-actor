@@ -8,6 +8,7 @@ import { similar, nameConfidence, chainProof, chainOfSite, distanceKm, placeArea
 import { fxRate, applyFx } from './fx.js';
 import { createDirectrate, chainCodeFromUrl, perNightRate, DR_CHAINS, DR_SHOP_CREDITS } from './directrate.js';
 import { withRetry, createDeadline, createBlockWatch, createAddressPool } from './reliability.js';
+import { createShare } from './share.js';
 import { resolveChains, chainOf, listFromSearch, chainQueries, CHAINS } from './chains.js';
 
 await Actor.init();
@@ -345,8 +346,10 @@ const chainName = Object.fromEntries(CHAINS.map((c) => [c.id, c.name]));
 const NOT_ON_SALE = /^(no_rates_on_google|no_prices)$|_closed$/;
 const gstats = { seen: 0, retries: 0, notRead: 0, req: 0, sorry: 0, skipped: 0, pauseUntil: 0, tripped: false, stays: done.size, priced: state.priced0 };
 const MOBILE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+// Apify's free plan has only 5 datacenter addresses
+const ADDRESSES = Actor.isAtHome() && process.env.APIFY_USER_IS_PAYING === '0' ? 5 : 20;
 const blockWatch = createBlockWatch();
-const addresses = createAddressPool(20);
+const addresses = createAddressPool(ADDRESSES);
 const PAUSE_SCALE = Actor.isAtHome() ? 1 : Number(process.env.TEST_PAUSE_SCALE || 1);
 async function gget(url, { mobile = false } = {}) {
     if (blockWatch.tripped) { gstats.tripped = true; throw new BlockedError('Google blocked too many requests in this run, so it was not asked for this hotel. Nothing was charged. Try again later.', 429); }
@@ -366,7 +369,7 @@ async function gget(url, { mobile = false } = {}) {
         // A blocked page is not asked again now: everything waits, longer each time, and the rest of the run asks more slowly
         if (e instanceof BlockedError) {
             gstats.sorry++; const known = address?.good > 0; addresses.rest(address); const wait = blockWatch.blocked(known) * PAUSE_SCALE; gstats.pauseUntil = Math.max(gstats.pauseUntil, Date.now() + wait); if (known) http.slower();
-            log.info(`Google blocked a request (${gstats.sorry} of ${gstats.req}): ${known ? `address worked ${address.good} times before` : 'address was blocked already'}, ${addresses.left()} of 20 in use, waiting ${Math.round(wait / 1000)} s`);
+            log.info(`Google blocked a request (${gstats.sorry} of ${gstats.req}): ${known ? `address worked ${address.good} times before` : 'address was blocked already'}, ${addresses.left()} of ${ADDRESSES} in use, waiting ${Math.round(wait / 1000)} s`);
         }
         throw e;
     }
@@ -652,6 +655,8 @@ setInterval(() => { if (!halted() && (gstats.seen || enumState.found)) Actor.set
 // A bug in one place must not throw away the hotels already read
 process.on('unhandledRejection', (e) => log.exception(e instanceof Error ? e : new Error(String(e)), 'unexpected error, the run goes on'));
 
+const share = createShare({ openStore: () => Actor.openKeyValueStore('hotels-direct-rates-speed'), runId: Actor.getEnv().actorRunId || process.pid, onCount: (n) => http.share(n), log });
+if (http.hasProxy || process.env.TEST_SHARE) await share.start();
 for (const d of DATES) {
     if (halted()) break;
     setDate(d);
@@ -681,7 +686,7 @@ for (const d of DATES) {
         await push(makeError({ hotelKey: 'run', input: d, checkIn: d, code: 'error', message: `Not every hotel was read for this date: ${e.message}` })).catch(() => {});
     }
 }
-await saveState();
+await saveState(); if (!leaving) await share.stop();
 if (leaving) { log.info('Waiting for the move to the other server.'); await new Promise((r) => setTimeout(r, Actor.isAtHome() ? 15000 : 10)); await Actor.reboot(); if (Actor.isAtHome()) await new Promise((r) => setTimeout(r, 300000)); }
 if (dr && input.trackChainApiUsage) await drTrackUsage(); // owner-only: writes a named store in the running account
 log.info(`google requests=${gstats.req} blocked=${gstats.sorry} retried=${gstats.retries} skipped_outside_location=${gstats.skipped || 0}`);

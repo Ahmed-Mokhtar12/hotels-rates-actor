@@ -17,14 +17,15 @@ export async function withRetry(fn, { delays = DELAYS, retryIf = isTransient, on
 
 // One request at a time per host gets the next free slot, so parallel workers do not fire together.
 export function createPacer(minDelayMs) {
-    const next = new Map(); let factor = 1;
+    const next = new Map(); let factor = 1; let sharers = 1;
     return {
         slower(maxFactor = 8) { factor = Math.min(maxFactor, factor * 2); },
         faster() { factor = Math.max(1, factor / 2); },
-        get delayMs() { return minDelayMs * factor; },
+        share(n) { sharers = Math.max(1, n); }, // runs that use the same addresses at the same time
+        get delayMs() { return minDelayMs * factor * sharers; },
         async wait(host) {
             const now = Date.now(); const at = Math.max(now, next.get(host) || 0);
-            next.set(host, at + minDelayMs * factor);
+            next.set(host, at + minDelayMs * factor * sharers);
             if (at > now) await sleep(at - now);
         },
     };
