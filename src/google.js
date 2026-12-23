@@ -20,7 +20,7 @@ export function unwrapUrl(u) {
     }
     return x;
 }
-const OTA_HOST = /(agoda|booking|expedia|hotels|trip|vio|trivago|priceline|tripadvisor|kiwi|kayak|hotwire|orbitz|travelocity|wotif|lastminute|ebookers|almosafer|wego|cleartrip|makemytrip|goibibo|skyscanner|super|traveluro)\.(com|net|co\.uk)$/i;
+const OTA_HOST = /(?:^|\.)(agoda|booking|expedia|hotels|trip|vio|trivago|priceline|tripadvisor|kiwi|kayak|hotwire|orbitz|travelocity|wotif|lastminute|ebookers|almosafer|wego|cleartrip|makemytrip|goibibo|skyscanner|super|traveluro)\.(com|net|co\.uk)$/i;
 export function officialLink(html) {
     // In an offer row the link comes before the "Official Site" badge.
     const re = />Official Site</gi; let m;

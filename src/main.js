@@ -231,7 +231,7 @@ async function processHotel(raw) {
                     sum.googleOfficial = o.stayTotalInclTax; sum.googleOfficialProvider = o.provider; hotelName = hotelName || o.provider;
                     out.push(makeRate({ ...base, hotelName: p.entityName || hotelName, source: 'google_official', engine: 'google', provider: o.provider, roomName: null,
                         priceBeforeTax: o.nightlyBase != null ? o.nightlyBase * nights : null, taxesAndFees: o.nightlyBase != null ? o.stayTotalInclTax - o.nightlyBase * nights : null,
-                        priceTotalInclTax: o.stayTotalInclTax, pricePerNightInclTax: o.nightlyInclTax, refundable: o.freeCancellation ? true : null, currencyReturned: currency, bookingUrl: p.officialUrl || url, sourceUrl: url }));
+                        priceTotalInclTax: o.stayTotalInclTax, pricePerNightInclTax: o.nightlyInclTax, refundable: o.freeCancellation ? true : null, currencyReturned: currency, bookingUrl: p.officialUrl || p.website || url, sourceUrl: url }));
                 }
             }
         } catch (e) {
@@ -405,7 +405,7 @@ async function processChainHotel(h) {
                 sum.googleOfficial = o.stayTotalInclTax; sum.googleOfficialProvider = o.provider;
                 out.push(makeRate({ ...base, hotelName: sum.googleEntityName, source: 'google_official', engine: 'google', provider: o.provider,
                     priceBeforeTax: o.nightlyBase != null ? o.nightlyBase * nights : null, taxesAndFees: o.nightlyBase != null ? o.stayTotalInclTax - o.nightlyBase * nights : null,
-                    priceTotalInclTax: o.stayTotalInclTax, pricePerNightInclTax: o.nightlyInclTax, refundable: o.freeCancellation ? true : null, currencyReturned: currency, bookingUrl: p.officialUrl || url, sourceUrl: url }));
+                    priceTotalInclTax: o.stayTotalInclTax, pricePerNightInclTax: o.nightlyInclTax, refundable: o.freeCancellation ? true : null, currencyReturned: currency, bookingUrl: p.officialUrl || p.website || url, sourceUrl: url }));
             }
         }
     } catch (e) {

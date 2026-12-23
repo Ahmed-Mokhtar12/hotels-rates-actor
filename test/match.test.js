@@ -77,4 +77,13 @@ test('closed hotels are named as closed, and every unpriced summary says why', (
 test('collection name after a comma is a hotel, a company name is not', () => {
     assert.equal(chainProof('hilton', 'Crockfords Las Vegas, LXR Hotels & Resorts', 'https://www.hilton.com/en/hotels/lascfol-crockfords-las-vegas/'), 'website');
     assert.equal(chainProof('wyndham', 'Wyndham Hotels & Resorts', 'https://www.wyndhamhotels.com/'), null);
+    assert.equal(chainProof('marriott', 'W Las Vegas', 'https://wlasvegas.mgmresorts.com/en.html'), 'website');
+    assert.equal(chainProof('marriott', 'W Guest House', 'https://guesthouse.example.com/'), null);
+});
+
+test('a hotel site whose name ends like a booking site is still the hotel site', () => {
+    const page = (u) => `<a href="/travel/lodging/clk?pc=x&amp;pcurl=${encodeURIComponent(u)}">x</a><span>Official Site</span>`;
+    for (const u of ['https://www.radissonhotels.com/en-us/booking', 'https://www.millenniumhotels.com/x', 'https://upperbooking.com/en/booking']) assert.equal(officialLink(page(u)), u);
+    assert.equal(officialLink(page('https://www.booking.com/x')), null);
+    assert.equal(officialLink(page('https://hotels.com/x')), null);
 });
