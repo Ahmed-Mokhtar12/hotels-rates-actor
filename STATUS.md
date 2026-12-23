@@ -122,3 +122,23 @@ Public smoke test on 0.1.20: Hyatt Regency Cairo West 500 USD and W Riyadh KAFD 
 - Lite can be cancelled any time and stays active until the paid month ends. Unused credits do not carry over. First payment refundable within 14 days if under 25% of the credits were used. Tax may be added.
 - Pay-as-you-go exists: directrate's own Apify actor `mu0i/hotel-rates-award-points`, $0.003 per quarter credit ($12 per 1,000 credits), no monthly fee. On an Apify Free plan it is limited to 5 credits a run and 50 a month. Using it needs a small code change; not built, and not checked whether Ahmed's Apify credit covers it.
 - Ahmed's decision (23 Dec): avoid paying without need, but we can pay if it is necessary or important. The daily check tells him when and why, and he decides. Nothing needs paying now. Customer runs = the actor's total runs minus our own runs (45 and 45 on 23 Dec, so none yet).
+
+## 23 Dec — no failures (dev build 0.1.61, NOT published)
+Ahmed 23 Dec: "have this actor be the best-performing actor. I don't want any failure."
+What could break a run, and what happens now:
+- **Google blocks (the main risk).** Three big cities at once on the old rule (stop above 2% blocked): Miami 0 of 179 and New York 0 of 329 priced, Paris 23 of 234. Slowing down alone did not help (Miami 0 of 109), because the old code took a new proxy address for every request and kept meeting blocked ones. Now: a fixed set of 20 datacenter addresses per run, a blocked one rests 4 to 16 minutes and is not replaced, waits of 10 to 60 s, half speed after a block, a 5 minute break when 8 of the last 40 are blocked, stop only at the third time. A blocked page is asked once more at the end (Ahmed's choice on the card, 23 Dec). No residential proxies, no stealth.
+- **Restart or move to another server.** Progress is saved; the run goes on with no hotel twice. Doha was restarted by force at 27 hotels: 85 of 85 hotels, no duplicates.
+- **Time limit.** The run stops in time and lists unread hotels as free `time_limit` rows. New York with a 7 minute limit ended well.
+- **Network trouble** is retried twice; pages without prices are read once more.
+- **Chain API down or out of credits:** left alone after 8 failures, at once when the quota is used up, or after 4 minutes. Google prices still come.
+- Whole-run tests on a fake network (`test/run.test.js`) cover all of these. 52 tests pass.
+
+Same three cities at the same time on 0.1.61 (10-12 Feb 2027, chain API off, 512 MB):
+| City | Priced | Still blocked | Blocks on the way | Time |
+|---|---|---|---|---|
+| Paris | 217/242 | 2 | 31 of 630 | 36 min |
+| Miami | 242/269 | 1 | 34 of 684 | 40 min |
+| New York | 388/430 | 1 | 32 of 862 | 41 min |
+Alone on 0.1.56: Kuwait City 23/29 (4 min), Doha 76/85 (6 min with the restart).
+At publishing: raise the public actor's default time limit from 3,600 to 7,200 s.
+Open: three cities at once are slow (about 40 minutes). A run in a customer's account uses that account's proxy addresses, so customers should not disturb each other; not proven.
