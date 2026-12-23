@@ -106,7 +106,7 @@ directrate credits: about 28 of 250 left, reset 16 Jan 2027. Test spend on 23 De
 
 Public smoke test on 0.1.19 (23 Dec): names 3/3, "Hilton" refused, past date refused, all chains in Riyadh 62 of 71 priced in 5 minutes, 62 charged, every unpriced hotel has a reason, 0 Google blocks, 261 MB of 512 MB memory. One price came and went since the morning (ibis Riyadh Olaya Street).
 
-## 23 Dec — fewer chain API credits (dev build 0.1.54, NOT published)
+## 23 Dec — fewer chain API credits (PUBLISHED as public build 0.1.20 on 23 Dec, 16:35 Dubai, Ahmed's OK; PR 3)
 Ahmed 23 Dec: watch the directrate credit, avoid subscribing, tell him if it becomes necessary. 28.19 of 250 left on 23 Dec 16:30 Dubai (reset 16 Jan 2027). All use so far was our own tests; the public actor has no outside users yet.
 - The chain API is no longer asked when Google shows no seller at all: 25 answers so far, 0 prices.
 - No paid hotel lookup (1 credit per chain and city); hotels without a chain web address are not asked. No second try for hotels in error.
@@ -114,3 +114,10 @@ Ahmed 23 Dec: watch the directrate credit, avoid subscribing, tell him if it bec
 - Estimate on today's five cities: about 13 credits instead of about 34. Such hotels no longer say "sold out at the chain", only that nobody sells them on Google.
 - The daily check (9:36 Dubai) reads the usage page, which costs no credits.
 - Do not spend credits on tests before 16 Jan: use `useChainApi: false`.
+
+Public smoke test on 0.1.20: Hyatt Regency Cairo West 500 USD and W Riyadh KAFD 931 USD priced and charged, "Hilton" refused, Days Inn Bronx (no seller) not charged and the chain API not asked, past date refused, 0 Google blocks. 27.19 credits left.
+
+### Can we top up instead of subscribing? (checked 23 Dec on directrate.dev pricing and terms)
+- directrate has no one-time top-up on its pricing page or terms. Free stops at 250 a month; the smallest paid plan is Lite, $10 a month for 1,000 credits.
+- Lite can be cancelled any time and stays active until the paid month ends. Unused credits do not carry over. First payment refundable within 14 days if under 25% of the credits were used. Tax may be added.
+- Pay-as-you-go exists: directrate's own Apify actor `mu0i/hotel-rates-award-points`, $0.003 per quarter credit ($12 per 1,000 credits), no monthly fee. On an Apify Free plan it is limited to 5 credits a run and 50 a month. Using it needs a small code change; not built, and not checked whether Ahmed's Apify credit covers it.
