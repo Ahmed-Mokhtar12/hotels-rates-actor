@@ -105,3 +105,12 @@ Google shows a public rate that is not always the cheapest one on the hotel's si
 directrate credits: about 28 of 250 left, reset 16 Jan 2027. Test spend on 23 Dec about $0.55.
 
 Public smoke test on 0.1.19 (23 Dec): names 3/3, "Hilton" refused, past date refused, all chains in Riyadh 62 of 71 priced in 5 minutes, 62 charged, every unpriced hotel has a reason, 0 Google blocks, 261 MB of 512 MB memory. One price came and went since the morning (ibis Riyadh Olaya Street).
+
+## 23 Dec — fewer chain API credits (dev build 0.1.54, NOT published)
+Ahmed 23 Dec: watch the directrate credit, avoid subscribing, tell him if it becomes necessary. 28.19 of 250 left on 23 Dec 16:30 Dubai (reset 16 Jan 2027). All use so far was our own tests; the public actor has no outside users yet.
+- The chain API is no longer asked when Google shows no seller at all: 25 answers so far, 0 prices.
+- No paid hotel lookup (1 credit per chain and city); hotels without a chain web address are not asked. No second try for hotels in error.
+- Limit per run 10 credits (was 25), never above 25. With no credits left the run goes on with Google prices only.
+- Estimate on today's five cities: about 13 credits instead of about 34. Such hotels no longer say "sold out at the chain", only that nobody sells them on Google.
+- The daily check (9:36 Dubai) reads the usage page, which costs no credits.
+- Do not spend credits on tests before 16 Jan: use `useChainApi: false`.
