@@ -77,7 +77,7 @@ Re-check 22 Dec 11:40 Dubai: full Cairo on 0.1.39 stopped again (11 of 57 Google
 - Resort-fee check (22 Dec): Hilton LV via chain API (hilton.com engine) = our Google official total exactly (Conrad RW $259/$293.65 per night; LV Hilton RW $219/$248.30). After-tax = base × 1.1338 (LV room tax) → resort fee is inside base. Brand sites hilton/marriott/hyatt return 403 (not bypassed).
 - directrate credits: 79.44/250 left on 22 Dec (resets 2027-01-16).
 
-## 23 Dec — "keep working until 100%" (branch claude/project-thread-38hk8y, dev, NOT published, PR 2)
+## 23 Dec — "keep working until 100%" (PUBLISHED as public build 0.1.19 on 23 Dec, 13:55 Dubai, Ahmed's OK; PR 2)
 Ahmed 23 Dec: keep working until the quality is 100%. Working meaning: every hotel of the chain is found, each has the right official price, or a clear, checked, uncharged reason why not.
 Found and fixed on dev:
 - **Missing hotels.** Las Vegas had 28 Hilton hotels, the chain knows 42. All sub-brands are searched now (232 searches per city, `brandsPerChain` default 25), hotels linked from hotel pages are added, cap per chain 100 (was 30). Las Vegas: Hilton 40 of 42, all chains 116 hotels (was 84). A brand that fills a page is also searched by part of the city (north, south, east, west, airport): this found 17 more IHG and Best Western hotels in London, among them the 3 that one London run had missed.
@@ -99,7 +99,9 @@ City runs, all 28 chains, 10-12 Feb 2027, 2 nights, 0 blocks in about 3,100 requ
 | London | 145 | 271 | 2 | 233 | 22 asked: +5 priced, 8 sold out, 6 not on sale, 1 refuses this stay length, 2 without a code |
 | New York (60 km) | 218 | 512 | 3 | 472 | 6 asked: +2 priced, 4 sold out |
 Riyadh run twice: the same 63 priced hotels with exactly the same prices; only two unpriced listings came and went.
-Run time: New York 12 minutes with 8 at once (new default, was 5). The public actor's default time limit is 1,800 s: raise it to 3,600 when publishing.
+Run time: New York 12 minutes with 8 at once (new default, was 5). The public actor's default time limit is 1,800 s: raised to 3,600 at publishing.
 What cannot be filled within the rules: chains with a bot wall and no chain API (Four Seasons, Taj, Millennium, NH/Minor, Barcelo, some Accor) when Google shows only booking sites. These hotels get a reason and are not charged.
 Google shows a public rate that is not always the cheapest one on the hotel's site (Hyatt Place Heathrow: Google 211 GBP flexible, site also has 179 prepaid).
 directrate credits: about 28 of 250 left, reset 16 Jan 2027. Test spend on 23 Dec about $0.55.
+
+Public smoke test on 0.1.19 (23 Dec): names 3/3, "Hilton" refused, past date refused, all chains in Riyadh 62 of 71 priced in 5 minutes, 62 charged, every unpriced hotel has a reason, 0 Google blocks, 261 MB of 512 MB memory. One price came and went since the morning (ibis Riyadh Olaya Street).
