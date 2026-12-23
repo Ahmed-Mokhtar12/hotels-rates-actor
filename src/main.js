@@ -6,13 +6,13 @@ import { detect, targetFromUrl, SUPPORTED, nameFromUrl, siteKey } from './detect
 import { googleUrl, parseGooglePage, entityKeys, entityPricesUrl, geoList } from './google.js';
 import { similar, jaccard, nameConfidence, chainProof, distanceKm, placeArea, dateProblem, countryCode } from './match.js';
 import { fxRate, applyFx } from './fx.js';
-import { createDirectrate, DR_CHAINS, DR_SHOP_CREDITS } from './directrate.js';
+import { createDirectrate, chainCodeFromUrl, perNightRate, DR_CHAINS, DR_SHOP_CREDITS } from './directrate.js';
 import { resolveChains, chainOf, listFromSearch, chainQueries, CHAINS } from './chains.js';
 
 await Actor.init();
 const input = (await Actor.getInput()) || {};
 const {
-    hotels = [], chains = [], locations = [], maxHotelsPerChainLocation = 30, brandsPerChain = 25, checkIn: checkIn0, checkInDates = [], dateFrom, dateTo, maxDates = 60, includeAllOffers = false, nights = 1, adults = 2, childrenAges = [], currency = 'USD',
+    hotels = [], chains = [], locations = [], maxHotelsPerChainLocation = 100, brandsPerChain = 25, checkIn: checkIn0, checkInDates = [], dateFrom, dateTo, maxDates = 60, includeAllOffers = false, nights = 1, adults = 2, childrenAges = [], currency = 'USD',
     includeGoogle = true, googleMode = 'fallback', googleCountry = 'ae', googleCountryFallbacks = ['us', 'gb'], googleDevice = 'desktop', maxConcurrency = 5, useProxy = true, debugSaveHtml = false, useChainApi = true, chainApiMaxCredits = 25,
 } = input;
 
@@ -240,15 +240,21 @@ async function processHotel(raw) {
         }
     } else if (wantGoogle) sum.googleStatus = 'no_hotel_name';
 
-    // parity (same basis + currency only)
-    const officialIncl = sum.lowestDirectBasis === 'inclTax' && sum.lowestDirectCurrency === currency ? sum.lowestDirect : sum.googleOfficial;
-    if (officialIncl != null && sum.otaMin != null) sum.parityDiff = officialIncl - sum.otaMin;
-    else sum.parityNote = 'needs official and OTA price in same currency incl. tax';
     sum.hotelName = hotelName;
     sum.chain = chainOf(sum.googleEntityName || hotelName);
-
-    // 3) Charge + deliver: 1 event per hotel-stay with ≥1 priced rate; dedupe across retries/resurrects
-    await deliver(sum, out, `${hotelKey}|${checkIn}|${nights}|${adults}|${childrenAges.join('-')}`);
+    const finish = async () => {
+        // parity (same basis + currency only)
+        const officialIncl = sum.lowestDirectBasis === 'inclTax' && sum.lowestDirectCurrency === currency ? sum.lowestDirect : sum.googleOfficial;
+        if (officialIncl != null && sum.otaMin != null) sum.parityDiff = officialIncl - sum.otaMin;
+        else sum.parityNote = 'needs official and OTA price in same currency incl. tax';
+        // 3) Charge + deliver: 1 event per hotel-stay with ≥1 priced rate; dedupe across retries/resurrects
+        await deliver(sum, out, `${hotelKey}|${checkIn}|${nights}|${adults}|${childrenAges.join('-')}`);
+    };
+    // No official price anywhere, but the address carries the chain's own hotel code: ask the chain API (batched later)
+    const drChain = dr && !childrenAges.length && sum.googleOfficial == null && sum.lowestDirect == null && !/_closed$/.test(sum.googleStatus)
+        ? Object.keys(DR_CHAINS).find((c) => chainCodeFromUrl(c, sum.website)) : null;
+    if (drChain) { sum.chain = drChain; sum.googleEntityName = sum.googleEntityName || hotelName; deferred.push({ sum, out, base, finish }); return; }
+    await finish();
 }
 
 // Lowest price anyone can book; the member-only price is reported apart.
@@ -445,14 +451,15 @@ async function drFill() {
     for (const it of items) {
         const drc = DR_CHAINS[it.sum.chain]; const lk = `${drc}|${it.sum.location || ''}`;
         try {
-            if (!drLists.has(lk) && dr.credits < chainApiMaxCredits && it.sum.location) drLists.set(lk, ((await dr.hotels(drc, it.sum.location)).json?.hotels) || []);
-            const best = (drLists.get(lk) || []).map((x) => ({ x, s: Math.max(similar(it.sum.googleEntityName, drName(x)), similar(drName(x), it.sum.googleEntityName)) + 0.1 * jaccard(it.sum.googleEntityName, drName(x)) })).sort((a, b) => b.s - a.s)[0];
+            const exact = chainCodeFromUrl(it.sum.chain, it.sum.website);
+            if (!exact && !drLists.has(lk) && dr.credits < chainApiMaxCredits && it.sum.location) drLists.set(lk, ((await dr.hotels(drc, it.sum.location)).json?.hotels) || []);
+            const best = exact ? { x: { code: exact, name: it.sum.googleEntityName }, s: 2 } : (drLists.get(lk) || []).map((x) => ({ x, s: Math.max(similar(it.sum.googleEntityName, drName(x)), similar(drName(x), it.sum.googleEntityName)) + 0.1 * jaccard(it.sum.googleEntityName, drName(x)) })).sort((a, b) => b.s - a.s)[0];
             if (best && best.s >= 0.6) {
                 // one chain code belongs to one hotel: keep the closest name match
                 const arr = groups.get(drc) || []; groups.set(drc, arr);
                 const prev = arr.find((o) => o.code === best.x.code);
-                if (prev && prev.score >= best.s) continue;
-                if (prev) { arr.splice(arr.indexOf(prev), 1); prev.code = null; }
+                if (prev && !exact && prev.score >= best.s) continue;
+                if (prev && !exact) { arr.splice(arr.indexOf(prev), 1); prev.code = null; }
                 it.code = best.x.code; it.score = best.s; it.drName = drName(best.x); arr.push(it);
             }
         } catch (e) { log.warning(e.message); }
@@ -462,33 +469,40 @@ async function drFill() {
             const batch = arr.slice(i, i + 25);
             if (dr.credits >= chainApiMaxCredits) { log.warning(`chainApiMaxCredits=${chainApiMaxCredits} reached`); break; }
             try {
-                const r = await dr.compset({ chain: drc, codes: [...new Set(batch.map((b) => b.code))], checkIn, nights, adults });
-                const byCode = new Map((r.json?.hotels || []).map((x) => [x.code, x]));
+                // one bad code makes the chain's site refuse the whole batch: split it until the bad one is alone
+                const ask = async (codes) => {
+                    try { return (await dr.compset({ chain: drc, codes, checkIn, nights, adults })).json?.hotels || []; } catch (e) {
+                        log.warning(e.message);
+                        if (codes.length < 2 || !(e.status >= 500) || dr.credits >= chainApiMaxCredits) return codes.map((code) => ({ code, status: 'error' }));
+                        const mid = Math.ceil(codes.length / 2); return [...await ask(codes.slice(0, mid)), ...await ask(codes.slice(mid))];
+                    }
+                };
+                const byCode = new Map((await ask([...new Set(batch.map((b) => b.code))])).map((x) => [x.code, x]));
+                // the chain's site did not answer for some hotels: one more try
+                const failed = [...byCode.values()].filter((x) => x.status === 'error').map((x) => x.code);
+                if (failed.length && dr.credits < chainApiMaxCredits) for (const x of await ask(failed)) if (x.status !== 'error') byCode.set(x.code, x);
                 for (const it of batch) {
                     const x = byCode.get(it.code); let lo = x?.lowest || {};
                     // comp set gave only the member rate: one cheap shop for the public rate
                     if (x && lo.bar == null && lo.member != null && DR_SHOP_CREDITS[drc] === 1 && dr.credits < chainApiMaxCredits) {
                         try { const sh = await dr.shop({ chain: drc, code: it.code, checkIn, nights, adults }); if (sh.json?.lowest?.bar != null) lo = { ...lo, ...sh.json.lowest }; } catch (e) { log.debug(e.message); }
                     }
-                    const member = lo.bar == null && lo.member != null;
-                    const perNight = member ? lo.member_after_tax ?? null : lo.bar_after_tax ?? null;
-                    const perNightBase = member ? lo.member : lo.bar;
+                    const { member, base: perNightBase, total: perNight } = perNightRate(drc, lo, x?.currency);
                     if (!x || x.status !== 'available' || !(perNight || perNightBase)) { it.sum.chainApiStatus = x?.status || 'not_found'; continue; }
                     it.sum.chainApiStatus = 'ok';
-                    const split = perNightBase != null && perNightBase !== perNight; // Hyatt and IHG give one figure, taxes included: no before-tax price
                     let row = makeRate({ ...it.base, hotelName: it.sum.googleEntityName, source: 'chain_api', engine: 'directrate', provider: `${chainName[it.sum.chain]} (brand-direct)`,
-                        ratePlan: member ? 'lowest member rate' : 'lowest public rate', memberRate: member, priceBeforeTax: split ? perNightBase * nights : null,
-                        taxesAndFees: split && perNight != null ? (perNight - perNightBase) * nights : null,
-                        priceTotalInclTax: perNight != null ? perNight * nights : null, pricePerNightInclTax: perNight, currencyReturned: x.currency || r.json?.currency || null });
+                        ratePlan: member ? 'lowest member rate' : 'lowest public rate', memberRate: member, priceBeforeTax: perNightBase != null ? perNightBase * nights : null,
+                        taxesAndFees: perNightBase != null && perNight != null ? (perNight - perNightBase) * nights : null,
+                        priceTotalInclTax: perNight != null ? perNight * nights : null, pricePerNightInclTax: perNight, currencyReturned: x.currency || null });
                     if (row.currencyReturned && row.currencyReturned.toUpperCase() !== currency.toUpperCase()) {
                         const fx = await fxRate(row.currencyReturned, currency).catch(() => null); if (fx) row = applyFx(row, fx, currency);
                     }
-                    it.out.push(row); it.sum.chainApiOfficial = row.priceTotalInclTax; it.sum.chainApiCurrency = row.currencyReturned;
+                    it.out.push(row); it.sum.chainApiOfficial = row.priceTotalInclTax ?? row.priceBeforeTax; it.sum.chainApiBasis = row.priceTotalInclTax != null ? 'inclTax' : 'beforeTax'; it.sum.chainApiCurrency = row.currencyReturned;
                 }
             } catch (e) { log.warning(e.message); for (const it of batch) it.sum.chainApiStatus = 'error'; }
         }
     }
-    for (const it of items) { it.sum.chainApiStatus = it.sum.chainApiStatus || (it.code ? 'skipped' : 'no_code_match'); await finalizeChainHotel(it.sum, it.out); }
+    for (const it of items) { it.sum.chainApiStatus = it.sum.chainApiStatus || (it.code ? 'skipped' : 'no_code_match'); await (it.finish ? it.finish() : finalizeChainHotel(it.sum, it.out)); }
     log.info(`chain API: ${items.length} Google misses, credits used so far ${dr.credits}`);
 }
 

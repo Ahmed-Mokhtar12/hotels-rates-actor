@@ -73,3 +73,8 @@ test('closed hotels are named as closed, and every unpriced summary says why', (
     assert.match(noPriceReason({ googleStatus: 'no_prices', chainApiStatus: 'sold_out' }), /sold out/);
     assert.equal(noPriceReason({ googleStatus: 'ok', googleOfficial: 100 }), null);
 });
+
+test('collection name after a comma is a hotel, a company name is not', () => {
+    assert.equal(chainProof('hilton', 'Crockfords Las Vegas, LXR Hotels & Resorts', 'https://www.hilton.com/en/hotels/lascfol-crockfords-las-vegas/'), 'website');
+    assert.equal(chainProof('wyndham', 'Wyndham Hotels & Resorts', 'https://www.wyndhamhotels.com/'), null);
+});

@@ -5,6 +5,39 @@ const BASE = 'https://api.directrate.dev/v1';
 export const DR_SHOP_CREDITS = { marriott: 1, hilton: 1, hyatt: 1, ihg: 1, choice: 1, melia: 1, premierinn: 1, iprefer: 1, radisson: 3, bestwestern: 5, wyndham: 6 };
 export const DR_CHAINS = { marriott: 'marriott', hilton: 'hilton', hyatt: 'hyatt', ihg: 'ihg', wyndham: 'wyndham', choice: 'choice', radisson: 'radisson', melia: 'melia', bestwestern: 'bestwestern', premierinn: 'premierinn', iprefer: 'iprefer' };
 
+// The hotel's own page address carries the chain's hotel code. Reading it there is exact and saves the paid lookup.
+const CODE_IN_URL = {
+    marriott: /\/hotels\/(?:travel\/)?([a-z0-9]{5})(?:-|\/|$)/i,
+    hilton: /\/hotels\/([a-z0-9]{7})(?:-|\/|$)/i,
+    hyatt: /\/([a-z0-9]{5})(?:-[^/?]*)?\/?(?:\?|$)/i,
+    ihg: /\/([a-z0-9]{5})\/hoteldetail/i,
+    choice: /\/([a-z]{2}[a-z0-9]{3})(?:\/?(?:\?|$))/i,
+    bestwestern: /(?:propertyCode\.|hotel-rooms\.|\/hotel\/|-)(\d{5})(?=\.html|\/|\?|$)/i,
+    wyndham: /[?&]CID=LC:[^&]*:(\d{3,6})(?:&|$)/i,
+};
+const CHAIN_HOST = { marriott: /(marriott|ritzcarlton)\.com$/, hilton: /hilton\.com$/, hyatt: /hyatt\.com$/, ihg: /ihg\.com$/, choice: /choicehotels\.com$/, bestwestern: /bestwestern\.(com|co\.uk|fr)$/, wyndham: /wyndhamhotels\.com$/ };
+export function chainCodeFromUrl(chain, url) {
+    if (!DR_CHAINS[chain] || !url) return null;
+    let u; try { u = new URL(url); } catch { return null; }
+    const q = { radisson: /(?:^|\+|\s)h:([A-Z0-9]{5,10})/.exec(u.searchParams.get('cid') || ''), hilton: /-([A-Z0-9]{7})$/.exec(u.searchParams.get('SEO_id') || ''), bestwestern: /^(\d{5})$/.exec(u.searchParams.get('HotelCode') || '') }[chain];
+    if (q) return q[1];
+    if (!CHAIN_HOST[chain]?.test(u.hostname)) return null;
+    const m = CODE_IN_URL[chain].exec(chain === 'wyndham' || chain === 'hyatt' ? u.pathname + u.search : u.pathname);
+    return m ? m[1].toUpperCase() : null;
+}
+
+// Per-night figures of one comp-set answer, with the tax meaning checked against Google's brand.com prices (Dec 2026):
+// Radisson's "after tax" figure has no tax in it; Best Western has one figure, tax included where the law asks for it (UK, EU);
+// Hyatt and IHG give one figure, tax included, so there is no before-tax price.
+export function perNightRate(chain, lo, currency) {
+    const member = lo.bar == null && lo.member != null;
+    const base = (member ? lo.member : lo.bar) ?? null; const after = (member ? lo.member_after_tax : lo.bar_after_tax) ?? null;
+    if (chain === 'radisson') return { member, base: base ?? after, total: null };
+    if (chain === 'bestwestern' && after == null && /^(GBP|EUR)$/.test(currency || '')) return { member, base: null, total: base };
+    if (after != null && (base == null || base === after)) return { member, base: null, total: after };
+    return { member, base, total: after };
+}
+
 export function createDirectrate(key, { log } = {}) {
     let credits = 0;
     async function call(method, path, body) {
