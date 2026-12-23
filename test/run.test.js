@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -20,6 +20,8 @@ function run(dir, fake = {}, env = {}) {
         const t0 = Date.now();
         p.on('close', (code, signal) => {
             const ds = path.join(dir, 'datasets/default');
+            // the local storage writes plain files: a kill can leave a half-written one, which the platform's storage never has
+            for (const d of signal ? [ds, path.join(dir, 'key_value_stores/default')] : []) for (const f of existsSync(d) ? readdirSync(d) : []) { try { if (f.endsWith('.json')) JSON.parse(readFileSync(path.join(d, f), 'utf8')); } catch { rmSync(path.join(d, f)); } }
             const rows = existsSync(ds) ? readdirSync(ds).filter((f) => /^\d+\.json$/.test(f)).map((f) => JSON.parse(readFileSync(path.join(ds, f), 'utf8'))) : [];
             const req = existsSync(path.join(dir, 'requests.log')) ? readFileSync(path.join(dir, 'requests.log'), 'utf8').trim().split('\n').map((x) => JSON.parse(x)) : [];
             resolve({ code, signal, log, rows, req, ms: Date.now() - t0, sums: rows.filter((r) => r.rowType === 'hotelSummary'), rates: rows.filter((r) => r.rowType === 'rate'), errors: rows.filter((r) => r.rowType === 'error') });
@@ -62,10 +64,14 @@ test('whole runs', T, async (t) => {
             assert.equal(r.sums.length + r.errors.filter((e) => e.code === 'time_limit').length, 200); assert.match(r.log, /not read because of the run time limit/);
         }),
         t.test('Google blocks everything: ends well, no block is retried, every hotel has a reason', async () => {
-            const r = await run(setup({ hotels: Array.from({ length: 80 }, (_, i) => `google:ChTestHotel${String(i).padStart(4, '0')}`), chains: [], locations: [] }), { blockAll: true, hotels: 80 }, { TEST_PAUSE_MS: '50' });
+            const r = await run(setup({ hotels: Array.from({ length: 80 }, (_, i) => `google:ChTestHotel${String(i).padStart(4, '0')}`), chains: [], locations: [] }), { blockAll: true, hotels: 80 }, { TEST_PAUSE_SCALE: '0.001' });
             assert.equal(r.code, 0, r.log); assert.equal(uniq(r), 80); assert.equal(r.rates.length, 0);
             assert.ok(r.req.length <= 60, `${r.req.length} requests`); assert.equal(new Set(r.req.map((x) => x.google)).size, r.req.length, 'asked twice');
             assert.ok(r.sums.every((s) => s.googleStatus === 'blocked' && s.noPriceReason));
+        }),
+        t.test('Google blocks 1 request in 25: the run goes on, only the blocked hotels are missing', async () => {
+            const r = await run(setup({ hotels: Array.from({ length: 150 }, (_, i) => `google:ChTestHotel${String(i).padStart(4, '0')}`), chains: [], locations: [] }), { blockEvery: 25, hotels: 150 }, { TEST_PAUSE_SCALE: '0.001' });
+            assert.equal(r.code, 0, r.log); assert.equal(uniq(r), 150); assert.equal(r.rates.length, 144); assert.equal(r.sums.filter((s) => s.googleStatus === 'blocked').length, 6);
         }),
         t.test('chain API fills hotels without an official price', async () => {
             const r = await run(setup({}), { apiHotels: 5 });

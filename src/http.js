@@ -37,5 +37,5 @@ export async function createHttp({ useProxy = true, minDelayMs = 400 } = {}) {
         }
         throw new BlockedError(`${host} 503`, 503);
     }
-    return { request, slower: () => pacer.slower(), hasProxy: !!proxyConfig };
+    return { request, slower: () => pacer.slower(), faster: () => pacer.faster(), hasProxy: !!proxyConfig };
 }

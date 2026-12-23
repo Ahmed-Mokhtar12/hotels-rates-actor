@@ -20,6 +20,7 @@ export function createPacer(minDelayMs) {
     const next = new Map(); let factor = 1;
     return {
         slower(maxFactor = 8) { factor = Math.min(maxFactor, factor * 2); },
+        faster() { factor = Math.max(1, factor / 2); },
         get delayMs() { return minDelayMs * factor; },
         async wait(host) {
             const now = Date.now(); const at = Math.max(now, next.get(host) || 0);
@@ -57,5 +58,19 @@ export function createGuard({ maxFailures = 8, budgetMs = 240_000 } = {}) {
                 if (!dead && spent >= budgetMs) dead = 'too slow';
             }
         },
+    };
+}
+
+// What to do when Google blocks: wait longer each time, ask more slowly, and stop only when blocks are widespread.
+// A few blocks in a long run are normal; stopping for them would throw away a whole city.
+export function createBlockWatch({ pausesMs = [10_000, 30_000, 60_000, 120_000], window = 40, stopAt = 8, calmAfter = 40 } = {}) {
+    const last = []; let calm = 0; let tripped = false;
+    const add = (blocked) => { last.push(blocked); if (last.length > window) last.shift(); };
+    return {
+        get tripped() { return tripped; },
+        // returns how long everything waits
+        blocked() { add(true); calm = 0; const n = last.filter(Boolean).length; if (n >= stopAt) tripped = true; return pausesMs[Math.min(n, pausesMs.length) - 1]; },
+        // returns true when it has been calm long enough to go faster again
+        ok() { add(false); calm++; if (calm < calmAfter) return false; calm = 0; return true; },
     };
 }

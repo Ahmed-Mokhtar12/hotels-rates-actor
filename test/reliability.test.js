@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isTransient, withRetry, createPacer, createDeadline, createGuard } from '../src/reliability.js';
+import { isTransient, withRetry, createPacer, createDeadline, createGuard, createBlockWatch } from '../src/reliability.js';
 import { BlockedError } from '../src/http.js';
 
 test('network trouble is retried, a block never', async () => {
@@ -22,4 +22,10 @@ test('a dead service is left alone', async () => {
     const g = createGuard({ maxFailures: 3 }); let calls = 0; const bad = () => g.run(async () => { calls++; throw new Error('down'); });
     for (let i = 0; i < 10; i++) await assert.rejects(bad()); assert.equal(calls, 3);
     const q = createGuard(); await assert.rejects(q.run(async () => { throw Object.assign(new Error('x'), { quota: true }); })); assert.ok(q.dead);
+});
+test('blocks: longer waits, stop only when widespread', () => {
+    const w = createBlockWatch(); assert.deepEqual([w.blocked(), w.blocked(), w.blocked(), w.blocked(), w.blocked()], [10000, 30000, 60000, 120000, 120000]); assert.equal(w.tripped, false);
+    for (let i = 0; i < 3; i++) w.blocked(); assert.equal(w.tripped, true);
+    const few = createBlockWatch(); for (let i = 1; i <= 1000; i++) { if (i % 20 === 0) few.blocked(); else few.ok(); } assert.equal(few.tripped, false); // 5%
+    const calm = createBlockWatch(); assert.equal(Array.from({ length: 80 }, () => calm.ok()).filter(Boolean).length, 2);
 });
