@@ -7,7 +7,7 @@ import { googleUrl, parseGooglePage, entityKeys, entityPricesUrl, geoList } from
 import { similar, nameConfidence, chainProof, chainOfSite, distanceKm, placeArea, dateProblem, countryCode } from './match.js';
 import { fxRate, applyFx } from './fx.js';
 import { createDirectrate, chainCodeFromUrl, perNightRate, DR_CHAINS, DR_SHOP_CREDITS } from './directrate.js';
-import { withRetry, createDeadline, createBlockWatch } from './reliability.js';
+import { withRetry, createDeadline, createBlockWatch, createAddressPool } from './reliability.js';
 import { resolveChains, chainOf, listFromSearch, chainQueries, CHAINS } from './chains.js';
 
 await Actor.init();
@@ -346,25 +346,27 @@ const NOT_ON_SALE = /^(no_rates_on_google|no_prices)$|_closed$/;
 const gstats = { seen: 0, retries: 0, notRead: 0, req: 0, sorry: 0, skipped: 0, pauseUntil: 0, tripped: false, stays: done.size, priced: state.priced0 };
 const MOBILE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 const blockWatch = createBlockWatch();
+const addresses = createAddressPool(http.hasProxy ? 20 : 1000); const MIN_ADDRESSES = 5;
 const PAUSE_SCALE = Actor.isAtHome() ? 1 : Number(process.env.TEST_PAUSE_SCALE || 1);
 async function gget(url, { mobile = false } = {}) {
-    if (blockWatch.tripped) { gstats.tripped = true; throw new BlockedError('Google blocked too many requests in this run, so it was not asked for this hotel. Nothing was charged. Try again later.', 429); }
+    if (blockWatch.tripped || addresses.left < MIN_ADDRESSES) { gstats.tripped = true; throw new BlockedError('Google blocked too many requests in this run, so it was not asked for this hotel. Nothing was charged. Try again later.', 429); }
     // A pause can get longer while waiting; near the end of the run nothing waits any more
     for (let pause; (pause = gstats.pauseUntil - Date.now()) > 0;) {
         if (deadline.closing()) throw new BlockedError('Google blocked requests and the run time is almost over, so this hotel was not read. Nothing was charged. Try again later.', 429);
         await new Promise((r) => setTimeout(r, Math.min(pause, 5000)));
     }
-    gstats.req++;
+    gstats.req++; let address = null;
     try {
-        const r = await withRetry(() => http.request(url, { headers: { accept: 'text/html,application/xhtml+xml', ...(mobile ? { 'user-agent': MOBILE_UA } : {}) }, timeoutMs: 45000 }), { onRetry: (e) => { gstats.retries++; log.debug(`Google request, trying again: ${e.message}`); } });
+        const r = await withRetry(() => http.request(url, { sessionId: (address = addresses.next())?.id, headers: { accept: 'text/html,application/xhtml+xml', ...(mobile ? { 'user-agent': MOBILE_UA } : {}) }, timeoutMs: 45000 }), { onRetry: (e) => { gstats.retries++; log.debug(`Google request, trying again: ${e.message}`); } });
         if (/\/sorry\/|unusual traffic from your computer/i.test(r.text.slice(0, 20000))) throw new BlockedError('google block page', 429);
+        addresses.ok(address);
         if (blockWatch.ok()) http.faster();
         return r;
     } catch (e) {
         // A block is never retried: everything waits, longer each time, and the rest of the run asks more slowly
         if (e instanceof BlockedError) {
-            gstats.sorry++; const wait = blockWatch.blocked() * PAUSE_SCALE; gstats.pauseUntil = Math.max(gstats.pauseUntil, Date.now() + wait); http.slower();
-            log.info(`Google blocked a request (${gstats.sorry} of ${gstats.req}): waiting ${Math.round(wait / 1000)} s, then slower`);
+            gstats.sorry++; const known = address?.good > 0; addresses.drop(address); const wait = blockWatch.blocked(known) * PAUSE_SCALE; gstats.pauseUntil = Math.max(gstats.pauseUntil, Date.now() + wait); if (known) http.slower();
+            log.info(`Google blocked a request (${gstats.sorry} of ${gstats.req}): ${known ? `address worked ${address.good} times before` : 'address was blocked already'}, ${addresses.left} left, waiting ${Math.round(wait / 1000)} s`);
         }
         throw e;
     }

@@ -69,8 +69,20 @@ export function createBlockWatch({ pausesMs = [10_000, 30_000, 60_000, 120_000],
     return {
         get tripped() { return tripped; },
         // returns how long everything waits
-        blocked() { add(true); calm = 0; const n = last.filter(Boolean).length; if (n >= stopAt) tripped = true; return pausesMs[Math.min(n, pausesMs.length) - 1]; },
+        // `known`: the address had answered before, so the block is about our speed; otherwise it was blocked before we came
+        blocked(known = true) { add(true); calm = 0; const n = last.filter(Boolean).length; if (n >= stopAt) tripped = true; return known ? pausesMs[Math.min(n, pausesMs.length) - 1] : pausesMs[0]; },
         // returns true when it has been calm long enough to go faster again
         ok() { add(false); calm++; if (calm < calmAfter) return false; calm = 0; return true; },
+    };
+}
+
+// A small fixed set of proxy addresses for Google, used in turn. An address that Google blocks is not used again and not replaced.
+export function createAddressPool(size = 20, tag = Math.random().toString(36).slice(2, 8)) {
+    const alive = Array.from({ length: size }, (_, i) => ({ id: `g${tag}x${i}`, good: 0 })); let i = 0;
+    return {
+        get left() { return alive.length; },
+        next() { return alive.length ? alive[i++ % alive.length] : null; },
+        ok(a) { if (a) a.good++; },
+        drop(a) { const k = alive.indexOf(a); if (k >= 0) alive.splice(k, 1); },
     };
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isTransient, withRetry, createPacer, createDeadline, createGuard, createBlockWatch } from '../src/reliability.js';
+import { isTransient, withRetry, createPacer, createDeadline, createGuard, createBlockWatch, createAddressPool } from '../src/reliability.js';
 import { BlockedError } from '../src/http.js';
 
 test('network trouble is retried, a block never', async () => {
@@ -28,4 +28,7 @@ test('blocks: longer waits, stop only when widespread', () => {
     for (let i = 0; i < 3; i++) w.blocked(); assert.equal(w.tripped, true);
     const few = createBlockWatch(); for (let i = 1; i <= 1000; i++) { if (i % 20 === 0) few.blocked(); else few.ok(); } assert.equal(few.tripped, false); // 5%
     const calm = createBlockWatch(); assert.equal(Array.from({ length: 80 }, () => calm.ok()).filter(Boolean).length, 2);
+});
+test('a blocked address is dropped and not replaced', () => {
+    const p = createAddressPool(3); const a = p.next(); p.drop(a); assert.equal(p.left, 2); for (let i = 0; i < 6; i++) assert.notEqual(p.next().id, a.id);
 });
