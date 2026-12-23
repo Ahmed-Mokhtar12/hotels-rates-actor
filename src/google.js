@@ -97,9 +97,20 @@ export function parseGooglePage(html) {
     }
     const am = html.match(/hotel address is ([^"<]{5,200})/);
     const address = am ? JSON.parse(JSON.stringify(am[1].replace(/&amp;/g, '&').replace(/&#39;/g, "'").trim())) : null;
-    return { status: offers.length ? 'ok' : (noRates ? 'no_rates_on_google' : 'no_prices'), dates: dd ? dd.split(',') : null, entityName, website, address, geo: geoList(html).find((g) => !entityName || g.name === entityName)?.geo || null, officialUrl: officialLink(html), offers };
+    // Google marks closed hotels in the page data, and temporary closures also in the page header
+    const cm = [...html.matchAll(/\[\[\["(Temporarily|Permanently) closed",\d+\]\]\]/g)];
+    const closed = cm.length === 1 ? cm[0][1].toLowerCase() : null;
+    return { status: offers.length ? 'ok' : closed ? `${closed}_closed` : (noRates ? 'no_rates_on_google' : 'no_prices'), closed, dates: dd ? dd.split(',') : null, entityName, website, address, geo: geoList(html).find((g) => !entityName || g.name === entityName)?.geo || null, officialUrl: officialLink(html), nearby: nearbyHotels(html), offers };
 }
 
+// "Similar hotels" / "Nearby hotels" links on a hotel page: [{ key, name }]
+export function nearbyHotels(html) {
+    const out = new Map();
+    for (const m of html.matchAll(/<a href="\.?\/travel\/hotels\/entity\/(Ch[\w-]{8,})[^"]*"[^>]*>([^<]{3,160})<\/a>/g)) {
+        if (!out.has(m[1])) out.set(Buffer.from(m[1]).toString(), Buffer.from(decode(m[2])).toString()); // copies: slices would keep the page in memory
+    }
+    return [...out].map(([key, name]) => ({ key, name }));
+}
 // Entity keys from a search page, in page order (first = top match / detail panel).
 export function entityKeys(html) {
     const out = []; const re = /\/travel\/hotels\/entity\/([A-Za-z0-9_-]{10,})/g; let m;

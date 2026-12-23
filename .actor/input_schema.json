@@ -101,10 +101,10 @@
     "brandsPerChain": {
       "title": "Brands searched per chain",
       "type": "integer",
-      "default": 6,
+      "default": 25,
       "minimum": 1,
       "maximum": 25,
-      "description": "How many sub-brands to search per chain (e.g. Marriott: Marriott, JW Marriott, Ritz-Carlton, St. Regis, W, Westin…). More = more hotels found, slower."
+      "description": "How many sub-brands to search per chain (e.g. Marriott: Marriott, JW Marriott, Ritz-Carlton, St. Regis, W, Westin…). The default searches them all; a lower number is faster but can miss hotels."
     },
     "checkIn": {
       "title": "Check-in date",

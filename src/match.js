@@ -81,3 +81,13 @@ export function dateProblem(d, today = new Date()) {
     if (t < Date.parse(`${today.toISOString().slice(0, 10)}T00:00:00Z`) - 864e5) return `"${d}" is in the past`;
     return null;
 }
+
+// Google country code (gl) from the last part of an address, e.g. "..., Riyadh 12211, Saudi Arabia" -> 'sa'.
+const names = new Intl.DisplayNames(['en'], { type: 'region' });
+const COUNTRY = new Map([['uk', 'gb'], ['usa', 'us'], ['turkey', 'tr'], ['türkiye', 'tr'], ['czechia', 'cz'], ['hong kong', 'hk'], ['macau', 'mo'], ['macao', 'mo'], ['myanmar', 'mm']]);
+for (let a = 65; a <= 90; a++) for (let b = 65; b <= 90; b++) {
+    const cc = String.fromCharCode(a, b); const n = names.of(cc);
+    if (Intl.getCanonicalLocales(`und-${cc}`)[0] !== `und-${cc}`) continue; // retired codes, e.g. DD
+    if (n !== cc && !/unknown/i.test(n) && !COUNTRY.has(n.toLowerCase())) COUNTRY.set(n.toLowerCase(), cc.toLowerCase());
+}
+export const countryCode = (address) => COUNTRY.get((address || '').split(/[,،]/).pop().trim().toLowerCase()) || null;

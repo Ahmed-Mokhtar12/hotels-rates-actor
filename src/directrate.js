@@ -25,7 +25,7 @@ export function createDirectrate(key, { log } = {}) {
         hotels: (chain, q) => call('GET', `/hotels?chain=${encodeURIComponent(chain)}&q=${encodeURIComponent(q)}`),
         compset: ({ chain, codes, checkIn, nights, adults = 2, currency }) => call('POST', '/compset',
             { chain, hotel_codes: codes, checkin: checkIn, los: nights, occupancy: { adults }, ...(currency ? { currency } : {}), rates: 'lowest' }),
-        shop: ({ chain, code, checkIn, nights, adults = 2 }) => call('POST', '/shop', { chain, hotel_code: code, checkin: checkIn, los: nights, occupancy: { adults, children: [], rooms: 1 }, rate_filters: ['bar', 'member'] }),
+        shop: ({ chain, code, checkIn, nights, adults = 2, filters = ['bar', 'member'] }) => call('POST', '/shop', { chain, hotel_code: code, checkin: checkIn, los: nights, occupancy: { adults, children: [], rooms: 1 }, ...(filters ? { rate_filters: filters } : {}) }),
         usage: () => call('GET', '/usage'),
     };
 }
