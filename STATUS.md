@@ -105,3 +105,54 @@ Google shows a public rate that is not always the cheapest one on the hotel's si
 directrate credits: about 28 of 250 left, reset 16 Jan 2027. Test spend on 23 Dec about $0.55.
 
 Public smoke test on 0.1.19 (23 Dec): names 3/3, "Hilton" refused, past date refused, all chains in Riyadh 62 of 71 priced in 5 minutes, 62 charged, every unpriced hotel has a reason, 0 Google blocks, 261 MB of 512 MB memory. One price came and went since the morning (ibis Riyadh Olaya Street).
+
+## 23 Dec — fewer chain API credits (PUBLISHED as public build 0.1.20 on 23 Dec, 16:35 Dubai, Ahmed's OK; PR 3)
+Ahmed 23 Dec: watch the directrate credit, avoid subscribing, tell him if it becomes necessary. 28.19 of 250 left on 23 Dec 16:30 Dubai (reset 16 Jan 2027). All use so far was our own tests; the public actor has no outside users yet.
+- The chain API is no longer asked when Google shows no seller at all: 25 answers so far, 0 prices.
+- No paid hotel lookup (1 credit per chain and city); hotels without a chain web address are not asked. No second try for hotels in error.
+- Limit per run 10 credits (was 25), never above 25. With no credits left the run goes on with Google prices only.
+- Estimate on today's five cities: about 13 credits instead of about 34. Such hotels no longer say "sold out at the chain", only that nobody sells them on Google.
+- The daily check (9:36 Dubai) reads the usage page, which costs no credits.
+- Do not spend credits on tests before 16 Jan: use `useChainApi: false`.
+
+Public smoke test on 0.1.20: Hyatt Regency Cairo West 500 USD and W Riyadh KAFD 931 USD priced and charged, "Hilton" refused, Days Inn Bronx (no seller) not charged and the chain API not asked, past date refused, 0 Google blocks. 27.19 credits left.
+
+### Can we top up instead of subscribing? (checked 23 Dec on directrate.dev pricing and terms)
+- directrate has no one-time top-up on its pricing page or terms. Free stops at 250 a month; the smallest paid plan is Lite, $10 a month for 1,000 credits.
+- Lite can be cancelled any time and stays active until the paid month ends. Unused credits do not carry over. First payment refundable within 14 days if under 25% of the credits were used. Tax may be added.
+- Pay-as-you-go exists: directrate's own Apify actor `mu0i/hotel-rates-award-points`, $0.003 per quarter credit ($12 per 1,000 credits), no monthly fee. On an Apify Free plan it is limited to 5 credits a run and 50 a month. Using it needs a small code change; not built, and not checked whether Ahmed's Apify credit covers it.
+- Ahmed's decision (23 Dec): avoid paying without need, but we can pay if it is necessary or important. The daily check tells him when and why, and he decides. Nothing needs paying now. Customer runs = the actor's total runs minus our own runs (45 and 45 on 23 Dec, so none yet).
+
+## 23 Dec — no failures (PUBLISHED as public build 0.1.21 on 23 Dec, 20:11 Dubai, Ahmed's OK)
+Ahmed 23 Dec: "have this actor be the best-performing actor. I don't want any failure."
+What could break a run, and what happens now:
+- **Google blocks (the main risk).** Three big cities at once on the old rule (stop above 2% blocked): Miami 0 of 179 and New York 0 of 329 priced, Paris 23 of 234. Slowing down alone did not help (Miami 0 of 109), because the old code took a new proxy address for every request and kept meeting blocked ones. Now: a fixed set of 20 datacenter addresses per run, a blocked one rests 4 to 16 minutes and is not replaced, waits of 10 to 60 s, half speed after a block, a 5 minute break when 8 of the last 40 are blocked, stop only at the third time. A blocked page is asked once more at the end (Ahmed's choice on the card, 23 Dec). No residential proxies, no stealth.
+- **Restart or move to another server.** Progress is saved; the run goes on with no hotel twice. Doha was restarted by force at 27 hotels: 85 of 85 hotels, no duplicates.
+- **Time limit.** The run stops in time and lists unread hotels as free `time_limit` rows. New York with a 7 minute limit ended well.
+- **Network trouble** is retried twice; pages without prices are read once more.
+- **Chain API down or out of credits:** left alone after 8 failures, at once when the quota is used up, or after 4 minutes. Google prices still come.
+- Whole-run tests on a fake network (`test/run.test.js`) cover all of these. 52 tests pass.
+
+Same three cities at the same time on 0.1.61 (10-12 Feb 2027, chain API off, 512 MB):
+| City | Priced | Still blocked | Blocks on the way | Time |
+|---|---|---|---|---|
+| Paris | 217/242 | 2 | 31 of 630 | 36 min |
+| Miami | 242/269 | 1 | 34 of 684 | 40 min |
+| New York | 388/430 | 1 | 32 of 862 | 41 min |
+Alone on 0.1.56: Kuwait City 23/29 (4 min), Doha 76/85 (6 min with the restart).
+Public default time limit is now 7,200 s (was 3,600). Smoke test on 0.1.21: 6 of 7 hotel-stays priced and charged, "Hilton" refused, one blocked page read at the end.
+Open: three cities at once are slow (about 40 minutes). A run in a customer's account uses that account's proxy addresses, so customers should not disturb each other; not proven.
+
+## 24 Dec — shared speed (PUBLISHED as public build 0.1.23, Ahmed's OK; dev 0.1.63)
+Runs of this actor in one Apify account share the proxy addresses, so they now share one Google speed: each run leaves a sign of life in the named storage `hotels-direct-rates-speed` and divides the speed by the number of runs alive (`src/share.js`). It cannot work across customers: a run sees only its own account's storage. On Apify's free plan (5 addresses) the address set is 5 instead of 20.
+Same three cities at the same time:
+| City | Priced | Still blocked | Blocks on the way | Time (before) |
+|---|---|---|---|---|
+| Paris | 219/240 | 0 | 0 of 607 | 13 min (36) |
+| Miami | 249/275 | 0 | 6 of 669 | 20 min (40) |
+| New York | 381/427 | 0 | 5 of 823 | 25 min (41) |
+One measurement each, about an hour after the previous test, so part of the gain can come from rested addresses.
+
+Found while publishing: on public build 0.1.22 the sharing silently did nothing, because with limited permissions an Actor cannot open a named storage that another Actor (our dev one) created. Now each Actor has its own storage, `hotels-direct-rates-speed-<actor id>`, and a run says in its log when it cannot share. Consequence: the dev and the public actor do not share speed with each other, so do not run big tests on both at once.
+Smoke test on 0.1.23, two runs at once: Kuwait City 3/3, Doha 13/13 (Hilton), 16 charged, 0 blocks; the log shows the speed shared and then back to normal. The three-city test was done on dev 0.1.62, not repeated on the public build. 55 tests pass.
+Left: Ahmed merges PR 3.

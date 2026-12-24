@@ -20,7 +20,7 @@ The Actor never logs in, never solves CAPTCHAs and never guesses. If a source bl
 
 - **Official-site price and OTA minimum side by side**, both for your exact check-in and check-out dates. Pages with other dates are rejected.
 - **Rotana own booking engine**: for Rotana hotels (63 properties mapped) the actor reads the full rate list from Rotana's own booking site — every rate plan, member rates marked. Used for Rotana website URLs, and in chain mode when Google has no brand.com price.
-- **Brand-direct fallback** (chain mode, and single hotels whose web address is on the chain's site): when Google has no brand.com price for a Marriott, Hilton, Hyatt, IHG, Radisson, Wyndham, Best Western, Meliá or Choice hotel, the actor reads the chain's own lowest rate. Rows have `source: "chain_api"`; where the chain returns only its member rate, `ratePlan` says so. When the chain gives no total with taxes (Radisson, Best Western in the US, Hilton in some countries), only `priceBeforeTax` is filled, and `chainApiBasis` on the summary row says `beforeTax`.
+- **Brand-direct fallback** (chain mode, and single hotels whose web address is on the chain's site): when Google has no brand.com price for a Marriott, Hilton, Hyatt, IHG, Radisson, Wyndham, Best Western, Meliá or Choice hotel, the actor reads the chain's own lowest rate. It asks only when booking sites still sell rooms at that hotel and its web address on Google is the chain's own page. Rows have `source: "chain_api"`; where the chain returns only its member rate, `ratePlan` says so. When the chain gives no total with taxes (Radisson, Best Western in the US, Hilton in some countries), only `priceBeforeTax` is filled, and `chainApiBasis` on the summary row says `beforeTax`.
 - **URL auto-detect**: paste any hotel website URL. The actor reads the hotel name, city and brand from the page or URL and confirms the exact hotel on Google (same website or name) before taking a price.
 - **Parity gap** (`parityDiff`): official price minus cheapest OTA, calculated only when both are tax-inclusive and in the same currency.
 - **Three row types** marked by `rowType`:
@@ -106,7 +106,10 @@ Pay per event: **$4.00 per 1,000 hotel-stays with a price.** One hotel-stay = on
 - Google shows an official-site price only when the hotel advertises it there. In our test of 30 Gulf hotels, 11 had one and 21 had an OTA minimum. Some hotels show no prices on Google at all (`no_rates_on_google`).
 - Google's official price is the hotel's public rate (not the member rate). Google can hold it for some hours, so it can differ from the hotel's site after a price change.
 - Cloudbeds prices are the engine's room rate before taxes, in the hotel's currency.
-- Google sometimes blocks part of the requests. The Actor then slows down, and stops if blocks continue. Hotels it could not read get a free `google_blocked` row, and the run's status message says how many hotel-stays were priced. Run it again later.
+- Google sometimes blocks part of the requests. The Actor then waits, asks more slowly and goes on, so a run can take longer. A blocked page is asked once more at the end. Hotels it still could not read get a free `google_blocked` row. It gives up only when blocks stay widespread after long breaks.
+- Runs that work at the same time in one Apify account share one Google speed, so they do not block each other. Each one takes longer. For this the Actor keeps a small named storage, whose name starts with `hotels-direct-rates-speed`, in your account.
+- A big city takes 5 to 15 minutes, and up to an hour when Google is slow. When the run's time limit comes close, the Actor stops in time and lists the hotels it did not read as free `time_limit` rows. Raise the timeout for more.
+- If the platform restarts a run, it goes on where it stopped. No hotel is delivered or charged twice.
 - Booking engines sometimes block cloud IPs. Blocked = free error row, no retries loop.
 
 ## Works well with
