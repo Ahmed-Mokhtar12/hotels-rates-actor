@@ -3,6 +3,9 @@
 // It cannot reach across accounts: a run only sees its own account's storage. Any trouble here means "alone", never a failed run.
 const FRESH_MS = 150_000;
 
+// One storage per Actor: with limited permissions an Actor can only open a named storage that it created itself
+export function storeName(actorId) { return ['hotels-direct-rates-speed', actorId?.toLowerCase()].filter(Boolean).join('-'); }
+
 export function countAlive(records, now = Date.now()) { return Math.max(1, records.filter((r) => r && now - r.at < FRESH_MS).length); }
 
 export function createShare({ openStore, runId, onCount, log, everyMs = 45_000 }) {
@@ -20,7 +23,7 @@ export function createShare({ openStore, runId, onCount, log, everyMs = 45_000 }
             if (alive !== n) log.info(`${alive} run${alive > 1 ? 's' : ''} of this Actor in this account: Google speed is ${alive > 1 ? 'shared' : 'back to normal'}`);
             n = alive; onCount(n); failures = 0;
         } catch (e) {
-            if (++failures === 1) log.debug(`shared speed not available: ${e.message}`);
+            if (++failures === 1) log.info(`Google speed is not shared with other runs: ${e.message}`);
             if (failures >= 3) { n = 1; onCount(1); clearInterval(timer); }
         }
     }

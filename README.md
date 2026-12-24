@@ -107,7 +107,7 @@ Pay per event: **$4.00 per 1,000 hotel-stays with a price.** One hotel-stay = on
 - Google's official price is the hotel's public rate (not the member rate). Google can hold it for some hours, so it can differ from the hotel's site after a price change.
 - Cloudbeds prices are the engine's room rate before taxes, in the hotel's currency.
 - Google sometimes blocks part of the requests. The Actor then waits, asks more slowly and goes on, so a run can take longer. A blocked page is asked once more at the end. Hotels it still could not read get a free `google_blocked` row. It gives up only when blocks stay widespread after long breaks.
-- Runs that work at the same time in one Apify account share one Google speed, so they do not block each other. Each one takes longer. For this the Actor keeps a small named storage, `hotels-direct-rates-speed`, in your account.
+- Runs that work at the same time in one Apify account share one Google speed, so they do not block each other. Each one takes longer. For this the Actor keeps a small named storage, whose name starts with `hotels-direct-rates-speed`, in your account.
 - A big city takes 5 to 15 minutes, and up to an hour when Google is slow. When the run's time limit comes close, the Actor stops in time and lists the hotels it did not read as free `time_limit` rows. Raise the timeout for more.
 - If the platform restarts a run, it goes on where it stopped. No hotel is delivered or charged twice.
 - Booking engines sometimes block cloud IPs. Blocked = free error row, no retries loop.

@@ -8,7 +8,7 @@ import { similar, nameConfidence, chainProof, chainOfSite, distanceKm, placeArea
 import { fxRate, applyFx } from './fx.js';
 import { createDirectrate, chainCodeFromUrl, perNightRate, DR_CHAINS, DR_SHOP_CREDITS } from './directrate.js';
 import { withRetry, createDeadline, createBlockWatch, createAddressPool } from './reliability.js';
-import { createShare } from './share.js';
+import { createShare, storeName } from './share.js';
 import { resolveChains, chainOf, listFromSearch, chainQueries, CHAINS } from './chains.js';
 
 await Actor.init();
@@ -655,7 +655,7 @@ setInterval(() => { if (!halted() && (gstats.seen || enumState.found)) Actor.set
 // A bug in one place must not throw away the hotels already read
 process.on('unhandledRejection', (e) => log.exception(e instanceof Error ? e : new Error(String(e)), 'unexpected error, the run goes on'));
 
-const share = createShare({ openStore: () => Actor.openKeyValueStore('hotels-direct-rates-speed'), runId: Actor.getEnv().actorRunId || process.pid, onCount: (n) => http.share(n), log });
+const share = createShare({ openStore: () => Actor.openKeyValueStore(storeName(Actor.getEnv().actorId)), runId: Actor.getEnv().actorRunId || process.pid, onCount: (n) => http.share(n), log });
 if (http.hasProxy || process.env.TEST_SHARE) await share.start();
 for (const d of DATES) {
     if (halted()) break;

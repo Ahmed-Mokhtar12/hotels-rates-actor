@@ -143,7 +143,7 @@ Alone on 0.1.56: Kuwait City 23/29 (4 min), Doha 76/85 (6 min with the restart).
 Public default time limit is now 7,200 s (was 3,600). Smoke test on 0.1.21: 6 of 7 hotel-stays priced and charged, "Hilton" refused, one blocked page read at the end.
 Open: three cities at once are slow (about 40 minutes). A run in a customer's account uses that account's proxy addresses, so customers should not disturb each other; not proven.
 
-## 23 Dec — shared speed (dev build 0.1.62, NOT published)
+## 24 Dec — shared speed (PUBLISHED as public build 0.1.23, Ahmed's OK; dev 0.1.63)
 Runs of this actor in one Apify account share the proxy addresses, so they now share one Google speed: each run leaves a sign of life in the named storage `hotels-direct-rates-speed` and divides the speed by the number of runs alive (`src/share.js`). It cannot work across customers: a run sees only its own account's storage. On Apify's free plan (5 addresses) the address set is 5 instead of 20.
 Same three cities at the same time:
 | City | Priced | Still blocked | Blocks on the way | Time (before) |
@@ -152,3 +152,7 @@ Same three cities at the same time:
 | Miami | 249/275 | 0 | 6 of 669 | 20 min (40) |
 | New York | 381/427 | 0 | 5 of 823 | 25 min (41) |
 One measurement each, about an hour after the previous test, so part of the gain can come from rested addresses.
+
+Found while publishing: on public build 0.1.22 the sharing silently did nothing, because with limited permissions an Actor cannot open a named storage that another Actor (our dev one) created. Now each Actor has its own storage, `hotels-direct-rates-speed-<actor id>`, and a run says in its log when it cannot share. Consequence: the dev and the public actor do not share speed with each other, so do not run big tests on both at once.
+Smoke test on 0.1.23, two runs at once: Kuwait City 3/3, Doha 13/13 (Hilton), 16 charged, 0 blocks; the log shows the speed shared and then back to normal. The three-city test was done on dev 0.1.62, not repeated on the public build. 55 tests pass.
+Left: Ahmed merges PR 3.
