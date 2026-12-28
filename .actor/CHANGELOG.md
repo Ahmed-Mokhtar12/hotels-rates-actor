@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1, January 2027
+## 0.1.25, 28 December 2026
 - Dates that move with the run: `today`, `tomorrow`, `+30d`, `+2w`, `+1m` in `checkIn`, `checkInDates`, `dateFrom` and `dateTo`. A daily or weekly schedule no longer goes stale.
 - 28 more hotel groups in chain mode, 56 in all, among them Premier Inn, Golden Tulip, FIVE, JA, Citymax, Motel One, Travelodge UK, MGM Resorts and Caesars.
 - The hotel's own room list: cheapest refundable rate with its last free day, cheapest rate with breakfast, and every room as a row with `includeRooms`. No extra charge.
