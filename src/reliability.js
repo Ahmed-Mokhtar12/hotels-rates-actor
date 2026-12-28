@@ -16,19 +16,21 @@ export async function withRetry(fn, { delays = DELAYS, retryIf = isTransient, on
 }
 
 // Asks once, and once more when no answer has come after `afterMs`: the first good answer wins and the other call is ended.
-// An error that `stop` accepts ends both; any other error waits for the second call. `start(signal)` makes one call.
+// An error that `stop` accepts ends both; any other error waits for the second call. `start(signal, begun)` makes one call
+// and says when it really begins: the wait for a free slot is not the page's fault, and more calls would make that wait longer.
 export function askTwice(start, { afterMs, stop = () => false }) {
     return new Promise((resolve, reject) => {
         const calls = []; let over = false; let timer = null;
         const end = (fn, value, winner) => { if (over) return; over = true; clearTimeout(timer); for (const c of calls) if (c !== winner) c.abort(); fn(value); };
         const go = () => {
             const c = new AbortController(); calls.push(c); c.open = true;
-            start(c.signal).then((r) => end(resolve, r, c), (e) => {
+            const begun = () => { if (!over && timer == null && afterMs != null) timer = setTimeout(() => { if (!over) go(); }, afterMs); };
+            start(c.signal, begun).then((r) => end(resolve, r, c), (e) => {
                 c.open = false;
                 if (stop(e) || !calls.some((x) => x.open)) end(reject, e, c); // the caller tries again after a failure
             });
         };
-        go(); if (afterMs != null) timer = setTimeout(() => { if (!over) go(); }, afterMs);
+        go();
     });
 }
 

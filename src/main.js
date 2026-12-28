@@ -346,13 +346,13 @@ async function gget(url, { mobile = false } = {}) {
     try {
         // A page that is late is asked from a second address too; the slow one of the two is swapped
         let calls = 0;
-        const ask = async (signal) => {
-            if (calls++) gstats.twice++;
+        const ask = async (signal, onStart) => {
+            const first = !calls++; if (!first) gstats.twice++;
             const from = addresses.next(); address = from;
             try {
-                const r = await http.request(url, { sessionId: from.id, headers: { accept: 'text/html,application/xhtml+xml', ...(mobile ? { 'user-agent': MOBILE_UA } : {}) }, timeoutMs: 45000, signal });
+                const r = await http.request(url, { sessionId: from.id, headers: { accept: 'text/html,application/xhtml+xml', ...(mobile ? { 'user-agent': MOBILE_UA } : {}) }, timeoutMs: 45000, signal, onStart });
                 return { ...r, from };
-            } catch (e) { if (signal.aborted || e.name === 'TimeoutError') addresses.took(from, Infinity); if (!signal.aborted) e.from = from; throw e; }
+            } catch (e) { if ((first && signal.aborted) || e.name === 'TimeoutError') addresses.took(from, Infinity); if (!signal.aborted) e.from = from; throw e; }
         };
         const r = await withRetry(() => askTwice(ask, { afterMs: addresses.canSwap ? addresses.lateMs : null, stop: (e) => e instanceof BlockedError }), { onRetry: (e) => { gstats.retries++; log.debug(`Google request, trying again: ${e.message}`); } });
         address = r.from;

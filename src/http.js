@@ -17,9 +17,9 @@ export async function createHttp({ useProxy = true, minDelayMs = 400 } = {}) {
         try { proxyConfig = await Actor.createProxyConfiguration({ groups: ['AUTO'] }) || null; } catch (e) { log.warning(`proxy not available: ${e.message}`); }
     }
     const pacer = createPacer(minDelayMs); let session = 0;
-    async function request(url, { method = 'GET', headers = {}, body, timeoutMs = 30000, allow404 = false, sessionId = null, signal = null } = {}) {
+    async function request(url, { method = 'GET', headers = {}, body, timeoutMs = 30000, allow404 = false, sessionId = null, signal = null, onStart = null } = {}) {
         const host = new URL(url).host;
-        await pacer.wait(host);
+        await pacer.wait(host); signal?.throwIfAborted(); onStart?.();
         for (let attempt = 0; attempt < 2; attempt++) {
             const dispatcher = proxyConfig ? new ProxyAgent(await proxyConfig.newUrl(sessionId || `s${++session}`)) : undefined;
             let res; let text; const t0 = Date.now(); // the wait for a free slot does not count

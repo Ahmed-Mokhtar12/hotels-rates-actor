@@ -45,12 +45,13 @@ test('a slow address is swapped, a blocked one never, and nothing is swapped whe
     const free = createAddressPool(5); for (let i = 0; i < 6; i++) free.took(free.next(0), 2000); assert.equal(free.took(free.next(0), 25000), false, 'the free plan has no other addresses');
 });
 test('a slow page is asked a second time: the first good answer wins, the other call is ended', async () => {
-    const calls = []; const wait = (ms, value) => (signal) => new Promise((ok, no) => { const t = setTimeout(() => (value instanceof Error ? no(value) : ok(value)), ms); calls.push(signal); signal.addEventListener('abort', () => { clearTimeout(t); no(new Error('ended')); }); });
-    const plan = (...list) => { calls.length = 0; let i = 0; return (signal) => list[i++](signal); };
+    const calls = []; const wait = (ms, value, slot = 0) => (signal, begun) => setTimeout(begun, slot) && new Promise((ok, no) => { const t = setTimeout(() => (value instanceof Error ? no(value) : ok(value)), ms); calls.push(signal); signal.addEventListener('abort', () => { clearTimeout(t); no(new Error('ended')); }); });
+    const plan = (...list) => { calls.length = 0; let i = 0; return (...a) => list[i++](...a); };
     assert.equal(await askTwice(plan(wait(5, 'a')), { afterMs: 30 }), 'a'); assert.equal(calls.length, 1);
     assert.equal(await askTwice(plan(wait(500, 'a'), wait(5, 'b')), { afterMs: 10 }), 'b'); assert.equal(calls[0].aborted, true); assert.equal(calls[1].aborted, false);
     assert.equal(await askTwice(plan(wait(30, 'a'), wait(5, new Error('fetch failed'))), { afterMs: 10 }), 'a');
     const block = new Error('blocked'); await assert.rejects(askTwice(plan(wait(500, 'a'), wait(5, block)), { afterMs: 10, stop: (e) => e === block }), /blocked/); assert.equal(calls[0].aborted, true);
     await assert.rejects(askTwice(plan(wait(5, new Error('fetch failed'))), { afterMs: 50 }), /fetch failed/); assert.equal(calls.length, 1);
     assert.equal(await askTwice(plan(wait(20, 'a')), { afterMs: null }), 'a');
+    assert.equal(await askTwice(plan(wait(60, 'a', 50)), { afterMs: 30 }), 'a'); assert.equal(calls.length, 1, 'waiting for a free slot is not lateness');
 });
