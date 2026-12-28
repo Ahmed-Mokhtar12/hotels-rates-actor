@@ -17,14 +17,14 @@ export async function createHttp({ useProxy = true, minDelayMs = 400 } = {}) {
         try { proxyConfig = await Actor.createProxyConfiguration({ groups: ['AUTO'] }) || null; } catch (e) { log.warning(`proxy not available: ${e.message}`); }
     }
     const pacer = createPacer(minDelayMs); let session = 0;
-    async function request(url, { method = 'GET', headers = {}, body, timeoutMs = 30000, allow404 = false, sessionId = null } = {}) {
+    async function request(url, { method = 'GET', headers = {}, body, timeoutMs = 30000, allow404 = false, sessionId = null, signal = null } = {}) {
         const host = new URL(url).host;
         await pacer.wait(host);
         for (let attempt = 0; attempt < 2; attempt++) {
             const dispatcher = proxyConfig ? new ProxyAgent(await proxyConfig.newUrl(sessionId || `s${++session}`)) : undefined;
             let res; let text; const t0 = Date.now(); // the wait for a free slot does not count
             try {
-                res = await fetch(url, { method, dispatcher, body, redirect: 'follow', signal: AbortSignal.timeout(timeoutMs),
+                res = await fetch(url, { method, dispatcher, body, redirect: 'follow', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
                     headers: { 'user-agent': UA, 'accept-language': 'en-US,en;q=0.9', accept: '*/*', ...headers } });
                 text = await res.text();
             } finally { dispatcher?.destroy().catch(() => {}); } // free sockets/buffers of the one-off proxy agent

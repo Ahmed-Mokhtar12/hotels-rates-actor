@@ -15,6 +15,23 @@ export async function withRetry(fn, { delays = DELAYS, retryIf = isTransient, on
     }
 }
 
+// Asks once, and once more when no answer has come after `afterMs`: the first good answer wins and the other call is ended.
+// An error that `stop` accepts ends both; any other error waits for the second call. `start(signal)` makes one call.
+export function askTwice(start, { afterMs, stop = () => false }) {
+    return new Promise((resolve, reject) => {
+        const calls = []; let over = false; let timer = null;
+        const end = (fn, value, winner) => { if (over) return; over = true; clearTimeout(timer); for (const c of calls) if (c !== winner) c.abort(); fn(value); };
+        const go = () => {
+            const c = new AbortController(); calls.push(c); c.open = true;
+            start(c.signal).then((r) => end(resolve, r, c), (e) => {
+                c.open = false;
+                if (stop(e) || !calls.some((x) => x.open)) end(reject, e, c); // the caller tries again after a failure
+            });
+        };
+        go(); if (afterMs != null) timer = setTimeout(() => { if (!over) go(); }, afterMs);
+    });
+}
+
 // One request at a time per host gets the next free slot, so parallel workers do not fire together.
 export function createPacer(startDelayMs) {
     let minDelayMs = startDelayMs;
@@ -97,11 +114,12 @@ export function createAddressPool(size = 20, { tag = Math.random().toString(36).
         // `ms`: time of one page. Slow is measured against the other pages too: when all are slow, no address is to blame.
         took(a, ms) {
             const usual = times.length >= 5 ? [...times].sort((x, y) => x - y)[times.length >> 1] : 0;
-            times.push(ms); if (times.length > 60) times.shift();
+            if (Number.isFinite(ms)) times.push(ms); if (times.length > 60) times.shift();
             const at = all.indexOf(a); if (at < 0 || a.blocks || swapped >= swaps || ms < Math.max(slowMs, usual * 2.5)) return false;
             all[at] = { id: `g${tag}y${swapped++}`, good: 0, blocks: 0, until: 0 }; return true;
         },
         get swapped() { return swapped; },
+        canSwap: swaps > 0,
         rest(a, now = Date.now()) { if (a) { a.until = now + Math.min(maxRestMs, restMs * 2 ** a.blocks); a.blocks++; } },
     };
 }
