@@ -39,7 +39,7 @@ if (fields.wrong.length) {
 }
 const childrenAges = readAges(childrenAges0);
 const saved = (key) => withRetry(() => Actor.getValue(key), { retryIf: () => true });
-const state = { charged: {}, pins: {}, ...((await saved('STATE')) || {}) };
+const state = { charged: {}, pins: {}, done: {}, saving: {}, ...((await saved('STATE')) || {}) };
 const addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 // The day the run started, kept over a restart: "+30d" and the default date do not move after midnight
 state.today ||= new Date().toISOString().slice(0, 10);
@@ -78,11 +78,12 @@ let stopAll = false;
 // ---- Staying alive: the platform can move or restart a run at any moment, and every run has a time limit.
 // Progress is saved, so a restarted run goes on where it stopped: no hotel twice, no second charge.
 const { charged, pins } = state; // charged: hotel-stay -> input that paid for it; pins: input -> its Google hotel, the same for every date
-const done = new Set(); // hotel-stays already in the dataset
+const done = new Set(Object.keys(state.done)); // hotel-stays already in the dataset; state.done: hotel-stay -> 1 with a price, 0 without; state.saving: the same for rows on their way
 let writing = Promise.resolve(); let queued = null; let hotelsWriting = Promise.resolve();
 // One write at a time; calls that come while a write waits share it, and it carries their changes too
 const saveState = () => (queued ||= (writing = writing.then(() => { queued = null; return Actor.setValue('STATE', state); }).catch((e) => log.warning(`state not saved: ${e.message}`))));
 const stayKey = (hotelKey, d = day()) => `${hotelKey}|${d.checkIn}`;
+const arrived = (stay) => { if (stay in state.saving) { state.done[stay] = state.saving[stay]; delete state.saving[stay]; done.add(stay); } };
 const push = (rows) => withRetry(() => Actor.pushData(rows), { retryIf: () => true, onRetry: (e) => log.warning(`saving rows failed, trying again: ${e.message}`) });
 const deadline = createDeadline(Actor.isAtHome() ? Actor.getEnv().timeoutAt : (process.env.TEST_TIMEOUT_AT || null));
 const delivering = new Set(); // hotels being charged and saved right now: they finish before the run leaves
@@ -91,14 +92,14 @@ let leaving = false; // the platform moves the run to another server: start noth
 Actor.on('migrating', () => { leaving = true; log.info('The platform moves this run to another server. Progress is saved.'); return leave(); });
 Actor.on('aborting', () => { stopAll = true; return leave(); });
 const halted = () => stopAll || leaving;
-state.priced0 = 0;
 if (state.started) {
-    const ds = await Actor.openDataset();
-    for (let offset = 0; ; offset += 1000) {
-        const { items } = await withRetry(() => ds.getData({ offset, limit: 1000, fields: ['rowType', 'hotelKey', 'checkIn', 'noPriceReason'] }), { retryIf: () => true });
-        for (const x of items) if (x.rowType === 'hotelSummary') { done.add(`${x.hotelKey}|${x.checkIn}`); if (!x.noPriceReason) state.priced0 = (state.priced0 || 0) + 1; }
+    // Only the hotels that were being saved when the run stopped are looked up in the dataset: did their rows arrive?
+    for (let offset = 0; Object.keys(state.saving).length; offset += 1000) {
+        const { items } = await withRetry(async () => (await Actor.openDataset()).getData({ offset, limit: 1000, desc: true, fields: ['rowType', 'hotelKey', 'checkIn'] }), { retryIf: () => true });
+        for (const x of items) if (x.rowType === 'hotelSummary') arrived(`${x.hotelKey}|${x.checkIn}`);
         if (items.length < 1000) break;
     }
+    state.saving = {};
     log.info(`Run continues after a restart: ${done.size} hotel-stays were already read.`);
 }
 state.started = true; await saveState();
@@ -292,7 +293,7 @@ async function chargeStay(sum) {
     const ids = [sum.googleEntityKey ? `google:${sum.googleEntityKey}` : null, sum.engineId ? `${sum.engine}:${sum.engineId}` : null].filter(Boolean);
     const keys = (ids.length ? ids : [sum.hotelKey]).map((id) => `${id}|${sum.checkIn}|${nights}|${adults}|${childrenAges.join('-')}`);
     const payer = keys.map((k) => charged[k]).find(Boolean);
-    if (payer === sum.hotelKey) return true;
+    if (payer === sum.hotelKey) { await saveState(); return true; }
     if (payer) { sum.duplicateOf = payer; return 'duplicate'; }
     if (stopAll) return false;
     for (const k of keys) charged[k] = sum.hotelKey; // before the call, so a second spelling of the hotel cannot pay at the same moment
@@ -312,12 +313,14 @@ async function deliverNow(sum, out) {
     if (done.has(stayId) || inHand.has(stayId)) return;
     inHand.add(stayId);
     const priced = out.some((r) => r.rowType === 'rate' && (r.priceTotalInclTax ?? r.priceBeforeTax) > 0);
+    state.saving[stayId] = priced ? 1 : 0; // known before the charge and the rows, so a restart knows which hotels to look up
     const paid = priced ? await chargeStay(sum) : false;
-    if (priced && !paid) return;
+    if (priced && !paid) { delete state.saving[stayId]; return; }
+    if (paid !== true) await saveState(); // a charge has saved it already
     sum.charged = paid === true; gstats.stays++; if (priced) gstats.priced++;
     // The prices of a hotel given twice are in the rows of the first one
     await push([...(paid === 'duplicate' ? out.filter((r) => r.rowType !== 'rate') : out), makeSummary(sum)]);
-    done.add(stayId);
+    arrived(stayId);
 }
 const inHand = new Set();
 
@@ -325,7 +328,7 @@ const inHand = new Set();
 const chainName = Object.fromEntries(CHAINS.map((c) => [c.id, c.name]));
 // Google shows no seller at all: the chain never had a room either (0 prices in 25 answers, Dec 2026), so the paid chain API is not asked
 const NOT_ON_SALE = /^(no_rates_on_google|no_prices)$|_closed$/;
-const gstats = { seen: 0, retries: 0, notRead: 0, req: 0, sorry: 0, skipped: 0, pauseUntil: 0, tripped: false, stays: done.size, priced: state.priced0, ms: [], twice: 0 };
+const gstats = { seen: 0, retries: 0, notRead: 0, req: 0, sorry: 0, skipped: 0, pauseUntil: 0, tripped: false, stays: done.size, priced: Object.values(state.done).filter(Boolean).length, ms: [], twice: 0 };
 const MOBILE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 // Apify's free plan has only 5 datacenter addresses
 const ADDRESSES = Number(process.env.TEST_ADDRESSES) || (Actor.isAtHome() && process.env.APIFY_USER_IS_PAYING === '0' ? 5 : 20);

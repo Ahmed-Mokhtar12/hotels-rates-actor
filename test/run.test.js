@@ -52,6 +52,21 @@ test('whole runs', T, async (t) => {
             assert.equal(b.code, 0, b.log); assert.equal(b.sums.length, 20); assert.equal(uniq(b), 20); assert.match(b.log, /continues after a restart/); assert.match(b.log, /20 of 20 hotel-stays priced/);
             assert.equal(b.req.filter((x) => typeof x.google === 'string').length, a.req.filter((x) => typeof x.google === 'string').length, 'the hotel list is not searched again');
         }),
+        t.test('killed before or after the rows of a hotel were saved: each hotel still comes once', async () => {
+            for (const arrived of [true, false]) {
+                const dir = setup({}); const a = await run(dir, { migrateAfter: 6 }); assert.ok(a.sums.length > 0 && a.sums.length < 20);
+                const file = path.join(dir, 'key_value_stores/default/STATE.json'); const state = JSON.parse(readFileSync(file, 'utf8'));
+                const stay = Object.keys(state.done).find((k) => state.done[k]); assert.ok(stay);
+                // the last thing the run wrote was "this hotel is being saved"; its rows came through, or they did not
+                state.saving[stay] = state.done[stay]; delete state.done[stay]; writeFileSync(file, JSON.stringify(state));
+                const ds = path.join(dir, 'datasets/default');
+                if (!arrived) {
+                    const rows = readdirSync(ds).filter((f) => /^\d+\.json$/.test(f)).sort().map((f) => JSON.parse(readFileSync(path.join(ds, f), 'utf8'))); rmSync(ds, { recursive: true }); mkdirSync(ds);
+                    rows.filter((x) => `${x.hotelKey}|${x.checkIn}` !== stay).forEach((x, i) => writeFileSync(path.join(ds, `${String(i + 1).padStart(9, '0')}.json`), JSON.stringify(x)));
+                }
+                const b = await run(dir, {}); assert.equal(b.sums.length, 20, b.log); assert.equal(uniq(b), 20); assert.equal(b.rates.length, 20); assert.match(b.log, /20 of 20 hotel-stays priced/);
+            }
+        }),
         t.test('moved to another server: starts nothing new, the restart finishes the job', async () => {
             const dir = setup({});
             const a = await run(dir, { migrateAfter: 6 }); assert.ok(a.sums.length < 20, `${a.sums.length}`);
