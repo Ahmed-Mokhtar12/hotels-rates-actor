@@ -9,6 +9,12 @@ Updated: 2026-12-28
 - Two real lists of 5 hotels and 7 dates, same day: 227 s and 434 s before; 53 to 66 s and 80 to 113 s after (four runs, median 73 s, goal 75 s). Prices the same for 69 of 70 stays; the other one was for the same night.
 - London, 28 new groups: 712 s before, 315 s after, 0 blocks, 202 of 207 priced.
 
+## 28 Dec — restarts (dev 0.1.83, goes with the speed release)
+- What is finished is kept in the run's own state (`state.done`, `state.saving` in src/main.js), no longer read back from the result rows. The result table can now change its form without breaking restarts.
+- A hotel is noted as "being saved" before its charge and its rows. After a restart only those few hotels are looked up in the dataset.
+- Live: Doha, 2 dates, restarted twice in the middle (after 10 and 47 hotels): 82 of 82 stays, none twice, 0 blocks. The dev Actor has no prices per event, so the single charge over a restart is covered by the tests and Apify's idempotency key, not by this run.
+- Still open for version 0.2: the form of the new table. The plan waits for the calls with five revenue managers.
+
 ## 28 Dec — next release (on dev, NOT published yet): A2 + B1
 - A2: moving dates (`+30d` and others), 28 more hotel groups (56 now), a slower pace on the free Apify plan, past dates do not stop the others, a cut hotel list is not kept, CI on GitHub.
 - B1: `src/rooms.js` reads the room lists already in the Google page (no extra request). Every price button names its seller, so a room is never given to another seller. A list that starts below the public price shows member prices: its rows never set a public price.
