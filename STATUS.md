@@ -1,6 +1,14 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2026-12-28
 
+## 28 Dec — speed (dev 0.1.82, for the release after the next one)
+- Hotel lists: all dates in one queue. The first date of every hotel goes first, because it finds the hotel for the others. Each job carries its own date (`day()` in src/main.js, AsyncLocalStorage).
+- Page time depends on the proxy address: about a third of the 20 addresses always need 15 to 40 s, the others 1 to 4 s. A slow address is swapped for another; a blocked one still rests and is never replaced.
+- A late page (2.5 times the usual time, at least 5 s) is asked once more from an address that answered well before. At most 1.3 pages a second in all.
+- 1024 MB instead of 512: a page takes 2 to 3 s instead of 8, because 512 MB is only an eighth of a processor. Cost of 35 stays about $0.003 either way. The default memory of the public Actor must be raised with this release.
+- Two real lists of 5 hotels and 7 dates, same day: 227 s and 434 s before; 53 to 66 s and 80 to 113 s after (four runs, median 73 s, goal 75 s). Prices the same for 69 of 70 stays; the other one was for the same night.
+- London, 28 new groups: 712 s before, 315 s after, 0 blocks, 202 of 207 priced.
+
 ## 28 Dec — next release (on dev, NOT published yet): A2 + B1
 - A2: moving dates (`+30d` and others), 28 more hotel groups (56 now), a slower pace on the free Apify plan, past dates do not stop the others, a cut hotel list is not kept, CI on GitHub.
 - B1: `src/rooms.js` reads the room lists already in the Google page (no extra request). Every price button names its seller, so a room is never given to another seller. A list that starts below the public price shows member prices: its rows never set a public price.
