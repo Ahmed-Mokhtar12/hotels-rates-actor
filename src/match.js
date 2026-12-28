@@ -166,7 +166,7 @@ export const CHAIN_DOMAINS = {
     loews: /loewshotels/,
     sonesta: /sonesta|redlion/,
     extendedstay: /extendedstayamerica/,
-    motel6: /^motel6\.com$/,
+    motel6: /^(motel|studio)6\.com$/,
     redroof: /^redroof\.com$/,
     drury: /druryhotels/,
     toyoko: /toyoko-inn/,
