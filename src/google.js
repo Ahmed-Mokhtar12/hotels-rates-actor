@@ -1,12 +1,13 @@
 // Google Hotels "official site" price. Plain HTTP GET, 1 attempt, no retries/rotation loops.
 import { buildTs } from './gts.js';
 import { roomLists } from './rooms.js';
+import { decode, htmlToTokens } from './html.js';
+export { htmlToTokens };
 
 export function googleUrl({ query, checkIn, checkOut, adults = 2, currency = 'USD', gl = 'ae' }) {
     return `https://www.google.com/travel/search?hl=en&gl=${gl}&curr=${currency}&q=${encodeURIComponent(query)}&ts=${buildTs({ checkIn, checkOut, adults, currency })}`;
 }
 
-const decode = (s) => s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&middot;/g, '·').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)));
 const money = (s) => { const m = s && s.replace(/,/g, '').match(/(\d+(?:\.\d+)?)/); return m ? Number(m[1]) : null; };
 
 // Booking link behind Google's official offer (the hotel's own site, with the dates). Paid ad links (/aclk) are never used.
@@ -46,11 +47,6 @@ export function officialLink(html) {
 export function geoList(html) {
     return [...html.matchAll(/\[null,"((?:[^"\\]|\\.){3,160})",\[\[(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)\]/g)]
         .map((m) => { let name = m[1]; try { name = JSON.parse(`"${m[1]}"`); } catch { /* keep raw */ } return { name, geo: [Number(m[2]), Number(m[3])] }; });
-}
-
-export function htmlToTokens(html) {
-    const body = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '');
-    return decode(body.replace(/<[^>]+>/g, '|')).split('|').map((x) => x.trim()).filter(Boolean);
 }
 
 const MONEY = /^[^\d\s]{0,4}\s?\d[\d,.]*$/;
@@ -141,7 +137,7 @@ export function parseGooglePage(html) {
         offers.push({ provider, official, ...shown, member, enroll, freeCancellation, currencySymbol: symbolOf(p[0]), layout: 'compact' });
     }
     const officialUrl = officialLink(html); const link = linkFacts(officialUrl);
-    const lists = roomLists(tk, dd ? dd.split(',')[0] : null);
+    const lists = roomLists(html, dd ? dd.split(',')[0] : null);
     for (const o of offers) {
         const list = lists.get(o.provider); if (!list || list.official !== o.official) continue;
         // A list that starts below the public price shows what members pay, for every room in it

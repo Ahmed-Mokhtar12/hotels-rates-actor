@@ -12,7 +12,14 @@ const OWN = `Featured options | Grand X | Official Site | $100 | $120 | $240 | G
  Suite | Suite · 3 guests · Free cancellation until Dec 30 · Suite | $310 | $370 | $1,740 | Visit site`;
 const EXPEDIA = 'Expedia.com | Free Wi-Fi | $101 | $121 | $242 | Visit site | Classic King | 1 king bed | $101 | $121 | $242 | Visit site | Classic King | 1 king bed · Free cancellation until Jan 9 · breakfast | $130 | $155 | $310 | Visit site';
 const MORE = '| Visit site for more options |';
-const read = (text) => roomLists(T(text), '2030-01-10');
+// The page as Google sends it: every price has a button that names its seller
+const markup = (text) => { let seller = null; let fresh = true; return T(text).map((x) => {
+    const button = x.match(/^(Visit site|Get price)(?: @(.+))?$/);
+    if (button) { fresh = false; return `<button aria-label="${button[1]} for ${button[2] || seller}"><span>${button[1]}</span></button>`; }
+    if (/^(Featured options|All options|Visit site for more options)$/.test(x)) fresh = true; else if (fresh || /^(Grand X|Expedia\.com|Agoda|Super\.com|Booking\.com|Smallsite)$/.test(x)) { seller = x; fresh = false; }
+    return `<span>${x}</span>`;
+}).join(''); };
+const read = (text) => roomLists(markup(text), '2030-01-10');
 
 test('the hotel\'s own room list: name, bed, breakfast, cancel date, price', () => {
     const own = read(`${OWN} ${MORE} ${EXPEDIA} ${MORE} All options`).get('Grand X');
@@ -24,12 +31,16 @@ test('the hotel\'s own room list: name, bed, breakfast, cancel date, price', () 
     assert.equal(d.name, 'Suite'); assert.equal(d.guests, 3); assert.equal(d.freeCancellationUntil, '2029-12-30', 'the last such day before arrival'); assert.equal(d.stayTotalInclTax, 1740);
 });
 test('rooms of the next seller are never given to the hotel, whatever stands between them', () => {
-    for (const between of [MORE, '| 3 more room rates | Fewer room rates |', '|', '| Something new |', '| Something new | And more |']) {
+    for (const between of [MORE, '| 3 more room rates | Fewer room rates |', '|', '| Something new |', '| Something new | And more |', '| Agoda | $90 | $110 | $220 | Visit site |']) {
         const lists = read(`${OWN} ${between} ${EXPEDIA} ${MORE} All options`);
         assert.equal(lists.get('Grand X').rooms.length, 4, between);
         assert.ok(lists.get('Grand X').rooms.every((r) => !/Classic|Expedia/.test(r.name)), between);
     }
     assert.equal(read(`${OWN} ${MORE} ${EXPEDIA} ${MORE} All options`).get('Expedia.com').rooms.length, 2);
+});
+test('a room whose button names another seller is left out', () => {
+    const lists = read('Featured options | Grand X | Official Site | $100 | $120 | $240 | Visit site | King | $100 | $120 | $240 | Visit site | King | $90 | $110 | $220 | Visit site @Agoda');
+    assert.equal(lists.get('Grand X').rooms.length, 1); assert.equal(lists.size, 1);
 });
 test('a repeated list is read once, the longest copy', () => {
     const short = 'Featured options | Grand X | Official Site | $100 | $120 | $240 | Get price | King Room | $100 | $120 | $240 | Visit site';
@@ -45,7 +56,7 @@ test('a room name that contradicts the terms leaves them unknown', () => {
     assert.equal(rooms[1].breakfast, true); assert.equal(rooms[2].breakfast, null);
 });
 
-const html = (text) => `<html data-default-days="2030-01-10,2030-01-12"><title>Grand X - Google hotels</title>${T(text).map((x) => `<span>${x}</span>`).join('')}</html>`;
+const html = (text) => `<html data-default-days="2030-01-10,2030-01-12"><title>Grand X - Google hotels</title>${markup(text)}</html>`;
 const LINES = (official) => `All options | Grand X | Official Site | ${official} | Visit site | Booking.com | Member discount available | , | · | $99 | $99 | $119 | $238 | Visit site | Smallsite | 2 guests | , | · | $90 with taxes + fees | Nightly base price | Nightly price with taxes + fees | Stay total with taxes + fees | $80 | $80 | $90 | $180 | Visit site |
  Expedia.com | 2 guests | , | · | $121 with taxes + fees | Nightly base price | Nightly price with taxes + fees | Stay total with taxes + fees | $101 | $101 | $121 | $242 | Visit site`;
 const stay = (text, more = {}) => {

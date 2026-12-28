@@ -1,16 +1,16 @@
 // The room lists on a Google hotel page: what each seller, the hotel itself included, asks for every room.
-// One block: "<seller> | [Official Site] | [notes] | $a | $b | $c | Visit site | [notes] | <room> | [facts] | $a | $b | $c | Visit site | ... | Visit site for more options"
+// One list: "<seller> | [Official Site] | [notes] | $a | $b | $c | Visit site | [notes] | <room> | [facts] | $a | $b | $c | Visit site | ..."
+import { htmlToTokens } from './html.js';
+
 const MONEY = /^[^\d\s]{0,4}\s?\d[\d,.]*$/;
 const isMoney = (x) => MONEY.test(x || '');
 const money = (x) => Number(String(x).replace(/,/g, '').match(/\d+(?:\.\d+)?/)[0]);
 const copy = (s) => Buffer.from(s).toString(); // a slice would keep the whole page in memory
 
-const BUTTON = /^(Visit site|Get price)$/;
-const END = /^(Visit site for more options|Fewer room rates|\d+ more room rates?)$/;
-const SITE_NAME = /^[\w-]+(\.[\w-]+)*\.(com|net|org|travel|co|co\.uk|[a-z]{2})$/i;
+const HEADING = /^(Featured options|All options|Visit site for more options|Fewer room rates|\d+ more room rates?)$/;
 const NOTE = /free enrollment|^Get rewards$|guarantee|^Save (up to )?\d|^Join |^Earn |^Lower this price|^Unlock /i;
 // Facts Google writes under a room name, joined by "·"
-const FACT = /^(\d+ (king|queen|double|single|twin|full|sofa|bunk|futon|large|small|extra-large)? ?beds?|\d+ guests?|Free cancellation( until .+)?|(free )?breakfast|Suite|Balcony|Kitchen(ette)?|\d+ bedrooms?)$/i;
+const FACT = /^(\d+ (king|queen|double|single|twin|full|sofa|bunk|futon|large|small|extra-large)? ?beds?|\d+ guests?|Free cancellation( until .+)?|(free )?breakfast|Suite|Balcony|Kitchen(ette)?|[a-z ]*view|(free )?wi-?fi|(free )?parking|\d+ bedrooms?)$/i;
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 // Rates that need a card, a membership or a contract. The room list has no mark for them, only the name tells.
 const MEMBER_NAME = /\bmembers?\b/i;
@@ -48,37 +48,27 @@ function roomOf(words, figures, checkIn) {
     const until = find(/^Free cancellation/i); const cancel = until && !NO_REFUND.test(name) ? until : null;
     const meal = !!find(/breakfast/i) || WITH_BREAKFAST.test(name);
     return {
-        name: copy(name.replace(/\s+/g, ' ')).slice(0, 300), bed: copy(find(/beds?$/i) || '') || null, guests: Number(find(/guests?$/i)?.match(/\d+/)[0]) || null,
+        name: copy(name.replaceAll(BAR, '|').replace(/\s+/g, ' ')).slice(0, 300), bed: copy(find(/beds?$/i) || '') || null, guests: Number(find(/guests?$/i)?.match(/\d+/)[0]) || null,
         breakfast: meal && !NO_BREAKFAST.test(name) ? true : null, termsUnclear: (!!until && !cancel) || (meal && NO_BREAKFAST.test(name)), freeCancellation: cancel ? true : null, freeCancellationUntil: cancelBy(cancel, checkIn),
         ...shown, condition: MEMBER_NAME.test(name) ? 'member' : CONDITION_NAME.test(name) ? 'condition_unknown' : 'public',
     };
 }
 
+// Every price has a button "Visit site for <seller>": it proves whose room this is, so a room of one seller is never given to another
+const PRICE_BUTTON = /<button\b[^>]*\baria-label="(?:Visit site|Get price) for ([^"]+)"[^>]*>[\s\S]*?<\/button>/g;
+const MARK = '\u0001'; const BAR = '\u0002'; // BAR stands for a "|" inside a name, which would cut it in two
+
 // Room lists by seller: Map(seller -> { provider, official, rooms }). Google repeats the lists for other screen sizes: the longest copy is read, once.
-// A list ends at the first thing that does not look like a room, so a room of one seller is never given to another.
-export function roomLists(tk, checkIn) {
+export function roomLists(html, checkIn) {
     const lists = new Map();
-    let block = null; let sellerNext = false; let words = []; let figures = [];
-    const close = () => {
-        if (block && block.rooms.length > (lists.get(block.provider)?.rooms.length || 0)) lists.set(block.provider, block);
-        block = null; sellerNext = false; words = []; figures = [];
-    };
-    for (const t of tk) {
-        if (t === 'Featured options' || END.test(t)) { close(); sellerNext = true; continue; }
-        if (t === 'All options') { close(); continue; }
-        if (!block && !sellerNext) continue;
+    let block = null; let words = []; let figures = [];
+    const close = () => { if (block && block.rooms.length > (lists.get(block.provider)?.rooms.length || 0)) lists.set(block.provider, block); block = null; };
+    for (const t of htmlToTokens(html.replaceAll('|', BAR).replace(PRICE_BUTTON, (_, seller) => `|${MARK}${seller}|`))) {
         if (isMoney(t)) { figures.push(t); continue; }
-        if (!BUTTON.test(t)) { if (figures.length) close(); else words.push(t); continue; }
-        const official = /^Official Site$/i.test(words[1] || '');
-        if (sellerNext || official || SITE_NAME.test(words[0] || '')) { // the seller's own line
-            const name = words[0]; close();
-            if (name) block = { provider: copy(name), official, rooms: [] };
-            continue;
-        }
-        const first = !block.rooms.length; const own = first ? words.filter((w) => !NOTE.test(w)) : words;
-        const wellFormed = own.length === 1 || (own.length === 2 && isFacts(own[1]));
-        const room = wellFormed || (first && own.length) ? roomOf(own, figures, checkIn) : null;
-        if (room) block.rooms.push(room); else if (!wellFormed) close();
+        if (!t.startsWith(MARK)) { if (figures.length || HEADING.test(t)) { words = []; figures = []; } if (!HEADING.test(t)) words.push(t); continue; }
+        const seller = t.slice(1).trim(); const at = words.indexOf(seller);
+        if (at >= 0) { close(); block = { provider: copy(seller), official: /^Official Site$/i.test(words[at + 1] || ''), rooms: [] }; } // the seller's own line
+        else if (block?.provider === seller) { const room = roomOf(words.filter((w) => !NOTE.test(w)), figures, checkIn); if (room) block.rooms.push(room); }
         words = []; figures = [];
     }
     close();
