@@ -40,16 +40,16 @@ You pay **$4 per 1,000 priced hotel-stays**. Hotels without a price are free and
 { "chains": ["marriott", "hilton", "jumeirah", "rotana"], "locations": ["Dubai", "Riyadh"], "checkIn": "2027-02-10", "nights": 2 }
 ```
 
-59 hotel groups:
+56 hotel groups:
 
-- **Worldwide:** Marriott, Hilton, IHG, Hyatt, Accor, Wyndham, Radisson, Best Western, Choice, Minor (Anantara, Avani, NH), Meliá, Louvre (Golden Tulip, Campanile), Ascott (Citadines), Steigenberger, Barceló, RIU, Iberostar, Pan Pacific.
+- **Worldwide:** Marriott, Hilton, IHG, Hyatt, Accor, Wyndham, Radisson, Best Western, Choice, Minor (Anantara, Avani, NH), Meliá, Louvre (Golden Tulip, Campanile), Steigenberger, Barceló, RIU, Iberostar, Pan Pacific.
 - **Luxury:** Four Seasons, Kempinski, Shangri-La, Mandarin Oriental, Rosewood, Langham, Dusit, IHCL (Taj), Oberoi, Aman, Peninsula, Kerzner (Atlantis, One&Only), Nobu.
-- **Gulf:** Jumeirah, Rotana, Emaar (Address, Vida, Rove), Millennium, FIVE, JA, Citymax, Central, TIME, Boudl (Narcissus, Braira).
+- **Gulf:** Jumeirah, Rotana, Emaar (Address, Vida, Rove), Millennium, FIVE, JA, Citymax, Central, TIME.
 - **UK and Europe:** Premier Inn, Travelodge UK, Motel One, Leonardo, Dalata (Clayton, Maldron), Scandic.
 - **USA:** MGM Resorts, Caesars, Omni, Loews, Sonesta, Extended Stay America, Motel 6, Red Roof, Drury.
-- **Japan:** Okura Nikko, Toyoko INN, APA.
+- **Japan:** Okura Nikko, Toyoko INN.
 
-All their brands are searched. A few groups, such as Boudl and Ascott, rarely show their own price on Google; their hotels then come with the booking-site price only, free of charge. Only hotels in and around the place are returned, and the brand is checked against the hotel's website or name.
+All their brands are searched. Hotels without a price of their own on Google come with the booking-site price only, free of charge. Only hotels in and around the place are returned, and the brand is checked against the hotel's website or name.
 
 **Many dates in one run:** `checkInDates` (a list) or `dateFrom` + `dateTo` (every day in between), up to `maxDates`. The hotel is looked up once and stays the same for every date.
 

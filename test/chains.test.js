@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { chainProof, nameConfidence, CHAIN_DOMAINS } from '../src/match.js';
-import { listFromSearch, chainOf, resolveChains, chainQueries, CHAINS } from '../src/chains.js';
+import { listFromSearch, chainOf, resolveChains, chainQueries, CHAINS, CHAIN_IDS } from '../src/chains.js';
 
 test('list page → hotels with names', () => {
     const l = listFromSearch(readFileSync(new URL('./fixtures/google_list_marriott_dubai.html', import.meta.url), 'utf8'));
@@ -19,7 +19,8 @@ test('brand → chain', () => {
     for (const [n, c] of Object.entries(cases)) assert.equal(chainOf(n), c, n);
 });
 test('resolve chains', () => {
-    assert.equal(resolveChains(['all']).length, CHAINS.length);
+    assert.equal(resolveChains(['all']).length, CHAIN_IDS.length); assert.ok(CHAIN_IDS.length < CHAINS.length);
+    assert.throws(() => resolveChains(['apa']), /not offered/); assert.ok(!resolveChains(['all']).some((c) => c.id === 'boudl'));
     assert.deepEqual(resolveChains(['Hilton', 'marriott', 'Four Seasons', 'Accor']).map((c) => c.id), ['hilton', 'marriott', 'fourseasons', 'accor']);
     assert.throws(() => resolveChains(['Nope Hotels']));
     assert.equal(chainQueries(resolveChains(['hilton'])[0], 'Dubai', 2)[2], 'Conrad Dubai');
@@ -42,6 +43,7 @@ test('every chain has its own web domain, and W on an MGM address stays Marriott
     for (const c of CHAINS) assert.ok(CHAIN_DOMAINS[c.id], c.id);
     assert.equal(chainProof('marriott', 'W Las Vegas', 'https://wlasvegas.mgmresorts.com/en.html'), 'website');
     assert.equal(chainProof('mgm', 'Bellagio', 'https://bellagio.mgmresorts.com/en.html'), 'website'); assert.equal(chainProof('caesars', 'Caesars Palace', 'https://www.caesars.com/caesars-palace'), 'website');
+    assert.equal(chainProof('loews', 'Loews Royal Pacific Resort at Universal Orlando', 'https://www.universalorlando.com/web/en/us/places-to-stay/loews-royal-pacific-resort'), 'website');
     assert.equal(chainProof('central', 'Royal Central Hotel', 'https://www.example.com/'), null);
 });
 test('typed names of the new groups are matched as before', () => {

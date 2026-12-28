@@ -129,7 +129,7 @@ test('whole runs', T, async (t) => {
         }),
         t.test('all chains: one row names those that are not in the place', async () => {
             const r = await run(setup({ chains: ['all'] }), {});
-            assert.equal(r.code, 0, r.log); assert.equal(uniq(r), 20); assert.equal(r.errors.length, 1, JSON.stringify(r.errors)); assert.match(r.errors[0].message, /Marriott International.*APA Hotels/); assert.doesNotMatch(r.errors[0].message, /: Hilton|, Hilton/);
+            assert.equal(r.code, 0, r.log); assert.equal(uniq(r), 20); assert.equal(r.errors.length, 1, JSON.stringify(r.errors)); assert.match(r.errors[0].message, /Marriott International.*Toyoko INN/); assert.doesNotMatch(r.errors[0].message, /: Hilton|, Hilton/);
         }),
         t.test('a booking site address is refused, free', async () => {
             const r = await run(setup({ hotels: ['https://www.booking.com/hotel/ae/x.html'], chains: [], locations: [] }), {});

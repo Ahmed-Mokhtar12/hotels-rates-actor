@@ -51,13 +51,11 @@
           "barcelo",
           "premierinn",
           "louvre",
-          "ascott",
           "ja",
           "five",
           "citymax",
           "central",
           "time",
-          "boudl",
           "nobu",
           "motelone",
           "travelodge",
@@ -78,8 +76,7 @@
           "motel6",
           "redroof",
           "drury",
-          "toyoko",
-          "apa"
+          "toyoko"
         ],
         "enumTitles": [
           "All big chains",
@@ -113,13 +110,11 @@
           "Barceló",
           "Premier Inn",
           "Louvre Hotels (Golden Tulip, Campanile, Kyriad)",
-          "Ascott (Citadines, Oakwood, lyf)",
           "JA Resorts & Hotels",
           "FIVE Hotels",
           "Citymax Hotels",
           "Central Hotels (Dubai)",
           "TIME Hotels",
-          "Boudl (Narcissus, Braira)",
           "Nobu Hotels",
           "Motel One",
           "Travelodge (UK)",
@@ -140,8 +135,7 @@
           "Motel 6",
           "Red Roof",
           "Drury Hotels",
-          "Toyoko INN",
-          "APA Hotels"
+          "Toyoko INN"
         ]
       },
       "description": "Pick chains (or All). Every hotel of these chains that Google lists in each location gets its official-site price as shown on Google Hotels. Needs Locations."

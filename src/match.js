@@ -163,7 +163,7 @@ export const CHAIN_DOMAINS = {
     mgm: /^mgmresorts\.com$|borgata/,
     caesars: /^caesars\.com$/,
     omni: /omnihotels/,
-    loews: /loewshotels/,
+    loews: /loewshotels|universalorlando/,
     sonesta: /sonesta|redlion/,
     extendedstay: /extendedstayamerica/,
     motel6: /^(motel|studio)6\.com$/,

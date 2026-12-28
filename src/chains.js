@@ -40,13 +40,13 @@ export const CHAINS = [
     // Groups added on 28 Dec 2026. They come last: a name that fits one of the chains above stays there.
     { id: 'premierinn', name: "Premier Inn", q: ['Premier Inn'], re: /premier inn/i },
     { id: 'louvre', name: "Louvre Hotels (Golden Tulip, Campanile, Kyriad)", q: ['Golden Tulip', 'Royal Tulip', 'Tulip Inn', 'Campanile hotel', 'Kyriad', 'Premiere Classe hotel'], re: /golden tulip|royal tulip|\btulip inn|campanile|\bkyriad\b|premi[eè]re classe/i },
-    { id: 'ascott', name: "Ascott (Citadines, Oakwood, lyf)", q: ['Citadines', 'Ascott', 'Oakwood hotel', 'lyf hotel'], re: /\bascott\b|citadines|\blyf\b|oakwood (hotel|premier|suites|residence|studios|apartments)/i },
+    { id: 'ascott', unlisted: true, name: "Ascott (Citadines, Oakwood, lyf)", q: ['Citadines', 'Ascott', 'Oakwood hotel', 'lyf hotel'], re: /\bascott\b|citadines|\blyf\b|oakwood (hotel|premier|suites|residence|studios|apartments)/i },
     { id: 'ja', name: "JA Resorts & Hotels", q: ['JA Resorts', 'JA The Resort', 'JA Beach Hotel'], re: /^ja (beach|palm|lake|hatta|ocean|the resort|manafaru|enchanted|oasis)/i },
     { id: 'five', name: "FIVE Hotels", q: ['FIVE hotel'], re: /^five (palm|jumeirah|luxe|zurich)/i },
     { id: 'citymax', name: "Citymax Hotels", q: ['Citymax'], re: /citymax(?! studio)/i },
     { id: 'central', name: "Central Hotels (Dubai)", q: ['Central Hotels Dubai'], re: /^(royal|c|canal|first) central\b/i },
     { id: 'time', name: "TIME Hotels", q: ['TIME Hotels', 'TIME Oak Hotel', 'TIME Grand Plaza Hotel', 'TIME Asma Hotel'], re: /^time (oak|grand|asma|onyx|royal|express|dunes|crystal|topaz|ruby|opal|moonstone|coral)/i },
-    { id: 'boudl', name: "Boudl (Narcissus, Braira)", q: ['Boudl', 'Braira hotel', 'Narcissus hotel'], re: /\bboudl\b|\bbraira\b|narcissus/i },
+    { id: 'boudl', unlisted: true, name: "Boudl (Narcissus, Braira)", q: ['Boudl', 'Braira hotel', 'Narcissus hotel'], re: /\bboudl\b|\bbraira\b|narcissus/i },
     { id: 'nobu', name: "Nobu Hotels", q: ['Nobu Hotel'], re: /nobu hotel/i },
     { id: 'motelone', name: "Motel One", q: ['Motel One'], re: /motel one/i },
     { id: 'travelodge', name: "Travelodge (UK)", q: ['Travelodge'], re: /travelodge/i },
@@ -68,20 +68,23 @@ export const CHAINS = [
     { id: 'redroof', name: "Red Roof", q: ['Red Roof Inn'], re: /red roof/i },
     { id: 'drury', name: "Drury Hotels", q: ['Drury Inn'], re: /\bdrury (inn|plaza)/i },
     { id: 'toyoko', name: "Toyoko INN", q: ['Toyoko Inn'], re: /toyoko inn/i },
-    { id: 'apa', name: "APA Hotels", q: ['APA Hotel'], re: /^apa (hotel|villa)/i },
+    { id: 'apa', unlisted: true, name: "APA Hotels", q: ['APA Hotel'], re: /^apa (hotel|villa)/i },
 ];
 
-export const CHAIN_IDS = CHAINS.map((c) => c.id);
+// Unlisted: these hotels almost never have a price of their own on Google (1 of 84 in live runs), so the group is not offered. The name still tells brands apart.
+const LISTED = CHAINS.filter((c) => !c.unlisted);
+export const CHAIN_IDS = LISTED.map((c) => c.id);
 const byId = new Map(CHAINS.map((c) => [c.id, c]));
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 export function resolveChains(list) {
     const want = (list || []).map((x) => String(x).trim()).filter(Boolean);
-    if (!want.length || want.some((x) => /^all$/i.test(x))) return CHAINS;
+    if (!want.length || want.some((x) => /^all$/i.test(x))) return LISTED;
     const out = [];
     for (const w of want) {
         const n = norm(w);
         const c = byId.get(w.toLowerCase()) || CHAINS.find((x) => norm(x.name) === n || norm(x.name).startsWith(n) || x.q.some((b) => norm(b) === n));
+        if (c?.unlisted) throw new Error(`"${w}" is not offered as a chain: Google shows no price of their own for these hotels. Put the hotels in "hotels" to get the booking sites' prices.`);
         if (c && !out.includes(c)) out.push(c);
         else if (!c) throw new Error(`Unknown chain "${w}". Use one of: ${CHAIN_IDS.join(', ')} or "all".`);
     }

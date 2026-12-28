@@ -14,7 +14,7 @@ import { fxRate, applyFx } from './fx.js';
 import { createDirectrate, chainCodeFromUrl, perNightRate, DR_CHAINS, DR_SHOP_CREDITS } from './directrate.js';
 import { withRetry, createDeadline, createBlockWatch, createAddressPool } from './reliability.js';
 import { createShare, storeName } from './share.js';
-import { resolveChains, chainOf, listFromSearch, chainQueries, CHAINS } from './chains.js';
+import { resolveChains, chainOf, listFromSearch, chainQueries, CHAINS, CHAIN_IDS } from './chains.js';
 
 await Actor.init();
 const input = Object.fromEntries(Object.entries((await Actor.getInput()) || {}).filter(([, v]) => v != null)); // null = not given
@@ -594,7 +594,7 @@ if (locs.length > 5) await badInput(`${locs.length} locations given, at most 5 p
 if (wantChains && !locs.length) await badInput('chain mode needs "locations", for example ["Dubai", "Riyadh"].');
 let chainList = [];
 try { chainList = wantChains ? resolveChains(chains) : []; } catch (e) { await badInput(e.message); }
-const everyChain = chainList.length === CHAINS.length;
+const everyChain = chainList.length === CHAIN_IDS.length;
 log.info(`hotels=${list.length} chains=${chainList.map((c) => c.id).join(',') || '-'} locations=${locs.join('|') || '-'} stay=${checkIn}..${checkOut} adults=${adults} children=${childrenAges.length} google=${includeGoogle}/${googleMode} proxy=${http.hasProxy}`);
 // Google entity keys / Google Hotels entity URLs in "hotels" go straight to the hotel's Prices page (stable for monitoring)
 const entityOf = (x) => { const m = String(typeof x === 'string' ? x : x.url || '').trim().match(/^google:(C[\w-]{9,})$|\/travel\/hotels\/entity\/(C[\w-]{9,})/); return m ? (m[1] || m[2]) : null; };
