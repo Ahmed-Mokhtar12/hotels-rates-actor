@@ -49,3 +49,7 @@ test('typed names of the new groups are matched as before', () => {
     assert.equal(nameConfidence('Citymax Bur Dubai', 'Citymax Hotel Al Barsha', 'Al Barsha - Dubai - United Arab Emirates', chainOf), 'none');
     assert.equal(nameConfidence('Bellagio Las Vegas', 'Bellagio', '3600 S Las Vegas Blvd, Las Vegas, NV 89109, United States', chainOf), 'high');
 });
+test('a chain hotel without a readable website is recognised by its brand name', () => {
+    assert.equal(chainProof('dalata', 'Clayton Hotel City of London', null), 'name');
+    assert.equal(chainProof('dalata', 'Clayton Plaza Hotel', null), null);
+});

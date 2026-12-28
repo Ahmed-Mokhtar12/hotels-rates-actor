@@ -19,7 +19,7 @@ import { resolveChains, chainOf, listFromSearch, chainQueries, CHAINS } from './
 await Actor.init();
 const input = Object.fromEntries(Object.entries((await Actor.getInput()) || {}).filter(([, v]) => v != null)); // null = not given
 const {
-    hotels = [], chains = [], locations = [], maxHotelsPerChainLocation = 100, maxDistanceKm = null, brandsPerChain = 25, checkIn: checkIn0, checkInDates = [], dateFrom: dateFrom0, dateTo: dateTo0, maxDates = 60, includeAllOffers = false, nights = 1, adults = 2, childrenAges: childrenAges0 = [], currency = 'USD',
+    hotels = [], chains = [], locations = [], maxHotelsPerChainLocation = 100, maxDistanceKm = null, brandsPerChain = 25, checkIn: checkIn0, checkInDates = [], dateFrom: dateFrom0, dateTo: dateTo0, maxDates = 60, includeAllOffers = false, includeRooms = false, nights = 1, adults = 2, childrenAges: childrenAges0 = [], currency = 'USD',
     includeGoogle = true, googleMode = 'fallback', googleCountry: googleCountry0 = 'ae', googleCountryFallbacks = ['us', 'gb'], googleDevice = 'desktop', maxConcurrency = 8, useProxy = true, debugSaveHtml = false, useChainApi = false, chainApiMaxCredits = 10,
 } = input;
 const googleCountry = /^[a-z]{2}$/i.test(String(googleCountry0).trim()) ? String(googleCountry0).trim().toLowerCase() : 'ae';
@@ -248,7 +248,7 @@ async function processHotel(raw) {
                 if (p.entityName && similar(p.entityName, found.name) < 0.5 && similar(found.name, p.entityName) < 0.5) { log.warning(`the page of ${found.name} shows ${p.entityName}: not used`); p = { ...p, status: 'not_read', entityName: null, offers: [] }; }
                 sum.googleEntityName = p.entityName || found.name; sum.address = p.address || null; sum.website = sum.website || p.website || null;
                 if (isUrl && !nameHint) hotelName = sum.googleEntityName;
-                out.push(...googleStay(p, { base: { ...base, hotelName: sum.googleEntityName }, sum, url, currency, nights, includeAllOffers }));
+                out.push(...googleStay(p, { base: { ...base, hotelName: sum.googleEntityName }, sum, url, currency, nights, includeAllOffers, includeRooms }));
             }
         } catch (e) {
             sum.googleStatus = e instanceof BlockedError ? 'blocked' : 'error';
@@ -454,7 +454,7 @@ async function processChainHotel(h) {
             addNearby(h, p.nearby);
         }
         if (!h.chain) { sum.chain = chainOf(sum.googleEntityName); sum.chainName = chainName[sum.chain] || null; sum.hotelName = sum.googleEntityName; }
-        out.push(...googleStay(p, { base: { ...base, chain: sum.chain, hotelName: sum.googleEntityName }, sum, url, currency, nights, includeAllOffers }));
+        out.push(...googleStay(p, { base: { ...base, chain: sum.chain, hotelName: sum.googleEntityName }, sum, url, currency, nights, includeAllOffers, includeRooms }));
     } catch (e) {
         sum.googleStatus = e instanceof BlockedError ? 'blocked' : 'error';
         out.push(makeError({ hotelKey, input: sum.input, checkIn, code: e instanceof BlockedError ? 'google_blocked' : 'google_error', message: e.message }));

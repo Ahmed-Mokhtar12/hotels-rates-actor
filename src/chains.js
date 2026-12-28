@@ -51,7 +51,7 @@ export const CHAINS = [
     { id: 'motelone', name: "Motel One", q: ['Motel One'], re: /motel one/i },
     { id: 'travelodge', name: "Travelodge (UK)", q: ['Travelodge'], re: /travelodge/i },
     { id: 'leonardo', name: "Leonardo Hotels", q: ['Leonardo Hotel', 'NYX Hotel'], re: /^leonardo |\bnyx hotel/i },
-    { id: 'dalata', name: "Dalata (Clayton, Maldron)", q: ['Clayton Hotel', 'Maldron Hotel'], re: /^(clayton|maldron) hotel/i },
+    { id: 'dalata', name: "Dalata (Clayton, Maldron)", q: ['Clayton Hotels', 'Maldron Hotels', 'Clayton Hotel', 'Maldron Hotel'], re: /^(clayton|maldron) hotel/i },
     { id: 'steigenberger', name: "H World International (Steigenberger, IntercityHotel)", q: ['Steigenberger', 'IntercityHotel'], re: /steigenberger|intercityhotel/i },
     { id: 'scandic', name: "Scandic", q: ['Scandic hotel'], re: /^scandic\b|\bby scandic/i },
     { id: 'riu', name: "RIU", q: ['Riu hotel', 'Riu Plaza'], re: /\briu\b/i },

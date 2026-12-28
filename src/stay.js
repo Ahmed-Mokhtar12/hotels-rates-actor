@@ -1,9 +1,11 @@
 // One Google hotel page -> the rows and summary fields of one hotel-stay. Used for typed hotels and for chain mode.
 import { makeRate } from './schema.js';
 import { wrongSymbol } from './google.js';
+import { setSites, setSameTerms, setOwnRooms } from './terms.js';
 
 const lowest = (xs, val) => (xs.length ? xs.reduce((a, b) => (val(a) <= val(b) ? a : b)) : null);
 const total = (o) => o.stayTotalInclTax;
+const percent = (gap, of) => Math.round((gap / of) * 1000) / 10;
 
 function googleRate(base, o, more, nights) {
     const beforeTax = o.nightlyBase != null ? o.nightlyBase * nights : null;
@@ -22,7 +24,7 @@ export function pageProblem(p, { checkIn, checkOut, currency }) {
     return 'ok';
 }
 
-export function googleStay(p, { base, sum, url, currency, nights, includeAllOffers }) {
+export function googleStay(p, { base, sum, url, currency, nights, includeAllOffers, includeRooms }) {
     sum.googleStatus = pageProblem(p, { checkIn: base.checkIn, checkOut: base.checkOut, currency });
     sum.availableForNights = p.availableForNights ?? null;
     if (sum.googleStatus !== 'ok') return [];
@@ -32,6 +34,7 @@ export function googleStay(p, { base, sum, url, currency, nights, includeAllOffe
     sum.googleStatus = own.length ? 'ok' : 'no_official_price'; sum.googleCurrency = currency;
     const cheapest = lowest(sites, total);
     if (cheapest) { sum.otaMin = total(cheapest); sum.otaMinProvider = cheapest.provider; }
+    setSites(sum, sites);
     if (includeAllOffers) for (const o of sites) rows.push(googleRate(row, o, { source: 'google_ota', bookingUrl: url }, nights));
     const open = own.filter((o) => o.condition === 'public');
     const best = lowest(open.length ? open : own, total);
@@ -42,6 +45,14 @@ export function googleStay(p, { base, sum, url, currency, nights, includeAllOffe
         if (best.member) {
             sum.memberPrice = total(best.member);
             rows.push(googleRate(row, { ...best, ...best.member }, { source: 'google_official', bookingUrl, ratePlan: 'member rate', memberRate: true, priceCondition: 'member' }, nights));
+        }
+    }
+    if (best) setOwnRooms(sum, best);
+    setSameTerms(sum, best, sites);
+    if (includeRooms && best?.rooms) {
+        for (const r of best.rooms) {
+            rows.push(googleRate(row, { ...r, provider: best.provider }, { source: 'google_official_room', bookingUrl: p.officialUrl || p.website || url, roomName: r.name, bedType: r.bed, roomGuests: r.guests, mealPlan: r.breakfast ? 'breakfast' : null,
+                freeCancellationUntil: r.freeCancellationUntil, memberRate: r.condition === 'member' ? true : r.condition === 'public' ? false : null, priceCondition: r.condition }, nights));
         }
     }
     return rows;
@@ -65,7 +76,8 @@ export function setGap(sum) {
     const google = sum.officialCondition === 'condition_unknown' ? null : sum.googleOfficial;
     const official = sum.directInCurrency ?? google;
     if (official != null && sum.otaMin != null) {
-        sum.parityDiff = official - sum.otaMin;
+        sum.parityDiff = official - sum.otaMin; sum.gapPct = percent(sum.parityDiff, sum.otaMin);
+        if (sum.majorSiteMin != null) { sum.gapMajorSites = official - sum.majorSiteMin; sum.gapMajorSitesPct = percent(sum.gapMajorSites, sum.majorSiteMin); }
         sum.parityNote = sum.directInCurrency != null && sum.lowestDirect !== sum.directInCurrency ? 'hotel price converted with the daily reference rate' : null;
     } else if (sum.officialCondition === 'condition_unknown') sum.parityNote = 'the hotel price may have a condition (members, a country), so it is not compared';
     else sum.parityNote = 'needs official and OTA price in same currency incl. tax';

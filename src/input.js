@@ -1,5 +1,5 @@
 // Input checks that need no network.
-const KNOWN = ['hotels', 'chains', 'locations', 'maxHotelsPerChainLocation', 'maxDistanceKm', 'brandsPerChain', 'checkIn', 'checkInDates', 'dateFrom', 'dateTo', 'maxDates', 'includeAllOffers', 'nights', 'adults', 'childrenAges', 'currency',
+const KNOWN = ['hotels', 'chains', 'locations', 'maxHotelsPerChainLocation', 'maxDistanceKm', 'brandsPerChain', 'checkIn', 'checkInDates', 'dateFrom', 'dateTo', 'maxDates', 'includeAllOffers', 'includeRooms', 'nights', 'adults', 'childrenAges', 'currency',
     'includeGoogle', 'googleMode', 'googleCountry', 'googleCountryFallbacks', 'googleDevice', 'maxConcurrency', 'useProxy', 'debugSaveHtml', 'useChainApi', 'chainApiMaxCredits', 'minGoogleDelayMs'];
 const OWNER = ['chainApiUsageOnly', 'directrateTest', 'trackChainApiUsage'];
 // Fields people expect from other tools that would change the stay: ignoring them would give a price for the wrong stay

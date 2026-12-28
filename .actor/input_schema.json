@@ -272,6 +272,12 @@
       "default": false,
       "description": "Add one row for each booking site (Booking.com, Expedia, Agoda and others) with its price, not only the official price and the cheapest site. A hotel-stay is then charged when any price is returned."
     },
+    "includeRooms": {
+      "title": "Every room of the hotel",
+      "type": "boolean",
+      "default": false,
+      "description": "Add one row for each room rate the hotel itself sells for these dates: room name, bed, breakfast, last day of free cancellation and price. No extra charge. Only where Google shows the hotel's own room list; the summary says so in roomList."
+    },
     "googleMode": {
       "title": "Google mode",
       "type": "string",
