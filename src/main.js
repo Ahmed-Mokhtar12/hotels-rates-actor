@@ -325,7 +325,7 @@ const inHand = new Set();
 const chainName = Object.fromEntries(CHAINS.map((c) => [c.id, c.name]));
 // Google shows no seller at all: the chain never had a room either (0 prices in 25 answers, Dec 2026), so the paid chain API is not asked
 const NOT_ON_SALE = /^(no_rates_on_google|no_prices)$|_closed$/;
-const gstats = { seen: 0, retries: 0, notRead: 0, req: 0, sorry: 0, skipped: 0, pauseUntil: 0, tripped: false, stays: done.size, priced: state.priced0 };
+const gstats = { seen: 0, retries: 0, notRead: 0, req: 0, sorry: 0, skipped: 0, pauseUntil: 0, tripped: false, stays: done.size, priced: state.priced0, ms: [] };
 const MOBILE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 // Apify's free plan has only 5 datacenter addresses
 const ADDRESSES = Number(process.env.TEST_ADDRESSES) || (Actor.isAtHome() && process.env.APIFY_USER_IS_PAYING === '0' ? 5 : 20);
@@ -344,9 +344,9 @@ async function gget(url, { mobile = false } = {}) {
     if (++gstats.req === FEW.start + 1 && ADDRESSES <= FEW.addresses) { http.atLeast(FEW.delayMs); log.info(`This Apify plan has ${ADDRESSES} proxy addresses: from here on one Google page every ${FEW.delayMs / 1000} s, so that none is blocked. Big cities take longer.`); }
     let address = null;
     try {
-        const r = await withRetry(() => http.request(url, { sessionId: (address = addresses.next())?.id, headers: { accept: 'text/html,application/xhtml+xml', ...(mobile ? { 'user-agent': MOBILE_UA } : {}) }, timeoutMs: 45000 }), { onRetry: (e) => { gstats.retries++; log.debug(`Google request, trying again: ${e.message}`); } });
+        let t0; const r = await withRetry(() => { t0 = Date.now(); return http.request(url, { sessionId: (address = addresses.next())?.id, headers: { accept: 'text/html,application/xhtml+xml', ...(mobile ? { 'user-agent': MOBILE_UA } : {}) }, timeoutMs: 45000 }); }, { onRetry: (e) => { gstats.retries++; log.debug(`Google request, trying again: ${e.message}`); } });
         if (/\/sorry\/|unusual traffic from your computer/i.test(r.text.slice(0, 20000))) throw new BlockedError('google block page', 429);
-        addresses.ok(address);
+        gstats.ms.push(Date.now() - t0); addresses.ok(address);
         if (blockWatch.ok()) http.faster();
         return r;
     } catch (e) {
@@ -671,7 +671,8 @@ for (const d of DATES) {
 await saveState(); if (!leaving) await share.stop();
 if (leaving) { log.info('Waiting for the move to the other server.'); await new Promise((r) => setTimeout(r, Actor.isAtHome() ? 15000 : 10)); await Actor.reboot(); if (Actor.isAtHome()) await new Promise((r) => setTimeout(r, 300000)); }
 if (dr && input.trackChainApiUsage) await recordUsage(dr, dr.credits).catch((e) => log.warning(`chain API usage: ${e.message}`));
-log.info(`google requests=${gstats.req} blocked=${gstats.sorry} retried=${gstats.retries} skipped_outside_location=${gstats.skipped || 0} unfinished=${unfinished} finished_on_retry=${finished}`);
+gstats.ms.sort((a, b) => a - b); const seconds = (q) => ((gstats.ms[Math.ceil(gstats.ms.length * q) - 1] || 0) / 1000).toFixed(1);
+log.info(`google requests=${gstats.req} blocked=${gstats.sorry} retried=${gstats.retries} skipped_outside_location=${gstats.skipped || 0} unfinished=${unfinished} finished_on_retry=${finished} seconds per page (half / 9 of 10 / slowest)=${[0.5, 0.9, 1].map((q) => seconds(q)).join('/')}`);
 if (symbols.size) log.debug(`currency symbols seen: ${[...symbols].join(' ')}`);
 if (layout.broken) await Actor.fail('Google changed its hotel page and this version cannot read it. Nothing was charged for the hotels that were not read. Please report it on the Issues page and try again later.');
 await Actor.exit(ending());
