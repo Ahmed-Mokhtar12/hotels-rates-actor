@@ -53,3 +53,9 @@ test('a chain hotel without a readable website is recognised by its brand name',
     assert.equal(chainProof('dalata', 'Clayton Hotel City of London', null), 'name');
     assert.equal(chainProof('dalata', 'Clayton Plaza Hotel', null), null);
 });
+test('a hotel keeps its new brand when the name also tells the old one', () => {
+    assert.equal(chainProof('leonardo', 'Leonardo Hotel London Aldgate - Formerly Hotel Saint', 'https://www.leonardohotels.co.uk/london/x'), 'website');
+    assert.equal(chainProof('hilton', 'Grand Plaza (formerly Hilton Garden Inn)', null), null);
+    assert.equal(chainProof('hilton', 'Formerly Hilton Garden Inn Riga', null), null);
+    assert.equal(chainOf('Citymax Studios'), null); assert.equal(chainOf('Citymax Hotels Bur Dubai'), 'citymax');
+});

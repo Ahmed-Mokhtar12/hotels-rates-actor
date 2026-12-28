@@ -43,7 +43,7 @@ export const CHAINS = [
     { id: 'ascott', name: "Ascott (Citadines, Oakwood, lyf)", q: ['Citadines', 'Ascott', 'Oakwood hotel', 'lyf hotel'], re: /\bascott\b|citadines|\blyf\b|oakwood (hotel|premier|suites|residence|studios|apartments)/i },
     { id: 'ja', name: "JA Resorts & Hotels", q: ['JA Resorts', 'JA The Resort', 'JA Beach Hotel'], re: /^ja (beach|palm|lake|hatta|ocean|the resort|manafaru|enchanted|oasis)/i },
     { id: 'five', name: "FIVE Hotels", q: ['FIVE hotel'], re: /^five (palm|jumeirah|luxe|zurich)/i },
-    { id: 'citymax', name: "Citymax Hotels", q: ['Citymax'], re: /citymax/i },
+    { id: 'citymax', name: "Citymax Hotels", q: ['Citymax'], re: /citymax(?! studio)/i },
     { id: 'central', name: "Central Hotels (Dubai)", q: ['Central Hotels Dubai'], re: /^(royal|c|canal|first) central\b/i },
     { id: 'time', name: "TIME Hotels", q: ['TIME Hotels', 'TIME Oak Hotel', 'TIME Grand Plaza Hotel', 'TIME Asma Hotel'], re: /^time (oak|grand|asma|onyx|royal|express|dunes|crystal|topaz|ruby|opal|moonstone|coral)/i },
     { id: 'boudl', name: "Boudl (Narcissus, Braira)", q: ['Boudl', 'Braira hotel', 'Narcissus hotel'], re: /\bboudl\b|\bbraira\b|narcissus/i },

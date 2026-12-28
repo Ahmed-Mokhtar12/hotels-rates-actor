@@ -64,7 +64,7 @@ All their brands are searched. Only hotels in and around the place are returned,
 | `rowType` | What it is | Charged |
 |---|---|---|
 | `hotelSummary` | One per hotel and date: official price, cheapest booking site, gap, status and a message in plain words | No |
-| `rate` | One per price: the official price, the member price when Google shows both, each room of the hotel's own booking engine, and each booking site with `includeAllOffers` | A hotel-stay with at least one price is one charge |
+| `rate` | One per price: the official price, the member price when Google shows both, each room of the hotel's own booking engine, every room of the hotel's own list with `includeRooms`, and each booking site with `includeAllOffers` | A hotel-stay with at least one price is one charge |
 | `error` | Why an input or a hotel gave nothing | No |
 
 Useful fields in the summary:
@@ -78,6 +78,12 @@ Useful fields in the summary:
 | `visitorCountry` | The country of the visitor the official price is for, when the hotel's link says so |
 | `matchConfidence` | How close the name is: `exact`, `high` or `medium` |
 | `googleEntityKey` | The hotel's fixed ID. Use `google:KEY` in `hotels` to read the same hotel every day |
+| `parityDiff`, `gapPct` | Against the cheapest seller of all, however small |
+| `gapMajorSites`, `gapMajorSitesPct` | Against the cheapest of the big sites: Booking.com, Expedia, Hotels.com, Agoda, Trip.com, Priceline |
+| `sameTermsGap`, `sameTermsGapPct` | Against a big site **at the same terms**: both prices can be cancelled free of charge, and both include breakfast or neither says so. Not always the same room. Empty when the terms of one side are not shown |
+| `bookingPrice`, `expediaPrice`, `sellersFound` | The two biggest sites, and how many sellers have a price |
+| `lowestRefundable`, `refundableUntil`, `lowestWithBreakfast` | From the hotel's own room list: cheapest rate with free cancellation and its last free day, cheapest rate with breakfast |
+| `roomList`, `roomRatesFound` | `public`: the room list was read. `member_prices`: Google shows only what members pay, so it sets no public price. `not_shown`: Google has no list for this hotel today |
 | `lowestDirect`, `lowestMember` | Prices from the hotel's own booking engine, when it is one of the supported ones |
 
 Prices are for the whole stay in one room.
@@ -113,6 +119,7 @@ Sold out, closed, blocked, not found and duplicate hotels are free. Set a maximu
 | `checkIn`, `nights`, `adults` | `YYYY-MM-DD`, or a moving date such as `+30d` (counted in UTC); empty means 30 days from today. Default 1 night, 2 adults |
 | `checkInDates`, `dateFrom`, `dateTo`, `maxDates` | Many dates |
 | `currency` | USD, EUR, GBP, AED, SAR, KWD, QAR, BHD, OMR, EGP, JOD, TRY, INR, CHF, JPY, CNY |
+| `includeRooms` | One row for each room rate of the hotel itself: room, bed, breakfast, last day of free cancellation, price. No extra charge |
 | `includeAllOffers` | One row for each booking site |
 | `googleMode` | `always` also reads Google when the hotel's own engine gave a price, so every hotel gets a gap |
 | `googleCountry` | Country the prices are asked from, default `ae` |
@@ -134,6 +141,8 @@ The synchronous call waits up to 5 minutes, enough for a list of hotels. For who
 ## Questions
 
 **Is this the price on the hotel's own website?** It is the "Official site" offer that the hotel sends to Google Hotels. Google can hold it for some hours, so it can differ after a price change. For Rotana hotels, and hotels on Cloudbeds or SiteMinder (direct-book.com), the hotel's own booking engine is read as well.
+
+**Why is the gap so big for some hotels?** `parityDiff` compares with the cheapest seller on Google, often a small reseller, and that price may be for another room or without cancellation. Use `gapMajorSitesPct` for the big sites and `sameTermsGapPct` for a like-for-like view.
 
 **Why does a hotel have no official price?** Many hotels do not advertise their own price on Google; then you see `only_booking_sites`. Others are closed, or sell only longer stays; the message says so.
 

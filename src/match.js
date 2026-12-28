@@ -184,7 +184,8 @@ export function chainOfSite(website) {
 }
 
 // -> 'website' | 'name' | null (not a hotel of this chain)
-export function chainProof(chain, name, website) {
+export function chainProof(chain, fullName, website) {
+    const name = String(fullName || '').replace(/\s*[-–,(]\s*(formerly|former|previously|ex-)\b.*$/i, ''); // "Leonardo Hotel Aldgate - Formerly Hotel Saint" is a Leonardo today
     if (NOT_NOW.test(name || '')) return null;
     const host = website ? siteHost(website) : null;
     if (host && CHAIN_DOMAINS[chain]?.test(host)) return 'website';
