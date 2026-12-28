@@ -155,4 +155,7 @@ One measurement each, about an hour after the previous test, so part of the gain
 
 Found while publishing: on public build 0.1.22 the sharing silently did nothing, because with limited permissions an Actor cannot open a named storage that another Actor (our dev one) created. Now each Actor has its own storage, `hotels-direct-rates-speed-<actor id>`, and a run says in its log when it cannot share. Consequence: the dev and the public actor do not share speed with each other, so do not run big tests on both at once.
 Smoke test on 0.1.23, two runs at once: Kuwait City 3/3, Doha 13/13 (Hilton), 16 charged, 0 blocks; the log shows the speed shared and then back to normal. The three-city test was done on dev 0.1.62, not repeated on the public build. 55 tests pass.
-Left: Ahmed merges PR 3.
+PR 3 merged 24 Dec.
+
+## 28 Dec — study and improvement plan (no code changed)
+Ten agents studied the actor, five others debated the plan in two rounds. The final plan waits for Ahmed's approval; it is kept in the project files (`plan-10/PLAN-FINAL.md`), not in this repository. Next after his OK: step 0, then release A1 (right hotel, charged once, true reasons).
