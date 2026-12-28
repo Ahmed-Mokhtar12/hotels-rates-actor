@@ -91,18 +91,32 @@ export function nameFromUrl(url) {
             // e.g. /doha/, /intercontinental/hotels/gb/en/abu-dhabi/auhha/hoteldetail: brand + place words
             const words = [...segs, slug].filter((x) => x && /^[a-z]+(-[a-z]+)*$/i.test(x) && x.length >= 3 && !/^[a-z]{2}$/i.test(x));
             const keep = words.filter((x) => BRAND.test(x.split('-')[0]) || x.includes('-') || words.length <= 2);
-            raw = [host, ...keep.filter((x) => x.toLowerCase().replace(/-/g, '') !== host.toLowerCase().replace(/-/g, ''))].join('-');
+            raw = [/^(all|choicehotels|hotels?|booking|reservations?)$/i.test(host) && keep.length ? '' : host, ...keep.filter((x) => x.toLowerCase().replace(/-/g, '') !== host.toLowerCase().replace(/-/g, '')).map((x) => x.replace(/-hotels$/i, ''))].filter(Boolean).join('-');
         }
+        // Choice: /{state}/{city}/{brand}-hotels/{code} -> "{brand} {city} {state}"
+        const choice = /(^|\.)choicehotels\.com$/i.test(u.hostname) && u.pathname.match(/\/([a-z-]+)\/([a-z-]+)\/([a-z-]+)-hotels\/[a-z]{2}\w+/i);
+        if (choice) raw = [choice[3], choice[2], choice[1] === choice[2] ? '' : choice[1]].filter(Boolean).join('-');
+        // Rotana writes names in one word: /{group}/{country}/dubai/albandararjaanbyrotana
+        if (/(^|\.)rotana\.com$/i.test(u.hostname) && slug) {
+            const city = segs.length >= 3 ? segs[segs.length - 1].toLowerCase() : '';
+            const own = slug.toLowerCase().replace(new RegExp(`${city || '-'}$`), ' ').replace(/hotel$/, ' hotel').replace(/by(?=rotana)/, ' by ').replace(/(rotana|arjaan|rayhaan|centro|edge|suites?|residences?|palace)/g, ' $1 ').replace(/^al(?=[a-z]{4})/, 'al ').trim();
+            return `${own} ${city.replace(/^(abu)(dhabi)$/, '$1 $2')}`.replace(/\s+/g, ' ').trim();
+        }
+        // One brand on its own site: /the-langham/new-york, /new-york/5-star-luxury-hotel-midtown-nyc
+        const own = u.hostname.match(/(langham|peninsula|mandarinoriental|shangri-la|fourseasons)/i)?.[1].toLowerCase();
+        if (own && !raw.toLowerCase().includes(own.slice(0, 6))) raw = `${({ mandarinoriental: 'mandarin-oriental', fourseasons: 'four-seasons' })[own] || own}-${/luxury-hotel|star/i.test(raw) && segs.length ? segs[segs.length - 1] : raw}`;
         // IHG: /{brand}/hotels/{cc}/{lang}/{city}/{code}/hoteldetail -> "{brand} {city}"
         const ihg = u.pathname.match(/^\/([a-z]+)\/hotels\/[a-z]{2}\/[a-z]{2}\/([a-z-]+)\/[a-z0-9]{4,6}\/hoteldetail/i);
-        if (ihg) raw = `${({ holidayinn: 'holiday-inn', hiexpress: 'holiday-inn-express', crowneplaza: 'crowne-plaza', staybridge: 'staybridge-suites', candlewood: 'candlewood-suites' })[ihg[1].toLowerCase()] || ihg[1]}-${ihg[2]}`;
-        let toks = raw.replace(/\.(html?|php|aspx)$/i, '').split(/[-_.]+/).filter((t) => t && !/\d/.test(t));
+        if (ihg) raw = `${({ holidayinn: 'holiday-inn', holidayinnexpress: 'holiday-inn-express', holidayinnresorts: 'holiday-inn-resort', holidayinnclubvacations: 'holiday-inn-club-vacations', hotelindigo: 'hotel-indigo', hiexpress: 'holiday-inn-express', crowneplaza: 'crowne-plaza', staybridge: 'staybridge-suites', candlewood: 'candlewood-suites', vignettecollection: 'vignette-collection' })[ihg[1].toLowerCase()] || ihg[1]}-${ihg[2]}`;
+        let toks = raw.replace(/\.(html?|php|aspx)$/i, '').split(/[-_.]+/).filter((t, i, all) => t && (!/\d/.test(t) || /^home2$/i.test(t) || (t === '8' && /^super$/i.test(all[i - 1]))));
         // chain slugs lead with a property code: "ruhkfhi-hilton-riyadh-olaya", "musca-grand-hyatt-muscat"
         const chainHost = /marriott|ritzcarlton|hilton|hyatt|ihg|starwood|sheraton|westin/i.test(u.hostname);
-        if (toks.length >= 3 && /^[a-z]{4,8}$/i.test(toks[0]) && !BRAND.test(toks[0]) && (BRAND.test(toks[1]) || chainHost)) {
+        if (!ihg && toks.length >= 3 && /^[a-z]{4,8}$/i.test(toks[0]) && !BRAND.test(toks[0]) && (BRAND.test(toks[1]) || chainHost)) {
             toks.shift();
         }
         return toks.join(' ').trim() || null;
     } catch { return null; }
 }
-export const siteKey = (url) => { try { return new URL(url).hostname.replace(/^www\./, '').split('.').slice(-2).join('.'); } catch { return null; } };
+// The registered name of a site: rotana.com, thegoring.co.uk (not just "co.uk")
+const DOUBLE_TLD = /\.(co|com|org|net|gov|ac)\.[a-z]{2}$/i;
+export const siteKey = (url) => { try { const h = new URL(url).hostname.replace(/^www\./, ''); return h.split('.').slice(DOUBLE_TLD.test(h) ? -3 : -2).join('.'); } catch { return null; } };

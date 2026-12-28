@@ -7,10 +7,10 @@
       "title": "Hotels",
       "type": "array",
       "editor": "stringList",
-      "description": "Single hotels: 'Hotel name, City' (a brand alone such as 'Hilton' is refused as ambiguous), website URL, booking-engine URL (Cloudbeds / SiteMinder), or a Google Hotels entity URL / google:ENTITY_KEY (best for monitoring the same hotel). Optional when using chain mode.",
+      "description": "Hotel name with its city ('Atlantis The Palm Dubai'), the hotel's own website, or a Google Hotels link / google:ENTITY_KEY (best for watching the same hotel every day). Surest: 'https://www.hotel.com | Hotel Name City'. Links to booking sites and maps are refused. Leave empty in chain mode.",
       "prefill": [
-        "Pulitzer Amsterdam",
-        "Atlantis The Palm Dubai"
+        "Atlantis The Palm Dubai",
+        "Pulitzer Amsterdam"
       ]
     },
     "chains": {
@@ -82,13 +82,14 @@
           "Barceló"
         ]
       },
-      "description": "Chain mode: pick chains (or All). Every hotel of these chains found on Google in each location gets its brand.com (Official Site) price. Needs Locations."
+      "description": "Pick chains (or All). Every hotel of these chains that Google lists in each location gets its official-site price as shown on Google Hotels. Needs Locations."
     },
     "locations": {
       "title": "Locations (chain mode)",
       "type": "array",
       "editor": "stringList",
-      "description": "Cities or areas, e.g. Dubai, Riyadh, London. Only hotels in and around the place are returned."
+      "description": "Cities or areas, for example Dubai, Riyadh, London. At most 5 per run. Only hotels in and around the place are returned.",
+      "maxItems": 5
     },
     "maxDistanceKm": {
       "title": "Max distance from the centre (km)",
@@ -155,7 +156,7 @@
       "default": 1,
       "minimum": 1,
       "maximum": 30,
-      "description": "Length of stay"
+      "description": "Length of stay. Some hotels sell only longer stays: the summary then says how many nights have rooms."
     },
     "adults": {
       "title": "Adults",
@@ -163,14 +164,14 @@
       "default": 2,
       "minimum": 1,
       "maximum": 8,
-      "description": "Adults in one room"
+      "description": "Adults in one room. Prices are for one room."
     },
     "childrenAges": {
       "title": "Children ages",
       "type": "array",
       "editor": "json",
       "default": [],
-      "description": "Ages of children, e.g. [8]. Direct engines only; Google price is for adults only."
+      "description": "Ages of children, for example [8]. Used only when the hotel's own booking engine is read. Google prices are for adults only."
     },
     "currency": {
       "title": "Currency",
@@ -201,13 +202,13 @@
       "title": "Include Google official-site price",
       "type": "boolean",
       "default": true,
-      "description": "Read Google Hotels 'Official site' price and OTA minimum."
+      "description": "Read the 'Official site' price and the booking sites' prices on Google Hotels."
     },
     "includeAllOffers": {
       "title": "Every booking site price",
       "type": "boolean",
       "default": false,
-      "description": "Add one row per booking site (Booking.com, Expedia, Agoda…) with its price, not only the official price and the cheapest OTA. A hotel-stay is charged when any price is returned."
+      "description": "Add one row for each booking site (Booking.com, Expedia, Agoda and others) with its price, not only the official price and the cheapest site. A hotel-stay is then charged when any price is returned."
     },
     "googleMode": {
       "title": "Google mode",
@@ -218,18 +219,18 @@
         "always"
       ],
       "enumTitles": [
-        "Only when direct price not available",
-        "Always (enables parity gap)"
+        "Only when the hotel's own site gave no price",
+        "Always (needed for the parity gap on every hotel)"
       ],
       "default": "fallback",
-      "description": "When to read Google."
+      "description": "When to read Google for hotels given as a website."
     },
     "googleCountry": {
       "title": "Google country (gl)",
       "type": "string",
       "editor": "textfield",
       "default": "ae",
-      "description": "Point of sale country code for Google."
+      "description": "Two-letter country the prices are asked from. If the hotel shows no official price there, its home country, the US and the UK are tried; visitorCountry tells which visitor the price is for."
     },
     "maxConcurrency": {
       "title": "Max concurrency",
@@ -238,13 +239,6 @@
       "minimum": 1,
       "maximum": 10,
       "description": "Hotels processed in parallel"
-    },
-    "useChainApi": {
-      "title": "Brand-direct fallback (Marriott, Hilton, Hyatt, IHG, Radisson, Wyndham, Best Western, Meliá, Choice)",
-      "type": "boolean",
-      "description": "Chain mode: when Google shows no brand.com price for a hotel of these chains, fetch the chain's own lowest rate (public, or member where only that is returned). Rows have source=chain_api. Same price per hotel-stay.",
-      "default": true,
-      "editor": "checkbox"
     }
   },
   "required": []

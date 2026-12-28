@@ -1,10 +1,15 @@
 // Hotels Direct Rates (DigitLab). Direct booking-engine price (Cloudbeds, SiteMinder) + Google Hotels official-site price.
+import { createHash } from 'node:crypto';
 import { Actor, log } from 'apify';
 import { createHttp, BlockedError } from './http.js';
 import { makeRate, makeSummary, makeError } from './schema.js';
-import { detect, targetFromUrl, SUPPORTED, nameFromUrl, siteKey } from './detect.js';
-import { googleUrl, parseGooglePage, entityKeys, entityPricesUrl, geoList } from './google.js';
-import { similar, nameConfidence, chainProof, chainOfSite, distanceKm, placeArea, dateProblem, countryCode } from './match.js';
+import { detect, targetFromUrl, SUPPORTED, nameFromUrl } from './detect.js';
+import { googleUrl, parseGooglePage, entityPricesUrl, geoList, OTA_HOST } from './google.js';
+import { chainProof, chainOfSite, similar, distanceKm, placeArea, dateProblem, countryCode } from './match.js';
+import { createResolver, isHotelPage } from './resolve.js';
+import { googleStay, setLowestDirect, setGap } from './stay.js';
+import { checkFields, readAges } from './input.js';
+import { isOwnerActor, runOwnerTool, recordUsage } from './owner.js';
 import { fxRate, applyFx } from './fx.js';
 import { createDirectrate, chainCodeFromUrl, perNightRate, DR_CHAINS, DR_SHOP_CREDITS } from './directrate.js';
 import { withRetry, createDeadline, createBlockWatch, createAddressPool } from './reliability.js';
@@ -14,46 +19,26 @@ import { resolveChains, chainOf, listFromSearch, chainQueries, CHAINS } from './
 await Actor.init();
 const input = Object.fromEntries(Object.entries((await Actor.getInput()) || {}).filter(([, v]) => v != null)); // null = not given
 const {
-    hotels = [], chains = [], locations = [], maxHotelsPerChainLocation = 100, maxDistanceKm = null, brandsPerChain = 25, checkIn: checkIn0, checkInDates = [], dateFrom, dateTo, maxDates = 60, includeAllOffers = false, nights = 1, adults = 2, childrenAges = [], currency = 'USD',
-    includeGoogle = true, googleMode = 'fallback', googleCountry: googleCountry0 = 'ae', googleCountryFallbacks = ['us', 'gb'], googleDevice = 'desktop', maxConcurrency = 8, useProxy = true, debugSaveHtml = false, useChainApi = true, chainApiMaxCredits = 10,
+    hotels = [], chains = [], locations = [], maxHotelsPerChainLocation = 100, maxDistanceKm = null, brandsPerChain = 25, checkIn: checkIn0, checkInDates = [], dateFrom, dateTo, maxDates = 60, includeAllOffers = false, nights = 1, adults = 2, childrenAges: childrenAges0 = [], currency = 'USD',
+    includeGoogle = true, googleMode = 'fallback', googleCountry: googleCountry0 = 'ae', googleCountryFallbacks = ['us', 'gb'], googleDevice = 'desktop', maxConcurrency = 8, useProxy = true, debugSaveHtml = false, useChainApi = false, chainApiMaxCredits = 10,
 } = input;
 const googleCountry = /^[a-z]{2}$/i.test(String(googleCountry0).trim()) ? String(googleCountry0).trim().toLowerCase() : 'ae';
 if (googleCountry !== String(googleCountry0).trim().toLowerCase()) log.warning(`googleCountry "${googleCountry0}" is not a two-letter country code, using "ae".`);
 
-// Owner-only: record chain-API quota (scheduled reminder). Input: { chainApiUsageOnly: true }
-if (input.chainApiUsageOnly && process.env.DIRECTRATE_API_KEY) {
-    const u = (await createDirectrate(process.env.DIRECTRATE_API_KEY, { log }).usage()).json || {};
-    await (await Actor.openKeyValueStore('directrate-usage')).setValue('LATEST', { at: new Date().toISOString(), plan: u.plan, used: u.credits_used, limit: u.credits_limit, remaining: u.credits_remaining, resetsOn: u.resets_on });
-    log.info(`directrate: ${u.credits_remaining} of ${u.credits_limit} credits left (plan ${u.plan}, resets ${u.resets_on})`);
-    await Actor.exit();
-}
-// Dev-only: directrate API test (free credits). Input: { directrateTest: { chains, location, checkIn, nights, maxHotels, currency } }
-if (input.directrateTest && process.env.DIRECTRATE_API_KEY) {
-    const t = input.directrateTest; const dr = createDirectrate(process.env.DIRECTRATE_API_KEY, { log });
-    // shopCodes: { chain: [..] } lists every rate of single hotels (1+ credit each), to explain a price difference
-    for (const [chain, codes] of Object.entries(t.shopCodes || {})) for (const code of codes) {
-        try { const sh = await dr.shop({ chain, code, checkIn: t.checkIn, nights: t.nights || 1, filters: null }); await Actor.pushData({ rowType: 'drShop', chain, code, credits: sh.credits, lowest: sh.json?.lowest, rates: (sh.json?.rates || []).slice(0, 60) }); }
-        catch (e) { await Actor.pushData({ rowType: 'drError', chain, message: e.message, status: e.status ?? null }); }
-    }
-    for (const chain of t.chains || []) {
-        try {
-            const h = t.codes?.[chain] ? { credits: 0, json: { hotels: t.codes[chain].map((code) => ({ code })) } } : await dr.hotels(chain, t.location); // codes: { chain: [..] } skips the paid lookup
-            const list = (h.json?.hotels || []).slice(0, t.maxHotels || 25);
-            log.info(`${chain} ${t.location}: ${h.json?.hotels?.length ?? 0} hotels, ${h.credits} cr`);
-            await Actor.pushData({ rowType: 'drHotels', chain, location: t.location, credits: h.credits, count: h.json?.hotels?.length ?? 0, supported: h.json?.supported, hotels: list.map((x) => ({ code: x.code, name: x.name, brand: x.brand })) });
-            if (!list.length) continue;
-            const c = await dr.compset({ chain, codes: list.map((x) => x.code), checkIn: t.checkIn, nights: t.nights || 1, currency: t.currency });
-            log.info(`${chain} compset: ${c.credits} cr`);
-            await Actor.pushData({ rowType: 'drCompset', chain, credits: c.credits, hotels: c.json?.hotels || [], currency: c.json?.currency });
-            if (t.shop) { const sh = await dr.shop({ chain, code: list[0].code, checkIn: t.checkIn, nights: t.nights || 1 }); await Actor.pushData({ rowType: 'drShop', chain, credits: sh.credits, status: sh.json?.status, lowest: sh.json?.lowest, hotel: sh.json?.hotel, nRates: sh.json?.rates?.length }); }
-        } catch (e) { log.warning(e.message); await Actor.pushData({ rowType: 'drError', chain, message: e.message, status: e.status ?? null }); }
-    }
-    const u = await dr.usage().catch((e) => ({ json: { error: e.message } }));
-    await Actor.pushData({ rowType: 'drUsage', creditsThisRun: dr.credits, usage: u.json });
-    await Actor.exit();
-}
+if (await runOwnerTool(input)) await Actor.exit();
 // Wrong input ends the run with a clear message (nothing is charged).
 async function badInput(message) { log.error(message); await Actor.fail(`Input problem: ${message}`); }
+// A field that is not known would be ignored, and the price would be for another stay than the one asked for
+const fields = checkFields(input);
+if (fields.ignored.length) log.warning(`These input fields are not known and are ignored: ${fields.ignored.join(', ')}`);
+if (fields.wrong.length) {
+    const message = `Input field not known: ${fields.wrong.map((x) => `"${x.field}" (use ${x.use})`).join(', ')}. Nothing was read and nothing was charged.`;
+    await Actor.pushData(makeError({ hotelKey: 'input', input: fields.wrong.map((x) => x.field).join(', '), code: 'unknown_field', message }));
+    await Actor.exit(message);
+}
+const childrenAges = readAges(childrenAges0);
+const saved = (key) => withRetry(() => Actor.getValue(key), { retryIf: () => true });
+const state = { charged: {}, pins: {}, ...((await saved('STATE')) || {}) };
 const addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 let DATES = [checkIn0, ...(checkInDates || [])].map((d) => String(d || '').trim()).filter(Boolean);
 if (dateFrom || dateTo) {
@@ -64,14 +49,15 @@ if (dateFrom || dateTo) {
 }
 const badDates = [...new Set(DATES)].map((d) => dateProblem(d)).filter(Boolean);
 if (badDates.length) await badInput(`check-in date ${badDates.join('; ')}.`);
-if (!DATES.length) { DATES = [addDays(new Date().toISOString().slice(0, 10), 30)]; log.warning(`No check-in date given: using ${DATES[0]} (30 days from today).`); }
+if (!DATES.length) { DATES = [state.defaultDate ||= addDays(new Date().toISOString().slice(0, 10), 30)]; // kept, so a restart after midnight does not move the date
+    log.warning(`No check-in date given: using ${DATES[0]} (30 days from today).`); }
 DATES = [...new Set(DATES)].sort();
 if (DATES.length > maxDates) { log.warning(`${DATES.length} check-in dates requested, capped to maxDates=${maxDates}`); DATES = DATES.slice(0, maxDates); }
 let checkIn = DATES[0];
 let checkOut = addDays(checkIn, nights);
 let stay = { checkIn, checkOut, nights, adults, childrenAges };
-const setDate = (d) => { checkIn = d; checkOut = addDays(d, nights); stay = { checkIn, checkOut, nights, adults, childrenAges }; };
-const entityCache = new Map(); // hotel input → Google entity key (resolved once, reused for every date)
+const newBrake = () => ({ pages: new Set(), seller: false, on: false });
+const setDate = (d) => { checkIn = d; checkOut = addDays(d, nights); stay = { checkIn, checkOut, nights, adults, childrenAges }; brake = newBrake(); };
 const http = await createHttp({ useProxy, minDelayMs: Actor.isAtHome() ? 400 : (input.minGoogleDelayMs ?? 400) });
 // Some engines (Rotana) answer the Apify direct IP but challenge datacenter proxies: no proxy, slow pacing
 const httpDirect = await createHttp({ useProxy: false, minDelayMs: 3000 });
@@ -79,9 +65,7 @@ let stopAll = false;
 
 // ---- Staying alive: the platform can move or restart a run at any moment, and every run has a time limit.
 // Progress is saved, so a restarted run goes on where it stopped: no hotel twice, no second charge.
-const saved = (key) => withRetry(() => Actor.getValue(key), { retryIf: () => true });
-const state = { charged: {}, ...((await saved('STATE')) || {}) };
-const { charged } = state;
+const { charged, pins } = state; // charged: hotel-stay -> input that paid for it; pins: input -> its Google hotel, the same for every date
 const done = new Set(); // hotel-stays already in the dataset
 let writing = Promise.resolve(); let queued = null;
 // One write at a time; calls that come while a write waits share it, and it carries their changes too
@@ -108,237 +92,220 @@ if (state.started) {
 state.started = true; await saveState();
 
 
-// same hotel site: same registrable domain and, for multi-hotel (chain) paths, overlapping path words
-const pathWords = (u) => { try { return new URL(u).pathname.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !/^(en|hotels?|html?|overview|index|home)$/.test(w)); } catch { return []; } };
-function siteMatch(a, b) {
-    if (!siteKey(a) || siteKey(a) !== siteKey(b)) return false;
-    const A = pathWords(a); const B = new Set(pathWords(b));
-    if (!A.length || !B.size) return A.length === 0 && B.size === 0 || (A.length <= 1 && B.size <= 1);
-    return A.filter((w) => B.has(w)).length >= Math.min(2, A.length, B.size);
+// ---- Reading hotel pages
+const symbols = new Set(); // currency asked for + symbol seen, for the log
+const layout = { known: 0, unknown: new Set(), broken: false };
+let unfinished = 0; let finished = 0; // pages asked again because Google sent them without results
+let brake; // per date: hotel pages read before the first price of any seller
+async function readPage(url, options) {
+    let { text } = await gget(url, options); let p = parseGooglePage(text);
+    // An unfinished page is a fault at Google, not a refusal: two more tries
+    for (let n = 0; n < 2 && p.unfinished && !halted() && !deadline.closing(); n++) { unfinished++; ({ text } = await gget(url, options)); p = parseGooglePage(text); if (!p.unfinished) finished++; }
+    const key = url.match(/\/entity\/([^/?]+)/)?.[1];
+    if (key && isHotelPage(p)) {
+        layout.known++; brake.pages.add(key);
+        if (p.offers.length) brake.seller = true;
+        // Nobody sells anything at 100 hotels: more pages would only cost the customer time and money
+        if (!brake.on && !brake.seller && brake.pages.size >= 100) { brake.on = true; log.warning(`100 hotel pages read and no seller shows a price for ${checkIn}: the rest of this date is not read.`); }
+    } else if (key && /^(layout_unknown|not_read)$/.test(p.status)) { layout.unknown.add(key); if (layout.unknown.size >= 10 && !layout.known) await checkLayout(); }
+    for (const o of p.offers || []) if (o.currencySymbol) symbols.add(`${currency}=${o.currencySymbol}`);
+    return { p, text };
 }
+// Ten hotels and not one readable page: is it Google's page or these hotels? Two big hotels that always have a page decide.
+const REFERENCE_HOTELS = ['ChUIrOmZudHNsKo4GgkvbS8wYnk3dDgQAQ', 'ChUIzYGfsLP03b1HGgkvbS8wMnE4emYQAQ'];
+let layoutCheck = null;
+const checkLayout = () => (layoutCheck ||= (async () => {
+    for (const key of REFERENCE_HOTELS) {
+        const p = parseGooglePage((await gget(entityPricesUrl(key, stayQuery()))).text);
+        if (isHotelPage(p) || !/^(layout_unknown|not_read)$/.test(p.status)) return;
+    }
+    layout.broken = true; stopAll = true;
+    log.error('Google changed its hotel page and this version cannot read it: stopping the run.');
+})().catch((e) => log.warning(`reference hotels not read: ${e.message}`)));
+const stayQuery = () => ({ checkIn, checkOut, adults, currency, gl: googleCountry });
+const resolver = createResolver({ read: (url) => readPage(url), urls: { search: (query) => googleUrl({ query, ...stayQuery() }), hotel: (key) => entityPricesUrl(key, stayQuery()) } });
 
-// Google statuses that still identify the hotel, even without a price
-const KNOWN_HOTEL = /^(ok|no_rates_on_google|(temporarily|permanently)_closed)$/;
 // The hotel's own offer can be missing for one Google country: read the same hotel, dates and currency in others.
 // The hotel's own country comes first, because chains often send their price only to the home market.
-async function otherCountries(key, q, p, url, sum) {
+async function otherCountries(key, p, url, sum) {
     for (const gl of new Set([countryCode(p.address), ...googleCountryFallbacks])) {
-        if (p.closed || p.status === 'blocked' || (p.status === 'ok' && p.offers.some((o) => o.official))) break;
+        if (p.closed || /^(blocked|not_read|layout_unknown)$/.test(p.status) || (p.status === 'ok' && p.offers.some((o) => o.official))) break;
         if (!gl || gl === googleCountry) continue;
-        const u2 = entityPricesUrl(key, { ...q, gl });
-        const p2 = parseGooglePage((await gget(u2)).text);
+        const u2 = entityPricesUrl(key, { ...stayQuery(), gl });
+        let p2; try { p2 = (await readPage(u2)).p; } catch (e) { if (p.status !== 'ok') throw e; log.debug(e.message); break; } // keep the prices already read
         if (p2.closed || (p2.status === 'ok' && (p2.offers.some((o) => o.official) || p.status !== 'ok'))) { p = p2; url = u2; sum.googlePointOfSale = gl; }
     }
     return { p, url };
 }
 
+// Google hotel of a typed name or address. Asked once per run: later dates use the same hotel, or give no price.
+async function findHotel(hotelKey, ask) {
+    const pin = pins[hotelKey];
+    if (pin?.key) return { ok: true, ...pin };
+    if (pin?.failed) return pin.failed;
+    const r = await ask();
+    if (r.ok) {
+        if (pin?.name && pin.name !== r.name) return { ok: false, status: 'not_read', options: [], final: false };
+        pins[hotelKey] = { key: r.key, name: r.name, confidence: r.confidence };
+    } else if (r.final) pins[hotelKey] = { failed: r };
+    if (r.ok || r.final) saveState();
+    return r;
+}
+
+// The hotel's own booking engine. An engine that answers with a challenge is not asked again in this run.
+const engineOff = new Set(); const siteInfo = new Map();
+async function ownEngine(target, sum, base, hotelName, ages = childrenAges) {
+    sum.engine = target.engine; sum.engineId = target.code;
+    if (engineOff.has(target.engine)) { sum.directStatus = 'blocked'; return { rows: [] }; }
+    let res; try { res = await SUPPORTED[target.engine].fetchRates(target, { ...stay, childrenAges: ages }, { http, httpDirect, currency }); } catch (e) { if (e instanceof BlockedError && target.engine === 'rotana') engineOff.add('rotana'); throw e; }
+    if (res.status === 'blocked' && target.engine === 'rotana') { engineOff.add('rotana'); log.info('Rotana\'s booking site asked for a check: it is left alone for the rest of the run.'); }
+    sum.directStatus = res.status;
+    const fx = res.currency && res.currency.toUpperCase() !== currency.toUpperCase() && res.rows.length ? await fxRate(res.currency, currency).catch((e) => { log.warning(e.message); return null; }) : null;
+    const rows = res.rows.map((r) => {
+        const row = makeRate({ ...base, ...r, hotelName: hotelName || res.hotelName, source: 'direct', engine: target.engine, provider: 'official_booking_engine', currencyReturned: res.currency, bookingUrl: res.bookingUrl,
+            pricePerNightInclTax: r.priceTotalInclTax != null ? r.priceTotalInclTax / nights : null });
+        return fx ? applyFx(row, fx, currency) : row;
+    });
+    setLowestDirect(sum, rows, currency);
+    return { rows, hotelName: res.hotelName };
+}
+
+// input: "name" | "url" | "url | name hint" | {url, name}
+function readHotelInput(raw) {
+    let text = typeof raw === 'string' ? raw.trim() : String(raw.url || raw.name || '').trim();
+    let hint = typeof raw === 'object' && raw.url && raw.name ? String(raw.name).trim() : null;
+    if (/^\S+\.\S+\s+\|\s+\S/.test(text)) { const i = text.indexOf(' | '); hint = text.slice(i + 3).trim() || hint; text = text.slice(0, i).trim(); }
+    if (/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(\/\S*)?$/i.test(text)) text = `https://${text}`; // "hotel.com/page" without https
+    const isUrl = /^https?:\/\//i.test(text);
+    return { text, hint, isUrl, hotelKey: isUrl ? text.toLowerCase().replace(/^http:/, 'https:').replace(/\/+$/, '') : text.toLowerCase().replace(/\s+/g, ' ') };
+}
+// Booking sites and maps are not a hotel's own address
+const notHotelSite = (url) => { try { const h = new URL(url).hostname; return OTA_HOST.test(h) || /(^|\.)(google\.[a-z.]+|goo\.gl|g\.co|facebook\.com|instagram\.com)$/i.test(h); } catch { return true; } };
+
 async function processHotel(raw) {
-    // input: "name" | "url" | "url | name hint" | {url, name}
-    let inputStr = typeof raw === 'string' ? raw.trim() : (raw.url || raw.name || '');
-    let nameHint = typeof raw === 'object' && raw.url && raw.name ? String(raw.name).trim() : null;
-    if (typeof raw === 'string' && /^https?:\/\/\S+\s+\|\s+\S/.test(inputStr)) { const i = inputStr.indexOf(' | '); nameHint = inputStr.slice(i + 3).trim(); inputStr = inputStr.slice(0, i).trim(); }
-    if (/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(\/\S*)?$/i.test(inputStr)) inputStr = `https://${inputStr}`; // "hotel.com/page" without https
-    const isUrl = /^https?:\/\//i.test(inputStr);
-    const hotelKey = inputStr.toLowerCase();
+    const { text: inputStr, hint: nameHint, isUrl, hotelKey } = readHotelInput(raw);
     if (done.has(stayKey(hotelKey))) return;
     const base = { hotelKey, checkIn, checkOut, nights, adults, children: childrenAges.length, currencyRequested: currency };
-    const sum = { hotelKey, input: inputStr, checkIn, checkOut, adults, children: childrenAges.length, directStatus: 'not_attempted', googleStatus: 'not_attempted' };
-    const out = [];
-    let hotelName = isUrl ? null : inputStr;
-    let nameCands = [hotelName];
+    const sum = { hotelKey, input: inputStr, checkIn, checkOut, nights, adults, currency, children: childrenAges.length, directStatus: 'not_attempted', googleStatus: 'not_attempted' };
+    const out = []; const notes = []; // notes: why the hotel's own site gave no price, only of interest when nothing else did
+    const fail = (code, message) => makeError({ hotelKey, input: inputStr, checkIn, code, message });
+    let hotelName = isUrl ? nameHint : inputStr;
+    let nameCands = [inputStr];
 
-    // 1) Direct
+    // 1) The hotel's own booking engine
+    if (isUrl && notHotelSite(inputStr)) {
+        sum.googleStatus = 'unsupported_address';
+        await deliver(sum, [fail('unsupported_address', 'This is a booking site, a map or a social page, not a hotel\'s own web address. Give the hotel name with its city, or its own website.')]);
+        return;
+    }
     if (isUrl) {
+        let siteName = null;
         try {
-            let target = targetFromUrl(inputStr); let det = {};
-            if (!target && /(^|\.)rotana\.com\//i.test(inputStr.replace(/^https?:\/\//, ''))) det = { unsupported: 'rotana (hotel not in id map yet)' };
-            else if (!target) { det = await detect(inputStr, { http }); target = det.target; hotelName = det.name; sum.website = inputStr; }
-            if (target) {
-                sum.engine = target.engine; sum.engineId = target.code;
-                const res = await SUPPORTED[target.engine].fetchRates(target, stay, { http, httpDirect, currency });
-                hotelName = res.hotelName || hotelName;
-                sum.directStatus = res.status;
-                let fx = null;
-                if (res.currency && res.currency.toUpperCase() !== currency.toUpperCase() && res.rows.length) {
-                    fx = await fxRate(res.currency, currency).catch((e) => { log.warning(e.message); return null; });
-                }
-                for (const r of res.rows) {
-                    const row = makeRate({ ...base, ...r, hotelName, source: 'direct', engine: target.engine, provider: 'official_booking_engine', currencyReturned: res.currency, bookingUrl: res.bookingUrl,
-                        pricePerNightInclTax: r.priceTotalInclTax != null ? r.priceTotalInclTax / nights : null });
-                    out.push(fx ? applyFx(row, fx, currency) : row);
-                }
-            } else {
-                sum.directStatus = det.unsupported ? 'engine_unsupported' : 'engine_not_found';
-                out.push(makeError({ hotelKey, input: inputStr, checkIn, code: sum.directStatus, message: det.unsupported ? `booking engine "${det.unsupported}" not supported yet` : 'no supported booking engine found on website' }));
+            const info = siteInfo.get(hotelKey) || await (async () => {
+                const target = targetFromUrl(inputStr);
+                if (target) return { target };
+                if (/(^|\.)rotana\.com\//i.test(inputStr.replace(/^https?:\/\//, ''))) return { unsupported: 'rotana (hotel not in id map yet)' };
+                return detect(inputStr, { http });
+            })();
+            siteInfo.set(hotelKey, info); siteName = info.name || null;
+            if (info.target) { const own = await ownEngine(info.target, sum, base, nameHint); siteName ||= own.hotelName; out.push(...own.rows); } else {
+                sum.directStatus = info.unsupported ? 'engine_unsupported' : 'engine_not_found';
+                notes.push(fail(sum.directStatus, info.unsupported ? `booking engine "${info.unsupported}" not supported yet` : 'no supported booking engine found on website'));
             }
         } catch (e) {
             sum.directStatus = e instanceof BlockedError ? 'blocked' : 'error';
-            out.push(makeError({ hotelKey, input: inputStr, checkIn, code: sum.directStatus, message: e.message }));
+            if (sum.directStatus === 'blocked') siteInfo.set(hotelKey, siteInfo.get(hotelKey) || { unsupported: 'site blocks cloud addresses' });
+            notes.push(fail(sum.directStatus, e.message));
         }
-        sum.website = sum.website || inputStr;
-        nameCands = [nameHint, hotelName, nameFromUrl(inputStr)];
-        hotelName = nameHint || hotelName || nameFromUrl(inputStr);
+        sum.website = inputStr;
+        nameCands = [nameHint, siteName, nameFromUrl(inputStr)];
+        hotelName = nameHint || siteName || nameFromUrl(inputStr);
     }
-    const directRates = out.filter((r) => r.rowType === 'rate');
-    setLowestDirect(sum, directRates);
 
-    // 2) Google official site (fallback by default)
-    const wantGoogle = includeGoogle && (googleMode === 'always' || !directRates.length);
-    if (wantGoogle && hotelName) {
+    // 2) The hotel's own offer on Google (by default only when its site gave no price)
+    if (includeGoogle && (googleMode === 'always' || !out.length)) {
         try {
-            const gq = { checkIn, checkOut, adults, currency, gl: googleCountry };
-            const names = [...new Set(nameCands.filter(Boolean))];
-            const inSite = isUrl ? siteKey(inputStr) : null;
-            const nameSim = (x) => Math.max(0, ...names.map((n) => similar(n, x)));
-            // accept: same hotel website (strong), or similar name unless Google's website is a different domain (then need a near-exact name)
-            const ambiguousSeen = [];
-            const matches = (pg) => {
-                if (!isUrl) { // typed name: every distinctive word must fit, and it must name one hotel
-                    const c = nameConfidence(inputStr, pg.entityName, pg.address, chainOf);
-                    if (c === 'ambiguous') ambiguousSeen.push(pg.entityName);
-                    if (c === 'none' || c === 'ambiguous') return false;
-                    sum.matchConfidence = c; return true;
-                }
-                sum.matchConfidence = 'medium';
-                if (pg.website && siteMatch(inputStr, pg.website)) { sum.matchConfidence = 'high'; return true; }
-                const sim = Math.max(nameSim(pg.entityName), ...pg.offers.filter((o) => o.official).map((o) => nameSim(o.provider)));
-                if (sim < 0.5) return false;
-                if (inSite && pg.website && siteKey(pg.website) !== inSite && !/google\./.test(pg.website)) return sim >= 0.75;
-                return true;
-            };
-            // up to 3 distinct query candidates (hint, site name, URL words) until Google resolves the hotel
-            let cands = [...new Set(nameCands.filter((x) => x && x.length >= 3).map((x) => x.trim()))].slice(0, 3);
-            // Google sometimes returns an empty search for long URL-derived names: add shorter variants (first 4 / 3 words); list results are ranked by name
-            const w0 = (cands[0] || '').split(/\s+/);
-            const shorts = [w0.length > 4 ? w0.slice(0, 4).join(' ') : null, w0.length >= 4 ? w0.slice(0, 3).join(' ') : null].filter(Boolean);
-            cands = [...new Set([...cands.slice(0, 2), ...shorts, ...cands.slice(2)])].slice(0, 4);
-            let url; let p; let entityOk = false; let g;
-            const tried = new Set();
-            const cachedKey = entityCache.get(hotelKey);
-            if (cachedKey) {
-                url = entityPricesUrl(cachedKey, gq); p = parseGooglePage((await gget(url)).text); entityOk = KNOWN_HOTEL.test(p.status);
-            }
-            const options = new Set();
-            for (const q of (entityOk ? [] : cands)) {
-                url = googleUrl({ query: q, ...gq });
-                g = await gget(url);
-                p = parseGooglePage(g.text);
-                if (debugSaveHtml && p.status !== 'ok') await Actor.setValue(`G_${hotelKey.replace(/[^a-z0-9]+/g, '_').slice(0, 60)}`, g.text, { contentType: 'text/html' });
-                if (p.status === 'blocked' || p.status === 'consent') break;
-                entityOk = p.status === 'ok' && matches(p);
-                if (entityOk && p.offers.some((o) => o.official)) break;
-                // Search page shows only top offers: open the Google "Prices" page of the best-matching hotels (detail panel first, then by name)
-                const listed = listFromSearch(g.text); listed.slice(0, 6).forEach((x) => options.add(x.name));
-                if (ambiguousSeen.length) break;
-                const ranked = listed.map((it) => ({ key: it.key, s: nameSim(it.name) })).filter((x) => x.s >= 0.5).sort((x, y) => y.s - x.s);
-                const keys = [...new Set([entityKeys(g.text)[0], ...ranked.map((x) => x.key)].filter((k) => k && !tried.has(k)))].slice(0, 3);
-                for (const key of keys) {
-                    tried.add(key);
-                    const eu = entityPricesUrl(key, gq);
-                    const p2 = parseGooglePage((await gget(eu)).text);
-                    if (KNOWN_HOTEL.test(p2.status) && matches(p2)) { p = p2; url = eu; entityOk = true; entityCache.set(hotelKey, key); break; }
-                    if (!entityOk && p2.status !== 'ok' && KNOWN_HOTEL.test(p2.status)) p = p2;
-                }
-                if (entityOk || ambiguousSeen.length) break;
-            }
-            const foundKey = entityOk ? entityCache.get(hotelKey) || (g ? entityKeys(g.text)[0] : null) : null;
-            if (foundKey) ({ p, url } = await otherCountries(foundKey, gq, p, url, sum));
-            if (entityOk && p.entityName) hotelName = isUrl && !nameHint ? p.entityName : hotelName;
-            const datesOk = !p.dates || (p.dates[0] === checkIn && p.dates[1] === checkOut);
-            sum.googleEntityName = p.entityName; sum.address = entityOk ? p.address : null; sum.website = sum.website || (entityOk ? p.website : null); sum.googleEntityKey = entityCache.get(hotelKey) || null;
-            if (!entityOk) sum.matchConfidence = null;
-            if (!entityOk && ambiguousSeen.length) {
-                sum.googleStatus = 'ambiguous_name'; sum.googleEntityName = null;
-                out.push(makeError({ hotelKey, input: inputStr, checkIn, code: 'ambiguous_hotel_name', message: `"${inputStr}" can mean several hotels. Add the full name and city, for example: ${[...options].slice(0, 5).join(' / ') || ambiguousSeen[0]}` }));
-            } else if (p.status !== 'ok') sum.googleStatus = p.status;
-            else if (!datesOk) sum.googleStatus = 'date_mismatch';
-            else if (!entityOk) sum.googleStatus = 'hotel_mismatch';
-            else {
-                const off = p.offers.filter((o) => o.official);
-                const ota = p.offers.filter((o) => !o.official);
-                sum.googleStatus = off.length ? 'ok' : 'no_official_price';
-                sum.googleCurrency = currency;
-                if (ota.length) { const m = ota.reduce((a, b) => (a.stayTotalInclTax <= b.stayTotalInclTax ? a : b)); sum.otaMin = m.stayTotalInclTax; sum.otaMinProvider = m.provider; }
-                if (includeAllOffers) pushOtaRows(out, ota, { ...base, hotelName: p.entityName || hotelName }, url);
-                if (off.length) {
-                    const o = off.reduce((a, b) => (a.stayTotalInclTax <= b.stayTotalInclTax ? a : b));
-                    sum.googleOfficial = o.stayTotalInclTax; sum.googleOfficialProvider = o.provider; hotelName = hotelName || o.provider;
-                    out.push(makeRate({ ...base, hotelName: p.entityName || hotelName, source: 'google_official', engine: 'google', provider: o.provider, roomName: null,
-                        priceBeforeTax: o.nightlyBase != null ? o.nightlyBase * nights : null, taxesAndFees: o.nightlyBase != null ? o.stayTotalInclTax - o.nightlyBase * nights : null,
-                        priceTotalInclTax: o.stayTotalInclTax, pricePerNightInclTax: o.nightlyInclTax, refundable: o.freeCancellation ? true : null, currencyReturned: currency, bookingUrl: p.officialUrl || p.website || url, sourceUrl: url }));
-                }
+            const found = await findHotel(hotelKey, () => (isUrl ? resolver.byUrl(inputStr, nameCands) : resolver.byName(inputStr)));
+            if (!found.ok) {
+                sum.googleStatus = found.status; sum.didYouMean = found.options;
+                if (found.status !== 'not_read') out.push(fail(found.status === 'ambiguous_name' ? 'ambiguous_hotel_name' : found.status, googleRefusal(inputStr, found)));
+            } else {
+                sum.googleEntityKey = found.key; sum.matchConfidence = found.confidence;
+                // A search page with the hotel open often has its official offer already; its Prices page has everything
+                let { page: p, url } = found;
+                if (!p || (found.key && !/\/entity\//.test(url) && !(p.status === 'ok' && p.offers.some((o) => o.official)))) { url = entityPricesUrl(found.key, stayQuery()); ({ p } = await readPage(url)); }
+                if (found.key && isHotelPage(p)) ({ p, url } = await otherCountries(found.key, p, url, sum));
+                if (p.entityName && similar(p.entityName, found.name) < 0.5 && similar(found.name, p.entityName) < 0.5) { log.warning(`the page of ${found.name} shows ${p.entityName}: not used`); p = { ...p, status: 'not_read', entityName: null, offers: [] }; }
+                sum.googleEntityName = p.entityName || found.name; sum.address = p.address || null; sum.website = sum.website || p.website || null;
+                if (isUrl && !nameHint) hotelName = sum.googleEntityName;
+                out.push(...googleStay(p, { base: { ...base, hotelName: sum.googleEntityName }, sum, url, currency, nights, includeAllOffers }));
             }
         } catch (e) {
             sum.googleStatus = e instanceof BlockedError ? 'blocked' : 'error';
-            out.push(makeError({ hotelKey, input: inputStr, checkIn, code: e instanceof BlockedError ? 'google_blocked' : 'google_error', message: e.message }));
+            out.push(fail(e instanceof BlockedError ? 'google_blocked' : 'google_error', e.message));
         }
-    } else if (wantGoogle) sum.googleStatus = 'no_hotel_name';
-
+    }
     sum.hotelName = hotelName;
     sum.chain = chainOf(sum.googleEntityName || hotelName);
     if (readAgain(raw, sum, out)) return;
-    const finish = async () => {
-        // parity (same basis + currency only)
-        const officialIncl = sum.lowestDirectBasis === 'inclTax' && sum.lowestDirectCurrency === currency ? sum.lowestDirect : sum.googleOfficial;
-        if (officialIncl != null && sum.otaMin != null) sum.parityDiff = officialIncl - sum.otaMin;
-        else sum.parityNote = 'needs official and OTA price in same currency incl. tax';
-        // 3) Charge + deliver: 1 event per hotel-stay with ≥1 priced rate; dedupe across retries/resurrects
-        await deliver(sum, out, `${hotelKey}|${checkIn}|${nights}|${adults}|${childrenAges.join('-')}`);
-    };
+    if (!out.some((r) => r.rowType === 'rate')) out.push(...notes);
+    const finish = async () => { setGap(sum); await deliver(sum, out); };
     // No official price anywhere, but the address carries the chain's own hotel code: ask the chain API (batched later)
     const drChain = dr && !childrenAges.length && sum.googleOfficial == null && sum.lowestDirect == null && !NOT_ON_SALE.test(sum.googleStatus)
         ? Object.keys(DR_CHAINS).find((c) => chainCodeFromUrl(c, sum.website)) : null;
     if (drChain) { sum.chain = drChain; sum.googleEntityName = sum.googleEntityName || hotelName; deferred.push({ sum, out, base, finish }); return; }
     await finish();
 }
+function googleRefusal(input, { status, options }) {
+    const list = options.length ? options.join(' / ') : null;
+    if (status === 'ambiguous_name') return `"${input}" can mean several hotels. Add the full name and city${list ? `, for example: ${list}` : ''}.`;
+    if (status === 'wrong_place') return `"${input}" was found only in another place${list ? `: ${list}` : ''}. Check the city.`;
+    if (status === 'no_hotel_name') return 'No hotel name could be read from this address. Add it: "address | hotel name, city".';
+    if (/[^\u0000-\u024f\s\d]/.test(input) && !list) return `"${input}" was not found. Names in other scripts are not read yet: use the English name with the city, or the hotel's website.`;
+    return `No hotel on Google matches "${input}" well enough.${list ? ` Did you mean: ${list}?` : ' Check the spelling and add the city.'}`;
+}
 
 // Page not readable, or without any price block: read it once more after the others, a fresh page often has it. A blocked page is asked once more too, at the end and after the pause, never more (Ahmed's OK, 23 Dec 2026).
 let secondLook = new Set(); let isSecondLook = false;
 function readAgain(item, sum, out) {
-    if (isSecondLook || halted() || gstats.tripped || deadline.closing() || out.some((r) => r.rowType === 'rate') || !/^(error|no_prices|date_mismatch|consent|blocked)$/.test(sum.googleStatus)) return false;
+    if (isSecondLook || halted() || gstats.tripped || deadline.closing() || out.some((r) => r.rowType === 'rate') || !(/^(error|date_mismatch|date_unproven|currency_mismatch|consent|blocked|not_read|layout_unknown)$/.test(sum.googleStatus) || (sum.googleStatus === 'no_prices' && !sum.availableForNights))) return false;
     secondLook.add(item); return true;
 }
 
-// Lowest price anyone can book; the member-only price is reported apart.
-function setLowestDirect(sum, rates) {
-    const val = (r) => r.priceTotalInclTax ?? r.priceBeforeTax;
-    const low = (xs) => (xs.length ? xs.reduce((a, b) => (val(a) <= val(b) ? a : b)) : null);
-    const priced = rates.filter((r) => val(r) > 0);
-    const best = low(priced.filter((r) => !r.memberRate)); const mem = low(priced.filter((r) => r.memberRate));
-    if (best) { sum.lowestDirect = val(best); sum.lowestDirectCurrency = best.currencyReturned; sum.lowestDirectBasis = best.priceTotalInclTax != null ? 'inclTax' : 'beforeTax'; }
-    if (mem) { sum.lowestMember = val(mem); sum.lowestDirectCurrency = sum.lowestDirectCurrency || mem.currencyReturned; }
-}
-
-// One event per hotel-stay with a price. Returns false when the user's budget is used up: then the priced rows are not delivered.
-async function chargeStay(key) {
-    if (charged[key]) return true;
+// One event per real hotel and date with a price. Returns true (paid), 'free' (Apify refused the call), 'duplicate',
+// or false when the user's budget is used up: then the priced rows are not delivered.
+async function chargeStay(sum) {
+    const ids = [sum.googleEntityKey ? `google:${sum.googleEntityKey}` : null, sum.engineId ? `${sum.engine}:${sum.engineId}` : null].filter(Boolean);
+    const keys = (ids.length ? ids : [sum.hotelKey]).map((id) => `${id}|${sum.checkIn}|${nights}|${adults}|${childrenAges.join('-')}`);
+    const payer = keys.map((k) => charged[k]).find(Boolean);
+    if (payer === sum.hotelKey) return true;
+    if (payer) { sum.duplicateOf = payer; return 'duplicate'; }
     if (stopAll) return false;
-    let res; try { res = await Actor.charge({ eventName: 'hotel-stay' }); } catch (e) { log.warning(`charge failed, row delivered free: ${e.message}`); return 'free'; }
-    if (res?.eventChargeLimitReached) { stopAll = true; log.info('Charge limit reached, stopping.'); if (!res.chargedCount) return false; }
-    charged[key] = true; await saveState();
+    for (const k of keys) charged[k] = sum.hotelKey; // before the call, so a second spelling of the hotel cannot pay at the same moment
+    const undo = () => { for (const k of keys) delete charged[k]; };
+    const id = `${Actor.getEnv().actorRunId || 'local'}|${keys[0]}`; // the same key after a restart is not charged again by Apify
+    let res; try { res = await Actor.charge({ eventName: 'hotel-stay', idempotencyKey: createHash('sha256').update(id).digest('hex').slice(0, 40) }); } catch (e) { undo(); log.warning(`charge failed, row delivered free: ${e.message}`); return 'free'; }
+    if (res?.eventChargeLimitReached) { stopAll = true; log.info('Charge limit reached, stopping.'); if (!res.chargedCount) { undo(); return false; } }
+    await saveState();
     return true;
 }
 async function deliver(...args) {
     const p = deliverNow(...args); delivering.add(p);
     try { await p; } finally { delivering.delete(p); }
 }
-async function deliverNow(sum, out, chargeKey) {
+async function deliverNow(sum, out) {
+    const stayId = `${sum.hotelKey}|${sum.checkIn}`;
+    if (done.has(stayId) || inHand.has(stayId)) return;
+    inHand.add(stayId);
     const priced = out.some((r) => r.rowType === 'rate' && (r.priceTotalInclTax ?? r.priceBeforeTax) > 0);
-    const paid = priced ? await chargeStay(chargeKey) : false;
+    const paid = priced ? await chargeStay(sum) : false;
     if (priced && !paid) return;
     sum.charged = paid === true; gstats.stays++; if (priced) gstats.priced++;
-    await push([...out, makeSummary(sum)]);
-    done.add(`${sum.hotelKey}|${sum.checkIn}`);
+    // The prices of a hotel given twice are in the rows of the first one
+    await push([...(paid === 'duplicate' ? out.filter((r) => r.rowType !== 'rate') : out), makeSummary(sum)]);
+    done.add(stayId);
 }
-
-function pushOtaRows(out, ota, base, url) {
-    for (const o of ota) {
-        if (!(o.stayTotalInclTax > 0)) continue;
-        out.push(makeRate({ ...base, source: 'google_ota', engine: 'google', provider: o.provider,
-            priceBeforeTax: o.nightlyBase != null ? o.nightlyBase * nights : null, taxesAndFees: o.nightlyBase != null ? o.stayTotalInclTax - o.nightlyBase * nights : null,
-            priceTotalInclTax: o.stayTotalInclTax, pricePerNightInclTax: o.nightlyInclTax, refundable: o.freeCancellation ? true : null, currencyReturned: currency, bookingUrl: url, sourceUrl: url }));
-    }
-}
+const inHand = new Set();
 
 // ---- Chain mode: chain(s) × location(s) → all chain hotels on Google → brand.com ("Official Site") price per hotel
 const chainName = Object.fromEntries(CHAINS.map((c) => [c.id, c.name]));
@@ -439,24 +406,27 @@ function addNearby(h, nearby) {
         const x = { ...n, geo: null, chain: cid, location: h.location, viaNearby: true };
         enumState.found.set(n.key, x); enumState.perCL.set(kk, (enumState.perCL.get(kk) || 0) + 1);
         chainHotels?.push(x); // the pool that reads the hotels is still running and picks it up
+        if (state.listed) saveHotels();
         log.info(`found next to ${h.name}: ${n.name}`);
     }
 }
+// One write at a time, like the state
+let hotelsQueued = null; let hotelsWriting = Promise.resolve();
+const saveHotels = () => (hotelsQueued ||= (hotelsWriting = hotelsWriting.then(() => { hotelsQueued = null; return withRetry(() => Actor.setValue('HOTELS', { hotels: chainHotels, areas: [...areas] }), { retryIf: () => true }); }).catch((e) => log.warning(`hotel list not saved: ${e.message}`))));
 const areas = new Map(); // location → centre + radius
 async function processChainHotel(h) {
     const hotelKey = `google:${h.key}`;
     const base = { hotelKey, checkIn, checkOut, nights, adults, children: 0, currencyRequested: currency, chain: h.chain };
     const sum = { hotelKey, input: h.input || `${chainName[h.chain]} @ ${h.location}`, hotelName: h.name, chain: h.chain, chainName: chainName[h.chain], location: h.location, googleEntityKey: h.key,
-        checkIn, checkOut, adults, children: 0, directStatus: 'not_attempted', googleStatus: 'not_attempted', parityNote: null };
+        checkIn, checkOut, nights, adults, currency, children: 0, directStatus: 'not_attempted', googleStatus: 'not_attempted' };
     const out = [];
     try {
-        let url = entityPricesUrl(h.key, { checkIn, checkOut, adults, currency, gl: googleCountry });
-        let p = parseGooglePage((await gget(url, { mobile: googleDevice === 'mobile' })).text);
-        ({ p, url } = await otherCountries(h.key, { checkIn, checkOut, adults, currency }, p, url, sum));
-        sum.googleEntityName = p.entityName || h.name; sum.website = p.website;
-        sum.address = p.address || null;
+        let url = entityPricesUrl(h.key, stayQuery());
+        let { p } = await readPage(url, { mobile: googleDevice === 'mobile' });
+        ({ p, url } = await otherCountries(h.key, p, url, sum));
+        sum.googleEntityName = p.entityName || h.name; sum.website = p.website; sum.address = p.address || null;
         // Chain mode: Google city searches also list far-away hotels of the brand and brand/sales pages. Skip those.
-        if (h.location && !h.input) {
+        if (h.location && !h.input && isHotelPage(p)) {
             const nm = sum.googleEntityName || '';
             const area = areas.get(h.location); const km = area && p.geo ? distanceKm(area.center, p.geo) : null;
             if (km != null && km > area.radiusKm) { gstats.skipped++; log.info(`skip, ${Math.round(km)} km from ${h.location}: ${nm}`); return; }
@@ -470,57 +440,26 @@ async function processChainHotel(h) {
             addNearby(h, p.nearby);
         }
         if (!h.chain) { sum.chain = chainOf(sum.googleEntityName); sum.chainName = chainName[sum.chain] || null; sum.hotelName = sum.googleEntityName; }
-        const datesOk = !p.dates || (p.dates[0] === checkIn && p.dates[1] === checkOut);
-        if (p.status !== 'ok') sum.googleStatus = p.status;
-        else if (!datesOk) sum.googleStatus = 'date_mismatch';
-        else {
-            const off = p.offers.filter((o) => o.official); const ota = p.offers.filter((o) => !o.official);
-            sum.googleStatus = off.length ? 'ok' : 'no_official_price'; sum.googleCurrency = currency;
-            if (ota.length) { const m = ota.reduce((a, b) => (a.stayTotalInclTax <= b.stayTotalInclTax ? a : b)); sum.otaMin = m.stayTotalInclTax; sum.otaMinProvider = m.provider; }
-            if (includeAllOffers) pushOtaRows(out, ota, { ...base, hotelName: sum.googleEntityName }, url);
-            if (off.length) {
-                const o = off.reduce((a, b) => (a.stayTotalInclTax <= b.stayTotalInclTax ? a : b));
-                sum.googleOfficial = o.stayTotalInclTax; sum.googleOfficialProvider = o.provider;
-                out.push(makeRate({ ...base, hotelName: sum.googleEntityName, source: 'google_official', engine: 'google', provider: o.provider,
-                    priceBeforeTax: o.nightlyBase != null ? o.nightlyBase * nights : null, taxesAndFees: o.nightlyBase != null ? o.stayTotalInclTax - o.nightlyBase * nights : null,
-                    priceTotalInclTax: o.stayTotalInclTax, pricePerNightInclTax: o.nightlyInclTax, refundable: o.freeCancellation ? true : null, currencyReturned: currency, bookingUrl: p.officialUrl || p.website || url, sourceUrl: url }));
-            }
-        }
+        out.push(...googleStay(p, { base: { ...base, chain: sum.chain, hotelName: sum.googleEntityName }, sum, url, currency, nights, includeAllOffers }));
     } catch (e) {
         sum.googleStatus = e instanceof BlockedError ? 'blocked' : 'error';
         out.push(makeError({ hotelKey, input: sum.input, checkIn, code: e instanceof BlockedError ? 'google_blocked' : 'google_error', message: e.message }));
     }
     if (readAgain(h, sum, out)) return;
+    chainSeen.add(`${sum.chain}|${h.location}`);
     // Own booking engine for chains we support directly (Rotana) when Google has no brand.com price
     const own = sum.googleOfficial == null && sum.website ? targetFromUrl(sum.website) : null;
     if (own && SUPPORTED[own.engine]) {
-        try {
-            const res = await SUPPORTED[own.engine].fetchRates(own, { checkIn, checkOut, nights, adults, childrenAges: [] }, { http, httpDirect, currency });
-            sum.engine = own.engine; sum.engineId = own.code; sum.directStatus = res.status;
-            let fx = null;
-            if (res.currency && res.currency.toUpperCase() !== currency.toUpperCase() && res.rows.length) fx = await fxRate(res.currency, currency).catch(() => null);
-            for (const r of res.rows) {
-                const row = makeRate({ ...base, ...r, hotelName: sum.googleEntityName, source: 'direct', engine: own.engine, provider: 'official_booking_engine', currencyReturned: res.currency, bookingUrl: res.bookingUrl,
-                    pricePerNightInclTax: r.priceTotalInclTax != null ? r.priceTotalInclTax / nights : null });
-                out.push(fx ? applyFx(row, fx, currency) : row);
-            }
-            setLowestDirect(sum, out.filter((r) => r.source === 'direct'));
-        } catch (e) { sum.directStatus = e instanceof BlockedError ? 'blocked' : 'error'; }
+        try { out.push(...(await ownEngine(own, sum, base, sum.googleEntityName, [])).rows); } catch (e) { sum.directStatus = e instanceof BlockedError ? 'blocked' : 'error'; }
     }
+    const finish = async () => { setGap(sum); await deliver(sum, out); };
     // Hybrid: no brand.com price on Google -> brand-direct rate from the chain-rate API (batched later per chain+location)
-    if (dr && sum.googleOfficial == null && DR_CHAINS[sum.chain] && sum.googleStatus !== 'blocked' && !NOT_ON_SALE.test(sum.googleStatus) && chainCodeFromUrl(sum.chain, sum.website)) { deferred.push({ h, sum, out, base }); return; }
-    await finalizeChainHotel(sum, out);
-}
-
-async function finalizeChainHotel(sum, out) {
-    const { hotelKey } = sum;
-    if (sum.googleOfficial != null && sum.otaMin != null) sum.parityDiff = sum.googleOfficial - sum.otaMin;
-    else sum.parityNote = 'needs official and OTA price in same currency incl. tax';
-    await deliver(sum, out, `${hotelKey}|${checkIn}|${nights}|${adults}|`);
+    if (dr && sum.googleOfficial == null && DR_CHAINS[sum.chain] && sum.googleStatus !== 'blocked' && !NOT_ON_SALE.test(sum.googleStatus) && chainCodeFromUrl(sum.chain, sum.website)) { deferred.push({ sum, out, base, finish }); return; }
+    await finish();
 }
 
 // Chain-rate API fill for Google misses: comp sets of up to 25 hotels, asked by the hotel code in the web address.
-const dr = useChainApi && process.env.DIRECTRATE_API_KEY ? createDirectrate(process.env.DIRECTRATE_API_KEY, { log }) : null;
+const dr = useChainApi && isOwnerActor() && process.env.DIRECTRATE_API_KEY ? createDirectrate(process.env.DIRECTRATE_API_KEY, { log }) : null;
 if (useChainApi && !dr) log.debug('chain API: not configured, Google only');
 let deferred = [];
 const creditCap = Math.min(Number(chainApiMaxCredits) || 0, 25); // per run
@@ -574,27 +513,27 @@ async function drFill() {
     if (dr.dead) log.warning(`chain API: left out for the rest of the run (${dr.dead}), Google prices only`);
     for (const it of items) {
         it.sum.chainApiStatus = it.sum.chainApiStatus || 'skipped';
-        try { await (it.finish ? it.finish() : finalizeChainHotel(it.sum, it.out)); } catch (e) { log.exception(e, `not delivered: ${it.sum.hotelKey}`); }
+        try { await it.finish(); } catch (e) { log.exception(e, `not delivered: ${it.sum.hotelKey}`); }
     }
     log.info(`chain API: ${items.length} Google misses, credits used so far ${dr.credits}`);
 }
 
-async function drTrackUsage() {
-    // Track the chain-API quota in a named store so the owner can be reminded before it runs out
-    try {
-        const u = (await dr.usage()).json || {};
-        const st = await Actor.openKeyValueStore('directrate-usage');
-        await st.setValue('LATEST', { at: new Date().toISOString(), plan: u.plan, used: u.credits_used, limit: u.credits_limit, remaining: u.credits_remaining, resetsOn: u.resets_on, runCredits: dr.credits });
-        if (u.credits_remaining != null && u.credits_remaining < 50) log.warning(`chain API credits low: ${u.credits_remaining} left (plan ${u.plan}, resets ${u.resets_on})`);
-    } catch (e) { log.warning(`chain API usage: ${e.message}`); }
+// Time is up, or nobody sells rooms on this date: say so for every hotel that was not read, never end silently.
+// Search hits can all turn out to be look-alikes: a chain without one real hotel in the place still gets an answer
+const chainSeen = new Set(); // chain|location with at least one hotel of its own
+async function reportEmptyChains() {
+    for (const c of chainList) for (const loc of locs) {
+        const k = `${c.id}|${loc}`;
+        if (enumState.perCL.get(k) && !chainSeen.has(k)) await push(makeError({ hotelKey: k.toLowerCase(), input: `${c.name} @ ${loc}`, checkIn, code: 'chain_not_found_on_google', message: `No ${c.name} hotels found on Google for "${loc}": the hits were other hotels or too far away.` }));
+    }
 }
-
-// Time is up: say so for every hotel that was not read, never end silently.
-async function notRead(items) {
-    gstats.notRead += items.length;
+async function notRead(items, nobodySells = false) {
+    if (nobodySells) gstats.notSold = (gstats.notSold || 0) + items.length; else gstats.notRead += items.length;
+    const [code, message] = nobodySells ? ['no_prices_for_date', '100 hotels were read for this date and no seller showed a price, so this hotel was not read. Nothing was charged for it. Try a nearer date, another currency or another number of nights.']
+        : ['time_limit', 'The run time limit came before this hotel was read. Nothing was charged for it. Raise the timeout or ask for fewer hotels or dates per run.'];
     await push(items.map((h) => {
         const input = typeof h === 'string' ? h : (h.name || h.input || h.url || h.key);
-        return makeError({ hotelKey: h.key ? `google:${h.key}` : String(input).toLowerCase(), input, checkIn, code: 'time_limit', message: 'The run time limit came before this hotel was read. Nothing was charged for it. Raise the timeout or ask for fewer hotels or dates per run.' });
+        return makeError({ hotelKey: h.key ? `google:${h.key}` : String(input).toLowerCase(), input, checkIn, code, message });
     }));
 }
 const itemKey = (h) => stayKey(h?.key ? `google:${h.key}` : null);
@@ -603,7 +542,7 @@ async function runPool(items, fn) {
     const work = async (list, from = 0) => {
         let i = from;
         await Promise.all(Array.from({ length: Math.min(maxConcurrency, list.length - from) }, async () => {
-            while (i < list.length && !halted() && !deadline.closing()) {
+            while (i < list.length && !halted() && !brake.on && !deadline.closing()) {
                 const h = list[i++];
                 if (done.has(itemKey(h))) continue;
                 try { await fn(h); } catch (e) {
@@ -617,7 +556,7 @@ async function runPool(items, fn) {
     };
     let next = await work(items);
     const again = [...secondLook]; secondLook = new Set(); let readTwice = 0;
-    if (again.length && !halted()) {
+    if (again.length && !halted() && !brake.on) {
         log.info(`${again.length} pages came without prices or did not load: reading them once more`);
         isSecondLook = true;
         try { readTwice = await work(again); } finally { isSecondLook = false; }
@@ -626,30 +565,32 @@ async function runPool(items, fn) {
         if (late.length) { isSecondLook = true; try { readTwice += await work(late); again.push(...late); } finally { isSecondLook = false; } }
     }
     const left = [...items.slice(next), ...again.slice(readTwice)].filter((h) => !done.has(itemKey(h)));
-    if (left.length && !halted() && deadline.closing()) await notRead(left);
+    if (left.length && !halted() && (brake.on || deadline.closing())) await notRead(left, brake.on);
 }
 
 const seenInput = new Set();
-const list = hotels.filter(Boolean).filter((x) => { const k = JSON.stringify(typeof x === 'string' ? x.trim().toLowerCase() : x); if (k === '""' || seenInput.has(k)) return false; seenInput.add(k); return true; });
+// The same address given twice is read once, and the one that carries a hotel name wins
+const list = hotels.filter(Boolean).map((x) => ({ x, ...readHotelInput(x) })).filter((x) => x.text).sort((a, b) => !!b.hint - !!a.hint).filter(({ hotelKey }) => !seenInput.has(hotelKey) && seenInput.add(hotelKey)).map(({ x }) => x);
 const locs = locations.map((x) => String(x).trim()).filter(Boolean);
 const wantChains = chains.filter(Boolean).length > 0 || locs.length > 0;
 if (!list.length && !wantChains) await badInput('give "hotels", or "chains" with "locations".');
+if (locs.length > 5) await badInput(`${locs.length} locations given, at most 5 per run. Start one run for each group of 5.`);
 if (wantChains && !locs.length) await badInput('chain mode needs "locations", for example ["Dubai", "Riyadh"].');
 let chainList = [];
 try { chainList = wantChains ? resolveChains(chains) : []; } catch (e) { await badInput(e.message); }
 log.info(`hotels=${list.length} chains=${chainList.map((c) => c.id).join(',') || '-'} locations=${locs.join('|') || '-'} stay=${checkIn}..${checkOut} adults=${adults} children=${childrenAges.length} google=${includeGoogle}/${googleMode} proxy=${http.hasProxy}`);
 // Google entity keys / Google Hotels entity URLs in "hotels" go straight to the hotel's Prices page (stable for monitoring)
-const entityOf = (x) => { const m = String(typeof x === 'string' ? x : x.url || '').trim().match(/^google:(Ch[\w-]{8,})$|\/travel\/hotels\/entity\/(Ch[\w-]{8,})/); return m ? (m[1] || m[2]) : null; };
+const entityOf = (x) => { const m = String(typeof x === 'string' ? x : x.url || '').trim().match(/^google:(C[\w-]{9,})$|\/travel\/hotels\/entity\/(C[\w-]{9,})/); return m ? (m[1] || m[2]) : null; };
 const entityItems = list.filter((x) => entityOf(x)).map((x) => ({ key: entityOf(x), name: null, chain: null, location: null, input: String(typeof x === 'string' ? x : x.url) }));
 const plainList = list.filter((x) => !entityOf(x));
 let chainHotels = null;
 log.info(`dates=${DATES.length} (${DATES[0]}..${DATES[DATES.length - 1]}), nights=${nights}`);
 
 // Last line of the run, also used when the time is almost up
-const ending = () => `${gstats.priced} of ${gstats.stays} hotel-stays priced${gstats.notRead ? `; ${gstats.notRead} not read because of the run time limit, raise the timeout for more` : ''}${gstats.tripped ? '; stopped early because Google blocked too many requests' : (gstats.sorry ? `; ${gstats.sorry} Google requests blocked` : '')}${stopAll ? '; charge limit reached' : ''}${enumState.full.size ? `; hotel list cut at maxHotelsPerChainLocation=${maxHotelsPerChainLocation} for ${[...enumState.full].join(', ')}` : ''}`;
+const ending = () => `${gstats.priced} of ${gstats.stays} hotel-stays priced${gstats.notRead ? `; ${gstats.notRead} not read because of the run time limit, raise the timeout for more` : ''}${gstats.notSold ? `; ${gstats.notSold} not read because nobody sells rooms on that date` : ''}${gstats.tripped ? '; stopped early because Google blocked too many requests' : (gstats.sorry ? `; ${gstats.sorry} Google requests blocked` : '')}${stopAll ? '; charge limit reached' : ''}${enumState.full.size ? `; hotel list cut at maxHotelsPerChainLocation=${maxHotelsPerChainLocation} for ${[...enumState.full].join(', ')}` : ''}`;
 if (deadline.hardStopInMs) setTimeout(async () => {
     log.warning('The run time limit is almost reached: ending now with what was read.');
-    await saveState(); await Actor.exit(`${ending()}; the run time limit was reached, raise the timeout for more`);
+    await leave(); await Actor.exit(`${ending()}; the run time limit was reached, raise the timeout for more`);
 }, deadline.hardStopInMs).unref();
 setInterval(() => { if (!halted() && (gstats.seen || enumState.found)) Actor.setStatusMessage(gstats.seen ? `${gstats.stays} hotel-stays read, ${gstats.priced} priced so far` : `Searching: ${enumState.found?.size || 0} hotels found so far`).catch(() => {}); }, 30000).unref();
 // A bug in one place must not throw away the hotels already read
@@ -675,10 +616,11 @@ for (const d of DATES) {
                 if (childrenAges.length) log.warning('Chain mode uses Google prices: adults only, children ignored.');
                 chainHotels = await enumerateChainHotels(chainList, locs);
                 if (halted()) break; // half a list is not worth saving
-                await withRetry(() => Actor.setValue('HOTELS', { hotels: chainHotels, areas: [...areas] }), { retryIf: () => true }); state.listed = true; await saveState();
+                await saveHotels(); state.listed = true; await saveState();
                 log.info(`estimated Google requests: ≈${chainHotels.length * DATES.length} hotel pages for ${DATES.length} date(s)`);
             }
             await runPool(chainHotels, processChainHotel);
+            if (d === DATES[0] && !halted() && !deadline.closing() && !gstats.tripped && !brake.on) await reportEmptyChains();
         }
         if (dr && deferred.length && !leaving) await drFill();
     } catch (e) {
@@ -688,6 +630,8 @@ for (const d of DATES) {
 }
 await saveState(); if (!leaving) await share.stop();
 if (leaving) { log.info('Waiting for the move to the other server.'); await new Promise((r) => setTimeout(r, Actor.isAtHome() ? 15000 : 10)); await Actor.reboot(); if (Actor.isAtHome()) await new Promise((r) => setTimeout(r, 300000)); }
-if (dr && input.trackChainApiUsage) await drTrackUsage(); // owner-only: writes a named store in the running account
-log.info(`google requests=${gstats.req} blocked=${gstats.sorry} retried=${gstats.retries} skipped_outside_location=${gstats.skipped || 0}`);
+if (dr && input.trackChainApiUsage) await recordUsage(dr, dr.credits).catch((e) => log.warning(`chain API usage: ${e.message}`));
+log.info(`google requests=${gstats.req} blocked=${gstats.sorry} retried=${gstats.retries} skipped_outside_location=${gstats.skipped || 0} unfinished=${unfinished} finished_on_retry=${finished}`);
+if (symbols.size) log.debug(`currency symbols seen: ${[...symbols].join(' ')}`);
+if (layout.broken) await Actor.fail('Google changed its hotel page and this version cannot read it. Nothing was charged for the hotels that were not read. Please report it on the Issues page and try again later.');
 await Actor.exit(ending());

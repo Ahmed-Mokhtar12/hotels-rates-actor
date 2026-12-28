@@ -1,35 +1,136 @@
 // Pure matching helpers: name similarity, ambiguous names, chain membership, distance.
 import { siteKey } from './detect.js';
 
-export const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\b(the|hotel|hotels|resort|by|and)\b/g, ' ').split(/\s+/).filter(Boolean);
+const plain = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\+/g, ' plus ').replace(/['’]/g, '').replace(/[^a-z0-9 ]/g, ' ')
+    .replace(/\bft\b/g, 'fort').replace(/\bmt\b/g, 'mount').replace(/\bintl\b/g, 'international').replace(/\s+/g, ' ').trim();
+export const norm = (s) => plain(s).replace(/\b(the|hotel|hotels|resort|by|and)\b/g, ' ').split(/\s+/).filter(Boolean);
 export const jaccard = (a, b) => { const A = new Set(norm(a)); const B = new Set(norm(b)); const i = [...A].filter((w) => B.has(w)).length; return A.size + B.size ? i / (A.size + B.size - i) : 0; };
 export const similar = (a, b) => { const A = new Set(norm(a)); const B = norm(b); if (!A.size || !B.length) return 0; return B.filter((w) => A.has(w)).length / Math.min(A.size, B.length); };
 
 const GENERIC = new Set(['luxury', 'best', 'cheap', 'star', 'stars', 'in', 'at', 'near', 'of', 'a', 'city', 'downtown', 'airport', 'beach', 'rooms', 'suites', 'suite', 'apartments', 'inn', '3', '4', '5']);
+// Words that never tell two hotels apart. "Airport" or "Suites" do: Novotel Suites is not Novotel.
+const FILLER = new Set(['luxury', 'best', 'cheap', 'star', 'stars', 'in', 'at', 'near', 'of', 'a', 'an', 'rooms', 'spa', 'resorts', 'boutique', 'official', 'site', 'website', 'price', 'prices', 'rates', 'st', 'saint', 'collection', 'member', 'autism', 'friendly', 'adults', 'only', '3', '4', '5']);
+// "Al Seef Hotel, Curio Collection by Hilton": these words name the group, not the hotel
+const GROUP = 'ihg|hilton|hyatt|marriott|wyndham|rotana|accor|radisson|jumeirah|choice|best western|sheraton';
+const GROUP_TAILS = [/,\s*(an?\s+|the\s+)?[^,]*\b(collection|portfolio|individuals|hotels? (&|and) resorts|ihg hotel)\b[^,]*/gi,
+    new RegExp(`\\s+(an?\\s+)?(autograph|curio|tapestry|luxury|tribute|unbound|vignette|trademark|registry|ascend)( hotel)? (collection|portfolio)( hotels?)?( by \\w+)?$`, 'i'), new RegExp(`\\s+by (${GROUP})$`, 'i')];
+const withoutGroup = (name) => GROUP_TAILS.reduce((n, re) => n.replace(re, ''), String(name || ''));
+
+const names = new Intl.DisplayNames(['en'], { type: 'region' });
+const COUNTRY = new Map([['uk', 'gb'], ['england', 'gb'], ['scotland', 'gb'], ['usa', 'us'], ['united states of america', 'us'], ['uae', 'ae'], ['ksa', 'sa'], ['kingdom of saudi arabia', 'sa'], ['turkey', 'tr'], ['türkiye', 'tr'], ['czechia', 'cz'], ['hong kong', 'hk'], ['macau', 'mo'], ['macao', 'mo'], ['myanmar', 'mm']]);
+for (let a = 65; a <= 90; a++) for (let b = 65; b <= 90; b++) {
+    const cc = String.fromCharCode(a, b); const n = names.of(cc);
+    if (Intl.getCanonicalLocales(`und-${cc}`)[0] !== `und-${cc}`) continue; // retired codes, e.g. DD
+    if (n !== cc && !/unknown/i.test(n) && !COUNTRY.has(n.toLowerCase())) COUNTRY.set(n.toLowerCase(), cc.toLowerCase());
+}
+// Google country code (gl) from the last part of an address, e.g. "..., Riyadh 12211, Saudi Arabia" -> 'sa'.
+export const countryCode = (address) => COUNTRY.get((address || '').split(/[,،]|\s-\s/).pop().trim().toLowerCase()) || null;
+const PLAIN_COUNTRY = new Map([...COUNTRY].map(([n, cc]) => [plain(n), cc]));
+
+// "Atlantis The Palm, Dubai, UAE" -> { text: 'atlantis the palm dubai', country: 'ae' }
+export function splitCountry(input) {
+    const words = plain(input).split(' ');
+    for (let n = Math.min(4, words.length - 1); n > 0; n--) {
+        const cc = PLAIN_COUNTRY.get(words.slice(-n).join(' '));
+        if (words[words.length - n - 1] === 'new' && /^(jersey|mexico)$/.test(words.slice(-n).join(' '))) continue; // US states
+        // Places with a country's name ("Hotel Jordan") stay when nothing else would be left
+        if (cc && norm(words.slice(0, -n).join(' ')).length) return { text: words.slice(0, -n).join(' '), country: cc };
+    }
+    return { text: words.join(' '), country: null };
+}
+
+// Words of the city in an address: the last part that is not a country, a state or a postcode
+function cityWords(address) {
+    const parts = String(address || '').split(/[,،]|\s-\s/).map((x) => x.trim()).filter(Boolean);
+    if (parts.length && COUNTRY.has(parts[parts.length - 1].toLowerCase())) parts.pop();
+    while (parts.length) {
+        const w = plain(parts.pop()).split(' ').filter((x) => x.length > 2 && !/\d/.test(x));
+        if (w.length) return new Set(w);
+    }
+    return new Set();
+}
+
+// The place a typed word belongs to: the whole part between commas, or "new york" for "york"
+const PLACE_START = /^(new|las|los|san|santa|sao|saint|el|al|abu|ras|sharm|umm|fort|port|north|south|east|west|kuala|rio|tel|hong|long|salt|cape|den|la|le)$/;
+export function placePhrase(input, words) {
+    const parts = String(input).split(/[,،]/).slice(1).map((x) => splitCountry(x).text);
+    const part = parts.find((x) => x.split(' ').some((w) => words.includes(w)));
+    if (part) return part;
+    const all = splitCountry(input).text.split(' '); const at = all.findIndex((w) => words.includes(w));
+    if (at < 0) return words.join(' ');
+    let from = at; while (from > 1 && PLACE_START.test(all[from - 1])) from--;
+    let to = at; while (to + 1 < all.length && words.includes(all[to + 1])) to++;
+    return all.slice(from, to + 1).join(' ');
+}
+// "Moxy Paris Airport, Paris": Google finds nothing when the city comes twice, so the search leaves the second one out
+export function searchText(input) {
+    const words = splitCountry(input).text.split(' '); let n = words.length;
+    while (n > 2 && words.slice(0, n - 1).includes(words[n - 1])) n--;
+    return n < words.length ? words.slice(0, n).join(' ') : String(input);
+}
+
+// One letter wrong in a long word is a typing mistake ("Amsterdm", "Jumeira")
+function oneEdit(a, b) {
+    if (Math.abs(a.length - b.length) > 1 || Math.min(a.length, b.length) < 6) return false;
+    let i = 0; while (i < a.length && a[i] === b[i]) i++;
+    const [x, y] = [a.slice(i), b.slice(i)];
+    return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1) || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));
+}
+
+// "ibis" is not "ibis budget" and "Hilton" is not "Hilton Garden Inn": these words name another brand
+const OTHER_BRAND = /\b(budget|styles|express|garden inn)\b/g;
+const brandWords = (s) => plain(s).match(OTHER_BRAND) || [];
+
 /**
  * How sure are we that a typed hotel name means this Google hotel?
  *  exact     same words
  *  high      every distinctive word of the input is in the hotel name or address, and the input names one hotel
  *  medium    the input fits, but the hotel name has more words (another hotel of the brand could fit too)
  *  ambiguous the input is only a brand, a place or a generic phrase ("Hilton", "Dubai")
- *  none      words of the input are missing from the hotel
+ *  none      the input names another hotel
+ * unplaced: typed words found nowhere on the hotel, usually another city. The caller checks where they are.
+ * untyped:  number of distinctive words in the hotel name that were not typed.
  * chainOf: name -> chain id or null.
  */
-export function nameConfidence(input, entityName, address, chainOf = () => null) {
-    const I = norm(input); const E = norm(entityName); const eSet = new Set(E); const aSet = new Set(norm(address));
-    if (!I.length || !E.length) return 'none';
-    if (I.length === E.length && I.every((w) => eSet.has(w))) return 'exact';
-    const own = I.filter((w) => !aSet.has(w) && !GENERIC.has(w)); // words that are not just the place
-    const extra = E.filter((w) => !I.includes(w) && !aSet.has(w) && !GENERIC.has(w)); // hotel words the user did not type
-    const inName = own.filter((w) => eSet.has(w));
+export function nameFit(input, entityName, address, chainOf = () => null) {
+    const { text, country } = splitCountry(input); const E = norm(entityName);
+    const uniq = (xs) => [...new Set(xs)];
+    // "Waldorf Astoria Kuwait": the country is part of the hotel's own name
+    const full = uniq(norm(input)); const I = country && full.every((w) => E.includes(w)) ? full : uniq(norm(text));
+    const eSet = new Set(E); const aSet = new Set(norm(address));
+    const fit = (confidence, more = {}) => ({ confidence, unplaced: [], untyped: 0, ...more });
+    if (!I.length || !E.length) return fit('none');
+    const at = address ? countryCode(address) : null;
+    if (country && at && country !== at && !(country === 'ge' && at === 'us')) return fit('none'); // Atlanta, Georgia
+    const own = norm(withoutGroup(entityName)); const mainName = own.length ? own : E; // without "Curio Collection by Hilton"
+    const sameWords = (xs) => I.length === new Set(xs).size && xs.every((w) => I.includes(w));
+    if (sameWords(E) || sameWords(mainName)) return fit('exact');
+    const flatE = E.join(''); const flatI = I.join('');
+    const inHotel = (w) => eSet.has(w) || (w.length >= 6 && (flatE.includes(w) || E.some((e) => oneEdit(w, e))));
+    const typed = (e) => I.includes(e) || (e.length >= 6 && (flatI.includes(e) || I.some((w) => oneEdit(w, e))));
+    const city = cityWords(address);
+    // Distinctive words of the hotel's name that nobody typed, without its city
+    const untyped = mainName.filter((w) => !typed(w) && !city.has(w) && !FILLER.has(w)).length;
+    const unplaced = I.filter((w) => !inHotel(w) && !aSet.has(w) && !FILLER.has(w));
+    const more = { unplaced, untyped };
+    if (chainOf(input) && brandWords(entityName).some((b) => !plain(input).includes(b))) return fit('none', more);
+    const named = norm(String(input).split(/[,،]/)[0]); // after a comma it is a place: Fairfield, New Jersey
+    if (unplaced.some((w) => chainOf(w) && named.includes(w) && w !== 'fairfield')) return fit('none', more); // another brand: "Aloft Henderson" is not Las Vegas Marriott
+    // The city in the hotel's name counts here: "Fairfield Inn Mahwah" is not Fairfield Inn New York Brooklyn
+    if (unplaced.length && mainName.some((w) => !typed(w) && !FILLER.has(w))) return fit('none', more); // "Crowne Plaza Dubai Deira" is not Crowne Plaza Dubai Jumeirah
+    // A word in front that nobody typed is another hotel's name: "Al Rayyan Hotel" is not "Retaj Al Rayyan Hotel". A brand in front is fine.
+    const front = mainName.slice(0, Math.max(0, mainName.findIndex(typed))).filter((w) => !city.has(w) && !aSet.has(w) && !FILLER.has(w) && !GENERIC.has(w));
+    if (front.length && !chainOf(input) && !chainOf(mainName.slice(0, mainName.findIndex(typed) + 1).join(' ')) && !chainOf(front.join(' '))) return fit('none', more);
+    const mine = I.filter((w) => !aSet.has(w) && !GENERIC.has(w)); // words that are not just the place
     const place = I.some((w) => aSet.has(w));
-    if (!own.length) return I.filter((w) => !GENERIC.has(w)).length > 1 && I.every((w) => eSet.has(w)) ? 'medium' : 'ambiguous';
-    if (inName.length / own.length < 0.6) return 'none';
-    const brandOnly = chainOf(input) && own.length <= 2;
-    if (brandOnly && E.some((w) => !I.includes(w) && !GENERIC.has(w))) return place ? 'medium' : 'ambiguous';
-    if (!extra.length) return 'high';
-    return inName.length >= extra.length ? 'high' : 'medium';
+    const whole = mainName.every((w) => typed(w) || FILLER.has(w)) && mainName.some((w) => !aSet.has(w) && !GENERIC.has(w)); // the whole name was typed, and more
+    if (whole && mainName.length > 1) return fit(unplaced.length ? 'medium' : 'high', more);
+    if (!mine.length) return fit(I.filter((w) => !GENERIC.has(w)).length > 1 && I.every((w) => eSet.has(w)) ? 'medium' : 'ambiguous', more);
+    if (mine.filter(inHotel).length / mine.length < 0.6) return fit('none', more);
+    if (chainOf(input) && mine.length <= 2 && E.some((w) => !typed(w) && !GENERIC.has(w))) return fit(place ? 'medium' : 'ambiguous', more); // only a brand
+    return fit(untyped || unplaced.length ? 'medium' : 'high', more);
 }
+export const nameConfidence = (...args) => nameFit(...args).confidence;
 
 // Chain membership. The hotel website on Google decides when it is the chain's own; otherwise only names with an unmistakable brand count.
 export const CHAIN_DOMAINS = {
@@ -43,8 +144,7 @@ export const CHAIN_DOMAINS = {
 // Full brand names that independents do not use. Franchise hotels with their own website are recognised by these.
 const STRONG = /marriott|ritz-?carlton|\bst\.? regis|sheraton|westin|(luxury|autograph) collection|tribute portfolio|hilton|waldorf astoria|by ihg|intercontinental|crowne plaza|holiday inn|hotel indigo|kimpton|staybridge|vignette collection|hyatt|sofitel|novotel|\bibis\b|mercure|pullman|swiss[oô]tel|m[oö]venpick|mgallery|wyndham|\bramada\b|days inn|super 8|howard johnson|radisson|park inn|best western|worldhotels (distinctive|luxury|elite|crafted)|by rotana|four seasons|kempinski|shangri-?la|mandarin oriental|a taj hotel|meli[aá]|barcel[oó]|anantara|jumeirah (al|beach|emirates|creekside|gulf|at|messilah|muscat|port|carlton|mina|zabeel|burj)/i;
 const NOT_NOW = /\b(formerly|former|ex-|previously|sales|office|headquarters|corporate|cruise|cruiser|nile ship|dahabiya)\b|^[^,]*hotels? (&|and) resorts$/i; // "Crockfords, LXR Hotels & Resorts" is a hotel, "Wyndham Hotels & Resorts" is a company
-const DOMAIN_CC = /\.(co|com|org|net)\.[a-z]{2}$/i;
-export const siteHost = (url) => { try { const h = new URL(url).hostname.replace(/^www\./, ''); return DOMAIN_CC.test(h) ? h.split('.').slice(-3).join('.') : siteKey(url); } catch { return null; } };
+export const siteHost = siteKey;
 
 // Chain whose own site the hotel's web address is on, or null
 export function chainOfSite(website) {
@@ -93,13 +193,3 @@ export function dateProblem(d, today = new Date()) {
     if (t < Date.parse(`${today.toISOString().slice(0, 10)}T00:00:00Z`) - 864e5) return `"${d}" is in the past`;
     return null;
 }
-
-// Google country code (gl) from the last part of an address, e.g. "..., Riyadh 12211, Saudi Arabia" -> 'sa'.
-const names = new Intl.DisplayNames(['en'], { type: 'region' });
-const COUNTRY = new Map([['uk', 'gb'], ['usa', 'us'], ['turkey', 'tr'], ['türkiye', 'tr'], ['czechia', 'cz'], ['hong kong', 'hk'], ['macau', 'mo'], ['macao', 'mo'], ['myanmar', 'mm']]);
-for (let a = 65; a <= 90; a++) for (let b = 65; b <= 90; b++) {
-    const cc = String.fromCharCode(a, b); const n = names.of(cc);
-    if (Intl.getCanonicalLocales(`und-${cc}`)[0] !== `und-${cc}`) continue; // retired codes, e.g. DD
-    if (n !== cc && !/unknown/i.test(n) && !COUNTRY.has(n.toLowerCase())) COUNTRY.set(n.toLowerCase(), cc.toLowerCase());
-}
-export const countryCode = (address) => COUNTRY.get((address || '').split(/[,،]/).pop().trim().toLowerCase()) || null;

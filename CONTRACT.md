@@ -1,4 +1,4 @@
-# Contract (v1, 15 Dec 2026)
+# Contract (v1, updated 28 Dec 2026)
 Rules: plain HTTP only (src/http.js), Apify DATACENTER proxy, no stealth / TLS impersonation / CAPTCHA / residential / logins.
 Blocked (401/403/405/429/430, WAF page) = BlockedError → `error` row, never loop. 503 = 1 retry after 2s.
 Engine requests reuse only the headers the engine's own public booking page sends (approved by Ahmed 15 Dec).
@@ -13,13 +13,17 @@ export async function fetchRates(target, stay, { http, currency })
 ```
 ## Rows (src/schema.js): `rate`, `hotelSummary`, `error`. Prices are per stay. `currencyReturned` is what the source returned (null if unknown); converted totals go in `priceTotalConverted`.
 - `lowestDirect` = lowest public rate, `lowestMember` = lowest member rate; never mixed (22 Dec 2026).
+- Summary: `status` (priced | only_booking_sites | no_price | check_name | not_read | duplicate) and `message` for people; `googleStatus` / `directStatus` for details (28 Dec 2026).
+- `googleOfficial` = the hotel's own price on Google; `officialCondition` public | condition_unknown (then no gap); `memberPrice` apart, with its own `rate` row (`memberRate: true`).
+- Google rows are for adults only: `children: 0`.
 ## Charging (PPE)
-- One event `hotel-stay` per (hotel input, checkIn, nights, adults, children) that has ≥1 priced `rate` row (direct or google_official).
+- One event `hotel-stay` per real hotel (Google key and engine hotel code), checkIn, nights, adults, children that has ≥1 priced `rate` row. Another spelling of the same hotel: free summary with `duplicateOf`.
 - Sold out, errors, summary rows: free. Google is never an extra event. No per-dataset-row event.
-- Deliver first, then charge: no row beyond the user's budget, no charge for a stay that was not delivered. Before-tax-only prices count as priced.
-- Dedupe in default KV `CHARGED`. Stop when `eventChargeLimitReached`.
+- The claim is set in STATE before the call, removed when the call fails; every call has an `idempotencyKey`. No row beyond the user's budget.
+- Stop when `eventChargeLimitReached`.
 ## Google
-- `ts` param (src/gts.js) sets dates/adults/currency. Page dates must equal requested dates, else `date_mismatch` (no row).
-- Matching rules live in src/match.js (ambiguous names refused, brand proof by website or name, city radius).
-- 429 is never retried: 10 s pause for all requests; the run stops reading Google at ≥5 blocks, ≥50 requests and >2 % blocked, and every unread hotel gets a `google_blocked` row.
-- Official row only if provider name ≈ hotel name (token overlap ≥ 0.5).
+- `ts` param (src/gts.js) sets dates/adults/currency. Page dates must be there and equal the requested ones, else no row (`date_unproven`, `date_mismatch`). A `$` page for AED, or the reverse: `currency_mismatch`.
+- src/google.js reads a page, src/stay.js turns it into rows (one function for typed hotels and chain mode).
+- src/resolve.js decides which hotel an input means: all listed hotels are compared, the answer is kept in STATE `pins` for the whole run. src/match.js holds the word rules (ambiguous names refused, brand proof by website or name, city radius).
+- A blocked page (429) is asked once more, at the end. src/reliability.js holds the pauses.
+- 100 hotel pages without any seller: the rest of that date is not read. 10 unreadable hotel pages and none readable: two reference hotels decide whether the run fails.

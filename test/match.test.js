@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nameConfidence, chainProof, chainOfSite, placeArea, distanceKm, dateProblem, countryCode } from '../src/match.js';
+import { nameConfidence, chainProof, chainOfSite, placeArea, distanceKm, dateProblem, countryCode, searchText, placePhrase } from '../src/match.js';
 import { chainOf } from '../src/chains.js';
 import { officialLink, unwrapUrl, geoList, parseGooglePage } from '../src/google.js';
 import { nameFromUrl } from '../src/detect.js';
@@ -19,6 +19,26 @@ test('typed names: brand or place alone is ambiguous, full names are not', () =>
     assert.equal(conf('Raffles Dubai', 'Raffles Dubai', 'Dubai'), 'exact');
     assert.equal(conf('Yas Hotel', 'W Abu Dhabi', 'Yas Marina, Abu Dhabi'), 'ambiguous');
     assert.equal(conf('Zzqx Foobar Palace', 'Grand Plaza', 'Dubai'), 'none');
+});
+test('a hotel whose name starts with another name is another hotel', () => {
+    assert.equal(conf('AlRayyan Hotel Doha, Doha', 'Retaj Al Rayyan Hotel', 'Diplomatic District, Doha, Qatar'), 'none');
+    assert.equal(conf('Al Rayyan Hotel Doha', 'Retaj Al Rayyan Hotel', 'Diplomatic District, Doha, Qatar'), 'none');
+    assert.notEqual(conf('Marquis Dubai', 'JW Marriott Marquis Hotel Dubai', 'Sheikh Zayed Rd, Dubai'), 'none');
+    assert.notEqual(conf('Pulitzer Amsterdam', 'Hotel Pulitzer Amsterdam', 'Prinsengracht 323, Amsterdam, Netherlands'), 'none');
+});
+test('names read from addresses of groups', () => {
+    assert.equal(nameFromUrl('https://www.wyndhamhotels.com/super-8/stamford-connecticut/super-8-stamford-new-york-city-area'), 'super 8 stamford new york city area');
+    assert.equal(nameFromUrl('https://www.choicehotels.com/illinois/cairo/quality-inn-hotels/il482?mc=x'), 'quality inn cairo illinois');
+    assert.equal(nameFromUrl('https://www.peninsula.com/en/new-york/5-star-luxury-hotel-midtown-nyc'), 'peninsula new york');
+    assert.equal(nameFromUrl('https://www.rotana.com/arjaanhotelapartments/unitedarabemirates/dubai/albandararjaanbyrotana'), 'al bandar arjaan by rotana dubai');
+    assert.equal(nameFromUrl('https://www.rotana.com/rotanahotelandresorts/unitedarabemirates/abudhabi/beachrotana'), 'beach rotana abu dhabi');
+    assert.equal(nameFromUrl('https://www.ihg.com/vignettecollection/hotels/us/en/kuwait-city/kwiaa/hoteldetail'), 'vignette collection kuwait city');
+});
+test('a page Google sent without its results is marked, a readable hotel page is not', () => {
+    const page = (body) => `<title>x hotel - Google Hotel Search</title><script>var a='/travel/hotels/entity/'</script>${body}`;
+    assert.equal(parseGooglePage(page('Error 500 (Server Error)!!1')).unfinished, true);
+    assert.equal(parseGooglePage(page('<span>Loading results</span>')).unfinished, true);
+    assert.equal(parseGooglePage(page('<span>Loading results</span><a href="/travel/hotels/entity/ChUIrOmZudHNsKo4GgkvbS8wYnk3dDgQAQ">Raffles</a>')).unfinished, false);
 });
 test('chain proof: own website or full brand name, never look-alikes', () => {
     assert.equal(chainProof('marriott', 'W Riyadh - KAFD', 'https://www.marriott.com/x'), 'website');
@@ -97,4 +117,22 @@ test('the website decides which chain a hotel belongs to', () => {
     assert.equal(chainOfSite('https://www.hilton.com/en/hotels/ewrfjdt-doubletree-fairfield/'), 'hilton');
     assert.equal(chainOfSite('https://www.woodspring.com/extended-stay-hotels/locations/new-jersey/'), 'choice');
     assert.equal(chainOfSite('https://www.grimsdyke.com/'), null);
+});
+
+test('a sub-brand nobody typed is another hotel', () => {
+    const c = (i, e, a = 'Paris, France') => nameConfidence(i, e, a, chainOf);
+    assert.equal(c('ibis Paris la Défense Courbevoie, Paris', 'ibis budget Courbevoie Paris La Défense 1', '92400 Courbevoie, France'), 'none');
+    assert.equal(c('Hilton Riyadh Olaya', 'Hilton Garden Inn Riyadh Olaya', 'Riyadh, Saudi Arabia'), 'none');
+    assert.equal(c('ibis budget Porte de Bercy Paris', 'ibis budget Paris Porte de Bercy'), 'exact');
+});
+test('search text and places', () => {
+    assert.equal(searchText('Moxy Paris Charles de Gaulle Airport, Paris'), 'moxy paris charles de gaulle airport'); assert.equal(searchText('Rove Downtown, Dubai'), 'Rove Downtown, Dubai');
+    assert.equal(placePhrase('Residence Inn New Rochelle, New York, USA', ['york']), 'new york'); assert.equal(placePhrase('Atlantis The Palm Abu Dhabi', ['dhabi']), 'abu dhabi');
+});
+
+test('a US state is not a country', () => {
+    const fit = (i, e, a) => nameConfidence(i, e, a, chainOf);
+    assert.notEqual(fit('Hampton Inn & Suites Fairfield, New Jersey', 'Hampton Inn & Suites Fairfield', '118 US-46, Fairfield, NJ 07004, United States'), 'none');
+    assert.notEqual(fit('Glenn Hotel Atlanta, Georgia', 'Glenn Hotel', '110 Marietta St, Atlanta, GA 30303, United States'), 'none');
+    assert.equal(fit('Hilton Batumi, Georgia', 'Hilton Muscat', 'Muscat, Oman'), 'none');
 });

@@ -1,5 +1,24 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
-Updated: 2026-12-22
+Updated: 2026-12-28
+
+## 28 Dec — release A1 (PUBLISHED as public build 0.1.24 on 28 Dec, 13:25 Dubai, owner's OK; dev 0.1.68)
+- After publishing: the canary ran on the live build, 6 of 6 hotels priced. Hand test: 4 inputs, 2 hotels charged once each, the second spelling free, "Marriott Mena House, Doha" refused with suggestions. New title, SEO texts and example input are live. The chain API is off on the public Actor.
+- Canary schedule `hotels-rates-canary`: 02:20, 08:20, 14:20 and 20:20 Dubai, email on failure.
+- Clean-up on 28 Dec, owner's OK: public builds 0.1.1 to 0.1.23 and eight finished one-day schedules deleted. Only 0.1.24 is left; to go back to older code, rebuild it from git (0.1.23 = commit 04f64ef).
+- Open: Store visibility (Apify reviews the identity check), then release A2.
+- One module (src/resolve.js) decides which Google hotel an input means: all listed hotels are compared, the answer is kept for the whole run, refusals come with suggestions. A wrong city, another sub-brand or another country is refused.
+- One function (src/stay.js) turns a page into rows for both modes. Right dates and currency or no price. Member price apart, conditional prices marked, no gap for them. Gap in the currency asked for.
+- One charge per real hotel and date (another spelling = free row with `duplicateOf`), `idempotencyKey` on every charge.
+- `status` and `message` on every summary. Unknown input fields stop the run free of charge. At most 5 locations. 100 hotels without any seller = the rest of the date is not read.
+- Page alarm inside the run, canary Actor and docs/OPERATIONS.md (watch, roll back, repair).
+- New Store title, description, README, icon.
+- Google sometimes answers a search with a page that has its own "Error 500" or stops at "Loading results". Such a page is asked again twice; if it stays unfinished the hotel is `not_read` (free), never "no such hotel".
+- Live checks on dev (stay 10 Feb 2027): 337 inputs, 1 wrong hotel (repaired the same day), 184 of 190 typed names right. Address-only inputs: 65 of 86; addresses that hold only a code (Best Western, Accor redirect links) need "address | hotel name, city".
+- Price check: 98 of 98 official prices equal the total in the hotel's own booking link; 6 of 6 Rotana hotels equal the public rate on rotana.com. Marriott, IHG, Choice, Radisson, Accor and NH pages could not be opened from a browser (bot check or empty page), so they were not compared by hand.
+- Same 337 inputs on the build before (0.1.63) and on the new one: hotels priced right 255 -> 283 of 317; wrong hotels with a price 18 -> 0; wrong city with a price 14 -> 0. The new figure includes one repeat of the 44 inputs that failed, after the repair.
+- Riyadh, 28 chains, chain API off: 66 of 75 official prices, 6 minutes, 3 Google blocks, about $0.03. Rotana addresses: 37 of 40 give the right hotel.
+- Not repaired: about 1 in 10 addresses hold only a code (Accor, Best Western); if the hotel's site refuses, the row asks for the name (free).
+- Canary tested: good run OK, two forced bad runs in a row end as FAILED.
 
 - 16 Dec: weak-chain fixes PUBLISHED (0.1.9). P1 'best actor' on dev: date sweep (checkInDates/dateFrom-dateTo, cap 60, entity resolved once), includeAllOffers (row per OTA, refundable flag, charge when any price), Google entity key/URL input, block breaker in hotel mode. Tests 16/16. P1 PUBLISHED 16 Dec (Ahmed OK), build 0.1.11; smoke OK (2 dates → 2 charges). Next: P2 (monitoring onlyChanges, pacing, parser HTML tests). Spend ≈ $1.2.
 
@@ -155,4 +174,7 @@ One measurement each, about an hour after the previous test, so part of the gain
 
 Found while publishing: on public build 0.1.22 the sharing silently did nothing, because with limited permissions an Actor cannot open a named storage that another Actor (our dev one) created. Now each Actor has its own storage, `hotels-direct-rates-speed-<actor id>`, and a run says in its log when it cannot share. Consequence: the dev and the public actor do not share speed with each other, so do not run big tests on both at once.
 Smoke test on 0.1.23, two runs at once: Kuwait City 3/3, Doha 13/13 (Hilton), 16 charged, 0 blocks; the log shows the speed shared and then back to normal. The three-city test was done on dev 0.1.62, not repeated on the public build. 55 tests pass.
-Left: Ahmed merges PR 3.
+PR 3 merged 24 Dec.
+
+## 28 Dec — study and improvement plan (no code changed)
+Ten agents studied the actor, five others debated the plan in two rounds. The final plan waits for Ahmed's approval; it is kept in the project files (`plan-10/PLAN-FINAL.md`), not in this repository. Next after his OK: step 0, then release A1 (right hotel, charged once, true reasons).

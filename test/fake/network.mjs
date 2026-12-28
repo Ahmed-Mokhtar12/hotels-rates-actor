@@ -1,5 +1,6 @@
 // Replaces the network for whole-run tests: a small fake Google Hotels and chain API that can be told to misbehave.
-// FAKE is JSON: { hotels, slowMs, netFailEvery, blockAll, blockEvery, emptyFirst, api: 'down'|'quota', apiHotels, crashAfter, migrateAfter }
+// FAKE is JSON: { hotels, slowMs, netFailEvery, blockAll, blockEvery, emptyFirst, api: 'down'|'quota', apiHotels, crashAfter, migrateAfter,
+//   prices: 'none' (no seller) | 'unknown' (a page form nobody knows), days, symbol }
 import { appendFileSync } from 'node:fs';
 
 const F = JSON.parse(process.env.FAKE || '{}');
@@ -9,7 +10,9 @@ const note = (x) => appendFileSync(process.env.FAKE_LOG, `${JSON.stringify(x)}\n
 const key = (i) => `ChTestHotel${String(i).padStart(4, '0')}`;
 const nameOf = (i) => `Hilton Test City ${i}`;
 const list = () => `<html><title>hotels</title>${Array.from({ length: N }, (_, i) => `<div>[null,"${nameOf(i)}",[[25.${String(1000 + i)},55.${String(1000 + i)}]]${'<i></i>'.repeat(300)}<span aria-label="${nameOf(i)}"></span><a href="/travel/hotels/entity/${key(i)}">x</a></div>`).join('')}</html>`;
-const page = (i, days, official) => `<html><title>${nameOf(i)} - Google hotels</title><div data-default-days="${days}"></div>
+const item = (i) => `<div>${'<i></i>'.repeat(300)}<span aria-label="${nameOf(i)}"></span><a href="/travel/hotels/entity/${key(i)}">x</a></div>`;
+const head = (i) => `<html><title>${nameOf(i)} - Google hotels</title><span>Open ${nameOf(i)} in a new tab.</span>`;
+const page = (i, days, official) => F.prices === 'none' ? `${head(i)}<div>Check availability</div></html>` : F.prices === 'unknown' ? `${head(i)}<div>something new</div></html>` : `<html><title>${nameOf(i)} - Google hotels</title><div data-default-days="${days}"></div>
 <span>Open ${nameOf(i)} in a new tab.</span><span>Website</span><a href="https://www.hilton.com/en/hotels/dxb${String(1000 + i)}-test/">w</a>
 <div>${official ? nameOf(i) : 'Booking.com'}</div>${official ? '<div>Official Site</div>' : ''}<div>Nightly base price</div><div>Nightly price with taxes + fees</div><div>Stay total with taxes + fees</div><div>$100</div><div>$100</div><div>$120</div><div>$${120 + i}</div></html>`;
 const html = (t, status = 200) => new Response(t, { status, headers: { 'content-type': 'text/html' } });
@@ -35,9 +38,11 @@ globalThis.fetch = async (url, opt = {}) => {
     if (F.slowMs) await new Promise((r) => setTimeout(r, F.slowMs));
     if (F.netFailEvery && n % F.netFailEvery === 0) throw new TypeError('fetch failed');
     if (F.blockAll || (F.blockEvery && n % F.blockEvery === 0)) return html('sorry', 429);
-    if (id == null) return html(list());
+    const typed = u.searchParams.get('q')?.match(/^Hilton Test City (\d+)/i); // a full hotel name opens that hotel
+    if (typed) return html(`${page(Number(typed[1]), F.days || '2030-01-10,2030-01-11', true)}${item(Number(typed[1]))}`);
+    if (id == null) return html(/^\/travel\/hotels\/entity/.test(u.pathname) ? page(0, '', true) : list());
     const k = `${id}|${u.searchParams.get('ts')}`; seen.set(k, (seen.get(k) || 0) + 1);
     if (F.emptyFirst && id % 2 === 0 && seen.get(k) === 1) return html('<html><title>x</title></html>');
-    const ci = F.days || '2030-01-10,2030-01-11';
+    const ci = F.days ?? '2030-01-10,2030-01-11';
     return html(page(id, ci, !(F.apiHotels > id)));
 };
