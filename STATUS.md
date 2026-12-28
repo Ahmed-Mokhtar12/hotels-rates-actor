@@ -6,7 +6,7 @@ Updated: 2026-12-28
 - B1: `src/rooms.js` reads the room lists already in the Google page (no extra request). Every price button names its seller, so a room is never given to another seller. Checked against the raw markup of 54 saved pages: 3,278 rows, 0 different.
 - A list that starts below the public price shows member prices (5 of 27 pages): its rows are marked `member` and never set a public price.
 - Three gaps: any seller (`parityDiff`), big sites (`gapMajorSites`), same terms (`sameTermsGap`). On the saved pages the median same-terms gap is 0% (25 hotels).
-- New groups, stay 10 Feb 2027, chain API off: Dubai 22 of 27 official prices; London 200 of 211 (Premier Inn 99 of 100, Travelodge 93 of 93), 12 minutes, 4 blocks, $0.04. Citadines London has no official price on Google.
+- New groups, stay 10 Feb 2027, chain API off: Dubai 22 of 27 official prices; London 200 of 211 (Premier Inn 99 of 100, Travelodge 93 of 93), 12 minutes, 4 blocks, $0.04; Las Vegas 23 of 25; Riyadh 1 of 10 (Boudl, Ascott and Golden Tulip there show no own price on Google).
 - Open: 300 requests with 5 addresses, 200 chain hotels in 4 regions, 50 same-terms checks, then the owner's OK to publish.
 
 ## 28 Dec — release A1 (PUBLISHED as public build 0.1.24 on 28 Dec, 13:25 Dubai, owner's OK; dev 0.1.68)

@@ -1,6 +1,6 @@
 # Hotel Direct Rates Scraper & Rate Parity Checker
 
-**Hotel Direct Rates** gives you the price a hotel offers on its **official site**, the **cheapest OTA price** (Booking.com, Expedia, Agoda and others) and the **rate parity gap** for the same dates, side by side. Enter hotel names or website URLs, or pick a chain and a city to get every Marriott, Hilton, IHG, Hyatt, Accor, Rotana or Jumeirah hotel there. Official-site prices come mainly from the "Official site" offer on Google Hotels, so you need no hotel codes and no login.
+**Hotel Direct Rates** gives you the price a hotel offers on its **official site**, the **cheapest OTA price** (Booking.com, Expedia, Agoda and others) and the **rate parity gap** for the same dates, side by side. Where Google shows the hotel's own room list, you also get its cheapest refundable rate, its cheapest rate with breakfast and every room rate. Enter hotel names or website URLs, or pick a chain and a city to get every Marriott, Hilton, IHG, Hyatt, Accor, Rotana or Jumeirah hotel there. Official-site prices come mainly from the "Official site" offer on Google Hotels, so you need no hotel codes and no login.
 
 You pay **$4 per 1,000 priced hotel-stays**. Hotels without a price are free and come with the reason. Use it as a hotel rates API, on a schedule, or from an AI agent.
 
@@ -49,7 +49,7 @@ You pay **$4 per 1,000 priced hotel-stays**. Hotels without a price are free and
 - **USA:** MGM Resorts, Caesars, Omni, Loews, Sonesta, Extended Stay America, Motel 6, Red Roof, Drury.
 - **Japan:** Okura Nikko, Toyoko INN, APA.
 
-All their brands are searched. Only hotels in and around the place are returned, and the brand is checked against the hotel's website or name.
+All their brands are searched. A few groups, such as Boudl and Ascott, rarely show their own price on Google; their hotels then come with the booking-site price only, free of charge. Only hotels in and around the place are returned, and the brand is checked against the hotel's website or name.
 
 **Many dates in one run:** `checkInDates` (a list) or `dateFrom` + `dateTo` (every day in between), up to `maxDates`. The hotel is looked up once and stays the same for every date.
 
