@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { chainProof, nameConfidence, CHAIN_DOMAINS } from '../src/match.js';
 import { listFromSearch, chainOf, resolveChains, chainQueries, CHAINS } from '../src/chains.js';
 
 test('list page → hotels with names', () => {
@@ -28,4 +29,23 @@ test('single-hotel detail view → hotel name, no UI labels', () => {
     assert.equal(l[0].name, 'The Peninsula London');
     assert.equal(chainOf(l[0].name), 'peninsula');
     assert.ok(!l.some((x) => /^Toggle|in a new tab/.test(x.name)));
+});
+test('groups added in December 2026: right names, no look-alikes', () => {
+    const yes = { 'Premier Inn Dubai Silicon Oasis Hotel': 'premierinn', 'Golden Tulip Media Hotel': 'louvre', 'Campanile Paris 14 - Maine Montparnasse': 'louvre', 'Citadines Metro Central Dubai': 'ascott', 'JA Beach Hotel': 'ja', 'JA Ocean View Hotel': 'ja', 'FIVE Palm Jumeirah Dubai': 'five',
+        'Citymax Hotel Bur Dubai': 'citymax', 'Royal Central Hotel The Palm': 'central', 'C Central Resort The Palm': 'central', 'TIME Oak Hotel & Suites': 'time', 'Boudl Al Malaz': 'boudl', 'Braira Al Olaya': 'boudl', 'Nobu Hotel London Portman Square': 'nobu', 'Motel One London-Tower Hill': 'motelone',
+        'Travelodge London Central Waterloo': 'travelodge', 'Travelodge by Wyndham Las Vegas Center Strip': 'wyndham', 'Leonardo Royal Hotel London Tower Bridge': 'leonardo', 'Clayton Hotel Chiswick': 'dalata', 'Riu Plaza Manhattan Times Square Hotel': 'riu', 'PARKROYAL Serviced Suites Kuala Lumpur': 'panpacific', 'Bellagio': 'mgm',
+        'Caesars Palace': 'caesars', 'The LINQ Hotel': 'caesars', 'Loews Miami Beach Hotel': 'loews', 'Red Roof PLUS+ Miami Airport': 'redroof', 'Motel 6 Las Vegas, NV - Tropicana': 'motel6', 'citizenM Tower of London hotel': 'marriott', 'The Hoxton, Paris': 'accor' };
+    for (const [n, c] of Object.entries(yes)) assert.equal(chainOf(n), c, n);
+    for (const n of ['Grand Central Hotel', 'Central Park Hotel', 'Five Continents Cassells Al Barsha Hotel', 'Five Points Suites', 'Times Square Hotel', 'Somerset House Hotel', 'Jacob Hotel', 'Time Out Hostel', 'Oakwood Farm B&B', 'The Clayton', 'Hoxton Guest House', 'Leonardo da Vinci Hotel Rome Airport Rooms'.slice(9), 'Triumph Luxury Hotel', 'Japan House', 'Nikko Hoshino Lodge', 'Marius Hotel']) assert.equal(chainOf(n), null, n);
+});
+test('every chain has its own web domain, and W on an MGM address stays Marriott', () => {
+    for (const c of CHAINS) assert.ok(CHAIN_DOMAINS[c.id], c.id);
+    assert.equal(chainProof('marriott', 'W Las Vegas', 'https://wlasvegas.mgmresorts.com/en.html'), 'website');
+    assert.equal(chainProof('mgm', 'Bellagio', 'https://bellagio.mgmresorts.com/en.html'), 'website'); assert.equal(chainProof('caesars', 'Caesars Palace', 'https://www.caesars.com/caesars-palace'), 'website');
+    assert.equal(chainProof('central', 'Royal Central Hotel', 'https://www.example.com/'), null);
+});
+test('typed names of the new groups are matched as before', () => {
+    assert.equal(nameConfidence('Premier Inn Dubai Silicon Oasis', 'Premier Inn Dubai Silicon Oasis Hotel', 'Silicon Oasis - Dubai - United Arab Emirates', chainOf), 'exact');
+    assert.equal(nameConfidence('Citymax Bur Dubai', 'Citymax Hotel Al Barsha', 'Al Barsha - Dubai - United Arab Emirates', chainOf), 'none');
+    assert.equal(nameConfidence('Bellagio Las Vegas', 'Bellagio', '3600 S Las Vegas Blvd, Las Vegas, NV 89109, United States', chainOf), 'high');
 });

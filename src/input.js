@@ -26,3 +26,20 @@ export function checkFields(input) {
 
 // [8], ["8"], [{ "age": 8 }] -> [8]
 export const readAges = (list) => (Array.isArray(list) ? list : []).filter((x) => x != null && x !== '').map((x) => Number(x && typeof x === 'object' ? x.age : x)).filter((n) => Number.isFinite(n) && n >= 0 && n < 18);
+
+// Dates that move with the day of the run, so a schedule never goes stale: "today", "tomorrow", "+30d", "30 days", "+2w", "+1 month".
+// `today` is the day the run started (UTC). A fixed date or anything else comes back as it was typed.
+export function readDate(value, today) {
+    const text = String(value ?? '').trim(); const t = text.toLowerCase();
+    const add = (days, months = 0) => {
+        const d = new Date(`${today}T00:00:00Z`);
+        if (months) { const day = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + months); d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate())); }
+        d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10);
+    };
+    if (t === 'today') return add(0);
+    if (t === 'tomorrow') return add(1);
+    const m = t.match(/^(\+)?\s*(\d{1,3})\s*(d|days?|w|weeks?|m|months?)?$/);
+    if (!m || !(m[1] || m[3])) return text; // a bare number is not a date
+    const n = Number(m[2]); const unit = (m[3] || 'd')[0];
+    return unit === 'm' ? add(0, n) : add(unit === 'w' ? n * 7 : n);
+}

@@ -8,7 +8,7 @@ import { googleUrl, parseGooglePage, entityPricesUrl, geoList, OTA_HOST } from '
 import { chainProof, chainOfSite, similar, distanceKm, placeArea, dateProblem, countryCode } from './match.js';
 import { createResolver, isHotelPage } from './resolve.js';
 import { googleStay, setLowestDirect, setGap } from './stay.js';
-import { checkFields, readAges } from './input.js';
+import { checkFields, readAges, readDate } from './input.js';
 import { isOwnerActor, runOwnerTool, recordUsage } from './owner.js';
 import { fxRate, applyFx } from './fx.js';
 import { createDirectrate, chainCodeFromUrl, perNightRate, DR_CHAINS, DR_SHOP_CREDITS } from './directrate.js';
@@ -19,7 +19,7 @@ import { resolveChains, chainOf, listFromSearch, chainQueries, CHAINS } from './
 await Actor.init();
 const input = Object.fromEntries(Object.entries((await Actor.getInput()) || {}).filter(([, v]) => v != null)); // null = not given
 const {
-    hotels = [], chains = [], locations = [], maxHotelsPerChainLocation = 100, maxDistanceKm = null, brandsPerChain = 25, checkIn: checkIn0, checkInDates = [], dateFrom, dateTo, maxDates = 60, includeAllOffers = false, nights = 1, adults = 2, childrenAges: childrenAges0 = [], currency = 'USD',
+    hotels = [], chains = [], locations = [], maxHotelsPerChainLocation = 100, maxDistanceKm = null, brandsPerChain = 25, checkIn: checkIn0, checkInDates = [], dateFrom: dateFrom0, dateTo: dateTo0, maxDates = 60, includeAllOffers = false, nights = 1, adults = 2, childrenAges: childrenAges0 = [], currency = 'USD',
     includeGoogle = true, googleMode = 'fallback', googleCountry: googleCountry0 = 'ae', googleCountryFallbacks = ['us', 'gb'], googleDevice = 'desktop', maxConcurrency = 8, useProxy = true, debugSaveHtml = false, useChainApi = false, chainApiMaxCredits = 10,
 } = input;
 const googleCountry = /^[a-z]{2}$/i.test(String(googleCountry0).trim()) ? String(googleCountry0).trim().toLowerCase() : 'ae';
@@ -40,16 +40,26 @@ const childrenAges = readAges(childrenAges0);
 const saved = (key) => withRetry(() => Actor.getValue(key), { retryIf: () => true });
 const state = { charged: {}, pins: {}, ...((await saved('STATE')) || {}) };
 const addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
-let DATES = [checkIn0, ...(checkInDates || [])].map((d) => String(d || '').trim()).filter(Boolean);
+// The day the run started, kept over a restart: "+30d" and the default date do not move after midnight
+state.today ||= new Date().toISOString().slice(0, 10);
+let DATES = [checkIn0, ...(checkInDates || [])].map((d) => readDate(d, state.today)).filter(Boolean);
+const dateTo = readDate(dateTo0, state.today); let dateFrom = readDate(dateFrom0, state.today);
+if (/^\d{4}-\d{2}-\d{2}$/.test(dateFrom) && dateFrom < state.today && dateTo >= state.today) { log.warning(`The date range starts in the past (${dateFrom}): it is read from today, ${state.today}.`); dateFrom = state.today; }
 if (dateFrom || dateTo) {
     const bad = dateProblem(dateFrom) || dateProblem(dateTo);
     if (bad) await badInput(`dateFrom / dateTo: ${bad}. Give both dates.`);
     if (dateFrom > dateTo) await badInput(`dateFrom (${dateFrom}) is after dateTo (${dateTo}).`);
     for (let d = dateFrom; d <= dateTo && DATES.length < 400; d = addDays(d, 1)) DATES.push(d);
 }
-const badDates = [...new Set(DATES)].map((d) => dateProblem(d)).filter(Boolean);
-if (badDates.length) await badInput(`check-in date ${badDates.join('; ')}.`);
-if (!DATES.length) { DATES = [state.defaultDate ||= addDays(new Date().toISOString().slice(0, 10), 30)]; // kept, so a restart after midnight does not move the date
+const badDates = [...new Set(DATES)].map((d) => ({ d, problem: dateProblem(d, new Date(state.today)) })).filter((x) => x.problem);
+const gone = badDates.filter((x) => /in the past$/.test(x.problem)).map((x) => x.d);
+// A day that has gone by in a list of dates does not stop the others
+if (badDates.length > gone.length || (gone.length && gone.length === new Set(DATES).size)) await badInput(`check-in date ${badDates.map((x) => x.problem).join('; ')}.`);
+if (gone.length) {
+    DATES = DATES.filter((d) => !gone.includes(d)); log.warning(`Check-in dates in the past are left out: ${gone.join(', ')}`);
+    if (!state.started) await Actor.pushData(gone.map((d) => makeError({ hotelKey: 'input', input: d, checkIn: d, code: 'past_date', message: `"${d}" is in the past, so it was not read. Nothing was charged for it. A date like "+30d" moves with the day of the run.` })));
+}
+if (!DATES.length) { DATES = [addDays(state.today, 30)];
     log.warning(`No check-in date given: using ${DATES[0]} (30 days from today).`); }
 DATES = [...new Set(DATES)].sort();
 if (DATES.length > maxDates) { log.warning(`${DATES.length} check-in dates requested, capped to maxDates=${maxDates}`); DATES = DATES.slice(0, maxDates); }
@@ -67,14 +77,14 @@ let stopAll = false;
 // Progress is saved, so a restarted run goes on where it stopped: no hotel twice, no second charge.
 const { charged, pins } = state; // charged: hotel-stay -> input that paid for it; pins: input -> its Google hotel, the same for every date
 const done = new Set(); // hotel-stays already in the dataset
-let writing = Promise.resolve(); let queued = null;
+let writing = Promise.resolve(); let queued = null; let hotelsWriting = Promise.resolve();
 // One write at a time; calls that come while a write waits share it, and it carries their changes too
 const saveState = () => (queued ||= (writing = writing.then(() => { queued = null; return Actor.setValue('STATE', state); }).catch((e) => log.warning(`state not saved: ${e.message}`))));
 const stayKey = (hotelKey) => `${hotelKey}|${checkIn}`;
 const push = (rows) => withRetry(() => Actor.pushData(rows), { retryIf: () => true, onRetry: (e) => log.warning(`saving rows failed, trying again: ${e.message}`) });
 const deadline = createDeadline(Actor.isAtHome() ? Actor.getEnv().timeoutAt : (process.env.TEST_TIMEOUT_AT || null));
 const delivering = new Set(); // hotels being charged and saved right now: they finish before the run leaves
-const leave = async () => { await Promise.race([Promise.allSettled([...delivering]), new Promise((r) => setTimeout(r, 10000).unref())]); await saveState(); };
+const leave = async () => { await Promise.race([Promise.allSettled([...delivering]), new Promise((r) => setTimeout(r, 10000).unref())]); await Promise.all([saveState(), hotelsWriting]); };
 let leaving = false; // the platform moves the run to another server: start nothing new, the restarted run goes on
 Actor.on('migrating', () => { leaving = true; log.info('The platform moves this run to another server. Progress is saved.'); return leave(); });
 Actor.on('aborting', () => { stopAll = true; return leave(); });
@@ -314,7 +324,9 @@ const NOT_ON_SALE = /^(no_rates_on_google|no_prices)$|_closed$/;
 const gstats = { seen: 0, retries: 0, notRead: 0, req: 0, sorry: 0, skipped: 0, pauseUntil: 0, tripped: false, stays: done.size, priced: state.priced0 };
 const MOBILE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 // Apify's free plan has only 5 datacenter addresses
-const ADDRESSES = Actor.isAtHome() && process.env.APIFY_USER_IS_PAYING === '0' ? 5 : 20;
+const ADDRESSES = Number(process.env.TEST_ADDRESSES) || (Actor.isAtHome() && process.env.APIFY_USER_IS_PAYING === '0' ? 5 : 20);
+// Five addresses at the speed made for twenty would be blocked soon: after a normal start each one gets more time between two pages
+const FEW = { addresses: 5, start: 20, delayMs: Number(process.env.TEST_FEW_DELAY_MS) || 2500 };
 const blockWatch = createBlockWatch();
 const addresses = createAddressPool(ADDRESSES);
 const PAUSE_SCALE = Actor.isAtHome() ? 1 : Number(process.env.TEST_PAUSE_SCALE || 1);
@@ -325,7 +337,8 @@ async function gget(url, { mobile = false } = {}) {
         if (deadline.closing()) throw new BlockedError('Google blocked requests and the run time is almost over, so this hotel was not read. Nothing was charged. Try again later.', 429);
         await new Promise((r) => setTimeout(r, Math.min(pause, 5000)));
     }
-    gstats.req++; let address = null;
+    if (++gstats.req === FEW.start + 1 && ADDRESSES <= FEW.addresses) { http.atLeast(FEW.delayMs); log.info(`This Apify plan has ${ADDRESSES} proxy addresses: from here on one Google page every ${FEW.delayMs / 1000} s, so that none is blocked. Big cities take longer.`); }
+    let address = null;
     try {
         const r = await withRetry(() => http.request(url, { sessionId: (address = addresses.next())?.id, headers: { accept: 'text/html,application/xhtml+xml', ...(mobile ? { 'user-agent': MOBILE_UA } : {}) }, timeoutMs: 45000 }), { onRetry: (e) => { gstats.retries++; log.debug(`Google request, trying again: ${e.message}`); } });
         if (/\/sorry\/|unusual traffic from your computer/i.test(r.text.slice(0, 20000))) throw new BlockedError('google block page', 429);
@@ -386,10 +399,12 @@ async function enumerateChainHotels(chainList, locs) {
     for (const [key, h] of found) if (far(h.location, h.geo)) { found.delete(key); gstats.skipped++; log.info(`skip, outside ${h.location}: ${h.name}`); }
     log.info(`chain mode: ${found.size} hotels found (${[...perCL].map(([k, n]) => `${k}=${n}`).join(', ')})`);
     if (halted()) return [...found.values()];
+    enumState.cut = deadline.closing() || gstats.tripped;
     if (deadline.closing()) await push(makeError({ hotelKey: 'search', input: locs.join(', '), checkIn, code: 'time_limit', message: 'The run time limit came before all searches were done, so the hotel list is not complete. Raise the timeout or ask for fewer cities or chains per run.' }));
     else if (gstats.tripped) await push(makeError({ hotelKey: 'search', input: locs.join(', '), checkIn, code: 'google_blocked', message: 'Google blocked too many searches, so the hotel list is not complete. Nothing was charged for missing hotels. Try again later.' }));
     else for (const c of chainList) for (const loc of locs) if (!perCL.get(`${c.id}|${loc}`)) {
         const bad = broken.has(`${c.id}|${loc}`);
+        if (!bad && everyChain) continue; // told in one row at the end, see reportEmptyChains
         await push(makeError({ hotelKey: `${c.id}|${loc}`.toLowerCase(), input: `${c.name} @ ${loc}`, checkIn, code: bad ? 'search_failed' : 'chain_not_found_on_google', message: bad ? `The search for ${c.name} hotels in "${loc}" did not work. Try again later.` : `No ${c.name} hotels found on Google for "${loc}"` }));
     }
     return [...found.values()];
@@ -411,7 +426,7 @@ function addNearby(h, nearby) {
     }
 }
 // One write at a time, like the state
-let hotelsQueued = null; let hotelsWriting = Promise.resolve();
+let hotelsQueued = null;
 const saveHotels = () => (hotelsQueued ||= (hotelsWriting = hotelsWriting.then(() => { hotelsQueued = null; return withRetry(() => Actor.setValue('HOTELS', { hotels: chainHotels, areas: [...areas] }), { retryIf: () => true }); }).catch((e) => log.warning(`hotel list not saved: ${e.message}`))));
 const areas = new Map(); // location → centre + radius
 async function processChainHotel(h) {
@@ -522,6 +537,14 @@ async function drFill() {
 // Search hits can all turn out to be look-alikes: a chain without one real hotel in the place still gets an answer
 const chainSeen = new Set(); // chain|location with at least one hotel of its own
 async function reportEmptyChains() {
+    // All chains asked: one row per place names the ones that are not there
+    if (everyChain) {
+        for (const loc of locs) {
+            const none = chainList.filter((c) => !chainSeen.has(`${c.id}|${loc}`)).map((c) => c.name);
+            if (none.length) await push(makeError({ hotelKey: `all|${loc}`.toLowerCase(), input: `all @ ${loc}`, checkIn, code: 'chain_not_found_on_google', message: `No hotels of these chains found on Google for "${loc}": ${none.join(', ')}.` }));
+        }
+        return;
+    }
     for (const c of chainList) for (const loc of locs) {
         const k = `${c.id}|${loc}`;
         if (enumState.perCL.get(k) && !chainSeen.has(k)) await push(makeError({ hotelKey: k.toLowerCase(), input: `${c.name} @ ${loc}`, checkIn, code: 'chain_not_found_on_google', message: `No ${c.name} hotels found on Google for "${loc}": the hits were other hotels or too far away.` }));
@@ -578,6 +601,7 @@ if (locs.length > 5) await badInput(`${locs.length} locations given, at most 5 p
 if (wantChains && !locs.length) await badInput('chain mode needs "locations", for example ["Dubai", "Riyadh"].');
 let chainList = [];
 try { chainList = wantChains ? resolveChains(chains) : []; } catch (e) { await badInput(e.message); }
+const everyChain = chainList.length === CHAINS.length;
 log.info(`hotels=${list.length} chains=${chainList.map((c) => c.id).join(',') || '-'} locations=${locs.join('|') || '-'} stay=${checkIn}..${checkOut} adults=${adults} children=${childrenAges.length} google=${includeGoogle}/${googleMode} proxy=${http.hasProxy}`);
 // Google entity keys / Google Hotels entity URLs in "hotels" go straight to the hotel's Prices page (stable for monitoring)
 const entityOf = (x) => { const m = String(typeof x === 'string' ? x : x.url || '').trim().match(/^google:(C[\w-]{9,})$|\/travel\/hotels\/entity\/(C[\w-]{9,})/); return m ? (m[1] || m[2]) : null; };
@@ -616,7 +640,8 @@ for (const d of DATES) {
                 if (childrenAges.length) log.warning('Chain mode uses Google prices: adults only, children ignored.');
                 chainHotels = await enumerateChainHotels(chainList, locs);
                 if (halted()) break; // half a list is not worth saving
-                await saveHotels(); state.listed = true; await saveState();
+                // A list cut by the time limit or by blocks is not kept: a run started again searches again
+                if (!enumState.cut) { await saveHotels(); state.listed = true; await saveState(); }
                 log.info(`estimated Google requests: ≈${chainHotels.length * DATES.length} hotel pages for ${DATES.length} date(s)`);
             }
             await runPool(chainHotels, processChainHotel);

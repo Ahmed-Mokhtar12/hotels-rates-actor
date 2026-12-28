@@ -134,15 +134,46 @@ export const nameConfidence = (...args) => nameFit(...args).confidence;
 
 // Chain membership. The hotel website on Google decides when it is the chain's own; otherwise only names with an unmistakable brand count.
 export const CHAIN_DOMAINS = {
-    marriott: /marriott|ritzcarlton|stregis|editionhotels|bulgarihotels|sheraton|westin/, hilton: /hilton|conradhotels|waldorfastoria/, ihg: /ihg|intercontinental|crowneplaza|holidayinn|sixsenses|kimpton|regenthotels|vocohotels/,
-    hyatt: /hyatt|andaz|alilahotels/, accor: /accor|fairmont|raffles|sofitel|novotel|mercure|swissotel|movenpick|rixos|banyantree|mondrian|slshotels|25hours|mamashelter|ennismore|delano|mgallery|adagio/, jumeirah: /^jumeirah\.com$/, rotana: /^rotana\.com$/,
+    marriott: /marriott|ritzcarlton|stregis|editionhotels|bulgarihotels|sheraton|westin|citizenm/, hilton: /hilton|conradhotels|waldorfastoria/, ihg: /ihg|intercontinental|crowneplaza|holidayinn|sixsenses|kimpton|regenthotels|vocohotels/,
+    hyatt: /hyatt|andaz|alilahotels/, accor: /accor|fairmont|raffles|sofitel|novotel|mercure|swissotel|movenpick|rixos|banyantree|mondrian|slshotels|25hours|mamashelter|ennismore|delano|mgallery|adagio|thehoxton/, jumeirah: /^jumeirah\.com$/, rotana: /^rotana\.com$/,
     fourseasons: /^fourseasons\.com$/, wyndham: /wyndham|ramada|daysinn|super8/, radisson: /radisson|parkinn|artotel/, minor: /anantara|avani|nh-hotels|nhcollection|tivoli|minorhotels|oakshotels/, kempinski: /^kempinski\.com$/, shangrila: /shangri-?la/,
     millennium: /millenniumhotels|msocial/, mandarin: /mandarinoriental/, rosewood: /rosewoodhotels|khoshotels/, emaar: /addresshotels|vidahotels|rovehotels|armanihotel|emaar/, melia: /melia/, bestwestern: /bestwestern|worldhotels/, choice: /choicehotels|woodspring/,
     ihcl: /^tajhotels\.com$|^taj51buckinghamgate|^stjamescourthotel|ihcl|seleqtions|vivanta|gingerhotels/, kerzner: /^atlantis\.com$|oneandonlyresorts|sirohotels|kerzner/, langham: /langhamhotels|cordishotels/, dusit: /^dusit\.com$/, oberoi: /oberoihotels|tridenthotels/, aman: /^aman\.com$|janu\.com$/,
     peninsula: /^peninsula\.com$/, barcelo: /barcelo/,
+    premierinn: /premierinn/,
+    louvre: /goldentulip|louvrehotels|campanile|kyriad|premiereclasse|tulipinn/,
+    ascott: /discoverasr|the-ascott|citadines/,
+    ja: /^jaresortshotels\.com$/,
+    five: /^fivehotelsandresorts\.com$/,
+    citymax: /citymax/,
+    central: /^central-?hotels\./,
+    time: /^timehotels\./,
+    boudl: /boudl/,
+    nobu: /^nobuhotels\.com$/,
+    motelone: /^motel-?one\.com$/,
+    travelodge: /^travelodge\.(co\.uk|ie|es)$/,
+    leonardo: /leonardo-?hotels|nyx-hotels/,
+    dalata: /claytonhotel|maldronhotel|dalatahotel/,
+    steigenberger: /hrewards|steigenberger|intercityhotel/,
+    scandic: /scandichotels/,
+    riu: /^riu\.com$/,
+    iberostar: /iberostar/,
+    panpacific: /^panpacific\.com$/,
+    okura: /okura-?nikko|hotelokura|okura/,
+    mgm: /^mgmresorts\.com$|borgata/,
+    caesars: /^caesars\.com$/,
+    omni: /omnihotels/,
+    loews: /loewshotels/,
+    sonesta: /sonesta|redlion/,
+    extendedstay: /extendedstayamerica/,
+    motel6: /^motel6\.com$/,
+    redroof: /^redroof\.com$/,
+    drury: /druryhotels/,
+    toyoko: /toyoko-inn/,
+    apa: /apahotel/,
 };
 // Full brand names that independents do not use. Franchise hotels with their own website are recognised by these.
-const STRONG = /marriott|ritz-?carlton|\bst\.? regis|sheraton|westin|(luxury|autograph) collection|tribute portfolio|hilton|waldorf astoria|by ihg|intercontinental|crowne plaza|holiday inn|hotel indigo|kimpton|staybridge|vignette collection|hyatt|sofitel|novotel|\bibis\b|mercure|pullman|swiss[oô]tel|m[oö]venpick|mgallery|wyndham|\bramada\b|days inn|super 8|howard johnson|radisson|park inn|best western|worldhotels (distinctive|luxury|elite|crafted)|by rotana|four seasons|kempinski|shangri-?la|mandarin oriental|a taj hotel|meli[aá]|barcel[oó]|anantara|jumeirah (al|beach|emirates|creekside|gulf|at|messilah|muscat|port|carlton|mina|zabeel|burj)/i;
+const STRONG = /marriott|ritz-?carlton|\bst\.? regis|sheraton|westin|(luxury|autograph) collection|tribute portfolio|hilton|waldorf astoria|by ihg|intercontinental|crowne plaza|holiday inn|hotel indigo|kimpton|staybridge|vignette collection|hyatt|sofitel|novotel|\bibis\b|mercure|pullman|swiss[oô]tel|m[oö]venpick|mgallery|wyndham|\bramada\b|days inn|super 8|howard johnson|radisson|park inn|best western|worldhotels (distinctive|luxury|elite|crafted)|by rotana|four seasons|kempinski|shangri-?la|mandarin oriental|a taj hotel|meli[aá]|barcel[oó]|anantara|jumeirah (al|beach|emirates|creekside|gulf|at|messilah|muscat|port|carlton|mina|zabeel|burj)|premier inn|golden tulip|campanile|citymax|motel one|travelodge|scandic|iberostar|steigenberger|extended stay america|\bmotel 6\b|red roof|toyoko inn/i;
 const NOT_NOW = /\b(formerly|former|ex-|previously|sales|office|headquarters|corporate|cruise|cruiser|nile ship|dahabiya)\b|^[^,]*hotels? (&|and) resorts$/i; // "Crockfords, LXR Hotels & Resorts" is a hotel, "Wyndham Hotels & Resorts" is a company
 export const siteHost = siteKey;
 
@@ -157,12 +188,12 @@ export function chainProof(chain, name, website) {
     if (NOT_NOW.test(name || '')) return null;
     const host = website ? siteHost(website) : null;
     if (host && CHAIN_DOMAINS[chain]?.test(host)) return 'website';
-    if (host && Object.entries(CHAIN_DOMAINS).some(([id, re]) => id !== chain && re.test(host))) return null;
-    if (host && /oyorooms|booking\.com|agoda|expedia|airbnb|vrbo/.test(host)) return null;
     // W hotels run with a partner have their own address, e.g. "W Las Vegas" on wlasvegas.mgmresorts.com
     const rawHost = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
     const flat = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     if (chain === 'marriott' && /^w [a-z]/i.test(name || '') && flat(name).length >= 5 && flat(rawHost(website)).startsWith(flat(name))) return 'website';
+    if (host && Object.entries(CHAIN_DOMAINS).some(([id, re]) => id !== chain && re.test(host))) return null;
+    if (host && /oyorooms|booking\.com|agoda|expedia|airbnb|vrbo/.test(host)) return null;
     // A listing with only a brand word and no website ("Novotel hotel") is not a hotel anyone can book
     if (!host && String(name || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w && !/^(the|hotels?|resorts?)$/.test(w)).length < 2) return null;
     return STRONG.test(name || '') ? 'name' : null;
