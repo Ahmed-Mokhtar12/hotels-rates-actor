@@ -59,3 +59,7 @@ test('a hotel keeps its new brand when the name also tells the old one', () => {
     assert.equal(chainProof('hilton', 'Formerly Hilton Garden Inn Riga', null), null);
     assert.equal(chainOf('Citymax Studios'), null); assert.equal(chainOf('Citymax Hotels Bur Dubai'), 'citymax');
 });
+test('Gulf groups whose hotels have their own address or none', () => {
+    assert.equal(chainProof('boudl', 'Braira Qurtubah Hotel', 'https://www.brairaqurtubahhotelriyadh.com/'), 'website');
+    assert.equal(chainProof('nobu', 'Nobu Hotel Riyadh', null), 'name');
+});
