@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { parseGooglePage } from '../src/google.js';
 import { roomLists } from '../src/rooms.js';
 import { googleStay, setGap } from '../src/stay.js';
+import { setSameTerms } from '../src/terms.js';
 
 const T = (text) => text.split('|').map((x) => x.trim()).filter(Boolean);
 const OWN = `Featured options | Grand X | Official Site | $100 | $120 | $240 | Get price | Best Rate Guarantee · Earn points | Lower this price plus get free Wi-Fi with free enrollment | Get rewards |
@@ -88,4 +89,16 @@ test('a list with member prices never sets a public price', () => {
 test('no list: nothing is guessed', () => {
     const { sum } = stay(LINES('$100 | $100 | $120 | $240'));
     assert.equal(sum.roomList, 'not_shown'); assert.equal(sum.roomRatesFound, 0); assert.equal(sum.lowestRefundable, undefined); assert.equal(sum.sameTermsGap, undefined); assert.equal(sum.googleOfficial, 240);
+});
+test('same terms: a cheaper rate with breakfast also serves a guest who does not need it', () => {
+    const room = (stayTotalInclTax, more) => ({ stayTotalInclTax, condition: 'public', freeCancellation: true, breakfast: null, ...more });
+    const sum = {}; setSameTerms(sum, { rooms: [room(1748, { breakfast: true }), room(2119)] }, [{ provider: 'Expedia.com', stayTotalInclTax: 1744, rooms: [room(1744)] }]);
+    assert.equal(sum.sameTermsOfficial, 1748); assert.equal(sum.sameTermsGap, 4); assert.equal(sum.sameTermsBasis, 'free cancellation, breakfast not required');
+});
+test('same terms: "free cancellation" at the hotel\'s own non-refundable price is not believed without a room list', () => {
+    const own = { rooms: [{ stayTotalInclTax: 449, condition: 'public' }, { stayTotalInclTax: 599, condition: 'public', freeCancellation: true }] };
+    const trip = { provider: 'Trip.com', stayTotalInclTax: 448, freeCancellation: true }; const expedia = { provider: 'Expedia.com', stayTotalInclTax: 448, rooms: [{ stayTotalInclTax: 600, condition: 'public', freeCancellation: true }] };
+    const alone = {}; setSameTerms(alone, own, [trip]); assert.equal(alone.sameTermsGap, undefined);
+    const both = {}; setSameTerms(both, own, [trip, expedia]); assert.equal(both.sameTermsProvider, 'Expedia.com'); assert.equal(both.sameTermsGap, -1);
+    const cheaper = {}; setSameTerms(cheaper, own, [{ ...trip, stayTotalInclTax: 400 }]); assert.equal(cheaper.sameTermsGap, 199, 'a real lower price stays');
 });

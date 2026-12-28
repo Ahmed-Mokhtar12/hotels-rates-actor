@@ -80,7 +80,7 @@ Useful fields in the summary:
 | `googleEntityKey` | The hotel's fixed ID. Use `google:KEY` in `hotels` to read the same hotel every day |
 | `parityDiff`, `gapPct` | Against the cheapest seller of all, however small |
 | `gapMajorSites`, `gapMajorSitesPct` | Against the cheapest of the big sites: Booking.com, Expedia, Hotels.com, Agoda, Trip.com, Priceline |
-| `sameTermsGap`, `sameTermsGapPct` | Against a big site **at the same terms**: both prices can be cancelled free of charge, and both include breakfast or neither says so. Not always the same room. Empty when the terms of one side are not shown |
+| `sameTermsGap`, `sameTermsGapPct` | Against a big site **at the same terms**: both prices can be cancelled free of charge, and breakfast is either not required or included on both sides (`sameTermsBasis` says which). Not always the same room. Empty when the terms of one side are not shown, or contradict what the hotel shows for the same price |
 | `bookingPrice`, `expediaPrice`, `sellersFound` | The two biggest sites, and how many sellers have a price |
 | `lowestRefundable`, `refundableUntil`, `lowestWithBreakfast` | From the hotel's own room list: cheapest rate with free cancellation and its last free day, cheapest rate with breakfast |
 | `roomList`, `roomRatesFound` | `public`: the room list was read. `member_prices`: Google shows only what members pay, so it sets no public price. `not_shown`: Google has no list for this hotel today |

@@ -27,16 +27,30 @@ export function setOwnRooms(sum, best) {
     if (breakfast) sum.lowestWithBreakfast = total(breakfast);
 }
 
-// Both prices can be cancelled free of charge, and both say breakfast is included or neither does. Not the same room. Empty when one side is not known.
+// A site without a room list may say "free cancellation" at the very price the hotel sells as non-refundable. The two contradict each other: not counted.
+const doubtful = (o, best) => {
+    if (o.rooms) return false;
+    const near = publicRooms(best).filter((r) => Math.abs(total(r) / total(o) - 1) <= 0.02);
+    return near.length > 0 && !near.some((r) => r.freeCancellation);
+};
+
+// The cheapest rate for somebody who does not need breakfast. A rate that includes it and still costs less serves them too.
+const withoutBreakfast = (rates) => {
+    const plain = lowest(rates.filter((r) => !r.breakfast));
+    return plain && lowest([plain, ...rates.filter((r) => r.breakfast)]);
+};
+
+// Both prices can be cancelled free of charge, and both include breakfast or neither has to. Not the same room. Empty when one side is not known.
 export function setSameTerms(sum, best, sites) {
     if (!best) return;
-    const own = refundable(best); const theirs = sites.filter((o) => isMajor(o.provider)).flatMap((o) => refundable(o).map((r) => ({ ...r, provider: o.provider })));
-    for (const breakfast of [false, true]) {
-        const mine = lowest(own.filter((r) => !!r.breakfast === breakfast)); const other = lowest(theirs.filter((r) => !!r.breakfast === breakfast));
-        if (!mine || !other) continue;
-        sum.sameTermsOfficial = total(mine); sum.sameTermsSite = total(other); sum.sameTermsProvider = other.provider;
-        sum.sameTermsBasis = breakfast ? 'free cancellation, with breakfast' : 'free cancellation, breakfast not mentioned';
-        sum.sameTermsGap = total(mine) - total(other); sum.sameTermsGapPct = Math.round((sum.sameTermsGap / total(other)) * 1000) / 10;
-        return;
-    }
+    const own = refundable(best);
+    const theirs = sites.filter((o) => isMajor(o.provider) && !doubtful(o, best)).flatMap((o) => refundable(o).map((r) => ({ ...r, provider: o.provider })));
+    const pairs = [
+        ['free cancellation, breakfast not required', withoutBreakfast(own), withoutBreakfast(theirs)],
+        ['free cancellation, with breakfast', lowest(own.filter((r) => r.breakfast)), lowest(theirs.filter((r) => r.breakfast))],
+    ];
+    const pair = pairs.find(([, mine, other]) => mine && other); if (!pair) return;
+    const [basis, mine, other] = pair;
+    sum.sameTermsOfficial = total(mine); sum.sameTermsSite = total(other); sum.sameTermsProvider = other.provider; sum.sameTermsBasis = basis;
+    sum.sameTermsGap = total(mine) - total(other); sum.sameTermsGapPct = Math.round((sum.sameTermsGap / total(other)) * 1000) / 10;
 }
