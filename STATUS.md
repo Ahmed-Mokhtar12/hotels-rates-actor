@@ -1,6 +1,7 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2026-12-28
 
+<<<<<<< HEAD
 ## 28 Dec — speed (dev 0.1.82, for the release after the next one)
 - Hotel lists: all dates in one queue. The first date of every hotel goes first, because it finds the hotel for the others. Each job carries its own date (`day()` in src/main.js, AsyncLocalStorage).
 - Page time depends on the proxy address: about a third of the 20 addresses always need 15 to 40 s, the others 1 to 4 s. A slow address is swapped for another; a blocked one still rests and is never replaced.
@@ -16,6 +17,11 @@ Updated: 2026-12-28
 - Still open for version 0.2: the form of the new table. The plan waits for the calls with five revenue managers.
 
 ## 28 Dec — next release (on dev, NOT published yet): A2 + B1
+=======
+## 28 Dec — release A2 + B1 (PUBLISHED as public build 0.1.25 on 28 Dec, 21:45 Dubai, owner's OK)
+- After publishing: canary 6 of 6. Hand test on the live build: 3 hotels charged once each, the second spelling free, 100 room rows without extra charge, `+30d` read as 27 Jan 2027. FIVE Dubai: 1 of 3 hotels has its own price on Google for that date. Rollback: build 0.1.24 is still there.
+- Contents:
+>>>>>>> 6543f3841a8f8f7e9ec536d94a279de0f5324cc9
 - A2: moving dates (`+30d` and others), 28 more hotel groups (56 now), a slower pace on the free Apify plan, past dates do not stop the others, a cut hotel list is not kept, CI on GitHub.
 - B1: `src/rooms.js` reads the room lists already in the Google page (no extra request). Every price button names its seller, so a room is never given to another seller. A list that starts below the public price shows member prices: its rows never set a public price.
 - Three gaps: any seller (`parityDiff`), big sites (`gapMajorSites`), same terms (`sameTermsGap`).
@@ -25,7 +31,7 @@ Updated: 2026-12-28
 - New groups live, stay 10 Feb 2027, chain API off: 356 of 399 hotels with an official price in 12 cities (London 200 of 211 with all new groups). Ascott, Boudl and APA had 1 of 84, so they are not offered as a chain (`unlisted` in src/chains.js); their names still tell brands apart.
 - Memory: 469 MB before, about 200 MB after (page scripts dropped once, node flags in the Dockerfile).
 - Project spend on Apify so far about $4.5 of the $10 cap.
-- Open: the owner's OK to publish, then canary and a smoke test on the public build.
+- Open: merge of PR 5; then the speed release.
 
 ## 28 Dec — release A1 (PUBLISHED as public build 0.1.24 on 28 Dec, 13:25 Dubai, owner's OK; dev 0.1.68)
 - After publishing: the canary ran on the live build, 6 of 6 hotels priced. Hand test: 4 inputs, 2 hotels charged once each, the second spelling free, "Marriott Mena House, Doha" refused with suggestions. New title, SEO texts and example input are live. The chain API is off on the public Actor.
