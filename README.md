@@ -82,7 +82,7 @@ Useful fields in the summary:
 | `gapMajorSites`, `gapMajorSitesPct` | Against the cheapest of the big sites: Booking.com, Expedia, Hotels.com, Agoda, Trip.com, Priceline |
 | `sameTermsGap`, `sameTermsGapPct` | Against a big site **at the same terms**: both prices can be cancelled free of charge, and breakfast is either not required or included on both sides (`sameTermsBasis` says which). Not always the same room. Empty when the terms of one side are not shown, or contradict what the hotel shows for the same price |
 | `bookingPrice`, `expediaPrice`, `sellersFound` | The two biggest sites, and how many sellers have a price |
-| `lowestRefundable`, `refundableUntil`, `lowestWithBreakfast` | From the hotel's own room list: cheapest rate with free cancellation and its last free day, cheapest rate with breakfast |
+| `lowestRefundable`, `refundableUntil`, `lowestWithBreakfast` | From the hotel's own room list: cheapest rate with free cancellation and its last free day, cheapest rate with breakfast. Google shows this list for about half of the hotels with an official price |
 | `roomList`, `roomRatesFound` | `public`: the room list was read. `member_prices`: Google shows only what members pay, so it sets no public price. `not_shown`: Google has no list for this hotel today |
 | `lowestDirect`, `lowestMember` | Prices from the hotel's own booking engine, when it is one of the supported ones |
 
@@ -95,7 +95,8 @@ Prices are for the whole stay in one room.
 - **One charge per real hotel and date.** The same hotel written in two ways is charged once.
 - **Names tested live.** 28 Dec 2026: 317 hotel names and addresses, no price for a wrong hotel in the final version. 20 names with a wrong city: none got a price.
 - **Prices compared.** 98 of 98 official prices equal the total inside the hotel's own booking link. 6 of 6 Rotana hotels equal the public price on rotana.com.
-- **Coverage.** Riyadh, the first 28 chains, 28 Dec 2026 for 10 Feb 2027: an official price for 66 of 75 hotels. The others were closed, or only booking sites had a price. Independent hotels are lower, because many show no official offer on Google.
+- **Room list checked.** 28 Dec 2026: 1,772 room rates of 51 hotels compared with Google's own page: the same room every time, the same price in 95%, and at most $2 apart in the rest (Singapore prices in USD, read half an hour later).
+- **Coverage.** Riyadh, the first 28 chains, 28 Dec 2026 for 10 Feb 2027: an official price for 66 of 75 hotels. The others were closed, or only booking sites had a price. The 28 newer groups in 12 cities: 356 of 399 hotels. Independent hotels are lower, because many show no official offer on Google.
 - **Addresses.** Some hotel addresses hold only a code. Then add the name: `address | hotel name, city`.
 
 ## Price

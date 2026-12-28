@@ -2,12 +2,16 @@
 Updated: 2026-12-28
 
 ## 28 Dec — next release (on dev, NOT published yet): A2 + B1
-- A2: moving dates (`+30d` and others), 31 more hotel groups (59 now), a slower pace on the free Apify plan, past dates do not stop the others, a cut hotel list is not kept, CI on GitHub.
-- B1: `src/rooms.js` reads the room lists already in the Google page (no extra request). Every price button names its seller, so a room is never given to another seller. Checked against the raw markup of 54 saved pages: 3,278 rows, 0 different.
-- A list that starts below the public price shows member prices (5 of 27 pages): its rows are marked `member` and never set a public price.
-- Three gaps: any seller (`parityDiff`), big sites (`gapMajorSites`), same terms (`sameTermsGap`). On the saved pages the median same-terms gap is 0% (25 hotels).
-- New groups, stay 10 Feb 2027, chain API off: Dubai 22 of 27 official prices; London 200 of 211 (Premier Inn 99 of 100, Travelodge 93 of 93), 12 minutes, 4 blocks, $0.04; Las Vegas 23 of 25; Riyadh 1 of 10 (Boudl, Ascott and Golden Tulip there show no own price on Google).
-- Open: 300 requests with 5 addresses, 200 chain hotels in 4 regions, 50 same-terms checks, then the owner's OK to publish.
+- A2: moving dates (`+30d` and others), 28 more hotel groups (56 now), a slower pace on the free Apify plan, past dates do not stop the others, a cut hotel list is not kept, CI on GitHub.
+- B1: `src/rooms.js` reads the room lists already in the Google page (no extra request). Every price button names its seller, so a room is never given to another seller. A list that starts below the public price shows member prices: its rows never set a public price.
+- Three gaps: any seller (`parityDiff`), big sites (`gapMajorSites`), same terms (`sameTermsGap`).
+- Test with 5 addresses, as on the free plan (Dubai, London, New York, Singapore, 12 chains, 2 nights): 189 hotels, 155 official prices, 20 minutes, 410 requests, 0 blocks, $0.07. Room list for 77 of 155 (50%).
+- The same 155 pages read again in raw form: 1,772 room rows of 51 hotels, all names equal, 1,687 prices equal, 85 differ by at most $2 (all Singapore, live currency rate). Google shows the list on and off: 25 hotels lost it and 15 got it within the hour.
+- Same terms: 69 comparisons, both prices found in the raw page or in the seller's own line, 0 wrong. Median gap 0%, 47 within 2%. Two rules came out of this check: a rate with breakfast that costs less than the one without also counts, and "free cancellation" of a site without a room list is not believed at the price the hotel sells as non-refundable.
+- New groups live, stay 10 Feb 2027, chain API off: 356 of 399 hotels with an official price in 12 cities (London 200 of 211 with all new groups). Ascott, Boudl and APA had 1 of 84, so they are not offered as a chain (`unlisted` in src/chains.js); their names still tell brands apart.
+- Memory: 469 MB before, about 200 MB after (page scripts dropped once, node flags in the Dockerfile).
+- Project spend on Apify so far about $4.5 of the $10 cap.
+- Open: the owner's OK to publish, then canary and a smoke test on the public build.
 
 ## 28 Dec — release A1 (PUBLISHED as public build 0.1.24 on 28 Dec, 13:25 Dubai, owner's OK; dev 0.1.68)
 - After publishing: the canary ran on the live build, 6 of 6 hotels priced. Hand test: 4 inputs, 2 hotels charged once each, the second spelling free, "Marriott Mena House, Doha" refused with suggestions. New title, SEO texts and example input are live. The chain API is off on the public Actor.
