@@ -402,15 +402,14 @@ async function enumerateChainHotels(chainList, locs) {
     enumState.cut = deadline.closing() || gstats.tripped;
     if (deadline.closing()) await push(makeError({ hotelKey: 'search', input: locs.join(', '), checkIn, code: 'time_limit', message: 'The run time limit came before all searches were done, so the hotel list is not complete. Raise the timeout or ask for fewer cities or chains per run.' }));
     else if (gstats.tripped) await push(makeError({ hotelKey: 'search', input: locs.join(', '), checkIn, code: 'google_blocked', message: 'Google blocked too many searches, so the hotel list is not complete. Nothing was charged for missing hotels. Try again later.' }));
-    else for (const c of chainList) for (const loc of locs) if (!perCL.get(`${c.id}|${loc}`)) {
-        const bad = broken.has(`${c.id}|${loc}`);
-        if (!bad && everyChain) continue; // told in one row at the end, see reportEmptyChains
-        await push(makeError({ hotelKey: `${c.id}|${loc}`.toLowerCase(), input: `${c.name} @ ${loc}`, checkIn, code: bad ? 'search_failed' : 'chain_not_found_on_google', message: bad ? `The search for ${c.name} hotels in "${loc}" did not work. Try again later.` : `No ${c.name} hotels found on Google for "${loc}"` }));
+    for (const k of broken) if (!enumState.cut && !perCL.get(k)) {
+        const [id, loc] = k.split('|'); enumState.broken.add(k);
+        await push(makeError({ hotelKey: k.toLowerCase(), input: `${chainName[id]} @ ${loc}`, checkIn, code: 'search_failed', message: `The search for ${chainName[id]} hotels in "${loc}" did not work. Try again later.` }));
     }
     return [...found.values()];
 }
 
-const enumState = { found: null, wanted: new Set(), perCL: new Map(), full: new Set() }; // shared by the search and the hotel pages
+const enumState = { found: null, wanted: new Set(), perCL: new Map(), full: new Set(), broken: new Set() }; // shared by the search and the hotel pages
 // Google lists change between searches, so one search can miss a hotel. Hotel pages link to hotels around them: add those of the wanted chains.
 function addNearby(h, nearby) {
     if (!h.location || !enumState.found) return;
@@ -533,23 +532,17 @@ async function drFill() {
     log.info(`chain API: ${items.length} Google misses, credits used so far ${dr.credits}`);
 }
 
-// Time is up, or nobody sells rooms on this date: say so for every hotel that was not read, never end silently.
-// Search hits can all turn out to be look-alikes: a chain without one real hotel in the place still gets an answer
+// Chains without one hotel of their own in the place, told after the hotel pages were read: a hotel can still turn up next to
+// another one, and search hits can all turn out to be look-alikes. All chains asked = one row per place.
 const chainSeen = new Set(); // chain|location with at least one hotel of its own
 async function reportEmptyChains() {
-    // All chains asked: one row per place names the ones that are not there
-    if (everyChain) {
-        for (const loc of locs) {
-            const none = chainList.filter((c) => !chainSeen.has(`${c.id}|${loc}`)).map((c) => c.name);
-            if (none.length) await push(makeError({ hotelKey: `all|${loc}`.toLowerCase(), input: `all @ ${loc}`, checkIn, code: 'chain_not_found_on_google', message: `No hotels of these chains found on Google for "${loc}": ${none.join(', ')}.` }));
-        }
-        return;
-    }
-    for (const c of chainList) for (const loc of locs) {
-        const k = `${c.id}|${loc}`;
-        if (enumState.perCL.get(k) && !chainSeen.has(k)) await push(makeError({ hotelKey: k.toLowerCase(), input: `${c.name} @ ${loc}`, checkIn, code: 'chain_not_found_on_google', message: `No ${c.name} hotels found on Google for "${loc}": the hits were other hotels or too far away.` }));
+    for (const loc of locs) {
+        const none = chainList.filter((c) => !chainSeen.has(`${c.id}|${loc}`) && !enumState.broken.has(`${c.id}|${loc}`)); if (!none.length) continue;
+        const row = (hotelKey, input, message) => makeError({ hotelKey: `${hotelKey}|${loc}`.toLowerCase(), input: `${input} @ ${loc}`, checkIn, code: 'chain_not_found_on_google', message });
+        await push(everyChain ? row('all', 'all', `Google shows no hotels of these chains in "${loc}": ${none.map((c) => c.name).join(', ')}.`) : none.map((c) => row(c.id, c.name, `Google shows no hotel of this chain in "${loc}": ${c.name}.`)));
     }
 }
+// Time is up, or nobody sells rooms on this date: say so for every hotel that was not read, never end silently.
 async function notRead(items, nobodySells = false) {
     if (nobodySells) gstats.notSold = (gstats.notSold || 0) + items.length; else gstats.notRead += items.length;
     const [code, message] = nobodySells ? ['no_prices_for_date', '100 hotels were read for this date and no seller showed a price, so this hotel was not read. Nothing was charged for it. Try a nearer date, another currency or another number of nights.']
