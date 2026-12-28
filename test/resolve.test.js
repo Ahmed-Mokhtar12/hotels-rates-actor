@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createResolver, sameHotelSite } from '../src/resolve.js';
+
+// A small Google: hotels by key, and for each search the keys it lists. One hit = that hotel opens at once.
+const HOTELS = {
+    ChFairmontDubai: { name: 'Fairmont Dubai', address: 'Sheikh Zayed Road, Dubai, United Arab Emirates', website: 'https://www.fairmont.com/dubai/', geo: [25.22, 55.28] },
+    ChFairmontPalm1: { name: 'Fairmont The Palm', address: 'Palm Jumeirah, Dubai, United Arab Emirates', website: 'https://www.fairmont.com/palm-dubai/', geo: [25.11, 55.14] },
+    ChAtlantisPalm1: { name: 'Atlantis, The Palm', address: 'Crescent Road, The Palm, Dubai, United Arab Emirates', website: 'https://www.atlantis.com/dubai/atlantis-the-palm', geo: [25.13, 55.11] },
+    ChRiyadhHotel01: { name: 'Narcissus Riyadh', address: 'Riyadh, Saudi Arabia', geo: [24.71, 46.67] }, ChRiyadhHotel02: { name: 'Al Faisaliah', address: 'Riyadh, Saudi Arabia', geo: [24.69, 46.68] }, ChRiyadhHotel03: { name: 'Braira Olaya', address: 'Riyadh, Saudi Arabia', geo: [24.70, 46.68] },
+    ChRiyadhHotel04: { name: 'Vittori Palace', address: 'Riyadh, Saudi Arabia', geo: [24.72, 46.66] }, ChRiyadhHotel05: { name: 'Mena Olaya', address: 'Riyadh, Saudi Arabia', geo: [24.69, 46.69] },
+    ChCrownePlaza01: { name: 'Crowne Plaza Dubai Jumeirah by IHG', address: 'Jumeirah, Dubai, United Arab Emirates', website: 'https://www.ihg.com/crowneplaza/hotels/us/en/dubai/dxbjm/hoteldetail', geo: [25.2, 55.2] },
+    ChGoring0000001: { name: 'The Goring', address: '15 Beeston Place, London, United Kingdom', website: 'https://www.thegoring.com/', geo: [51.49, -0.14] },
+};
+const item = (key) => `<div>[null,"${HOTELS[key].name}",[[${HOTELS[key].geo.join(',')}]]${'<i></i>'.repeat(300)}<span aria-label="${HOTELS[key].name}"></span><a href="/travel/hotels/entity/${key}">x</a></div>`;
+function google(searches) {
+    const asked = [];
+    const opened = (key) => ({ p: { status: 'ok', opened: true, entityName: HOTELS[key].name, address: HOTELS[key].address, website: HOTELS[key].website || null, geo: HOTELS[key].geo, nearby: [], offers: [] }, text: item(key) });
+    const read = async (url) => {
+        asked.push(url); const [kind, v] = [url[0], url.slice(2)];
+        if (kind === 'h') return opened(v);
+        const hit = Object.entries(searches).find(([q]) => v.toLowerCase().includes(q)); const keys = hit ? hit[1] : [];
+        return keys.length === 1 ? opened(keys[0]) : { p: { status: keys.length ? 'not_opened' : 'not_read', opened: false, entityName: null, offers: [] }, text: keys.map(item).join('') };
+    };
+    return { asked, ...createResolver({ read, urls: { search: (q) => `s:${q}`, hotel: (k) => `h:${k}` } }) };
+}
+
+test('all listed hotels are compared: the order of the list does not matter', async () => {
+    for (const list of [['ChFairmontPalm1', 'ChFairmontDubai'], ['ChFairmontDubai', 'ChFairmontPalm1']]) {
+        const r = await google({ fairmont: list }).byName('Fairmont Dubai'); assert.equal(r.key, 'ChFairmontDubai'); assert.equal(r.confidence, 'exact');
+    }
+});
+test('another hotel of the brand is refused with a suggestion', async () => {
+    const r = await google({ crowne: ['ChCrownePlaza01'] }).byName('Crowne Plaza Dubai Deira by IHG');
+    assert.equal(r.ok, false); assert.equal(r.status, 'not_identified'); assert.deepEqual(r.options, ['Crowne Plaza Dubai Jumeirah by IHG']);
+});
+test('the right name with the wrong city is refused, with the right one accepted', async () => {
+    const g = google({ 'hotels in': [1, 2, 3, 4, 5].map((n) => `ChRiyadhHotel0${n}`), atlantis: ['ChAtlantisPalm1'] });
+    const wrong = await g.byName('Atlantis The Palm Riyadh'); assert.equal(wrong.ok, false); assert.equal(wrong.status, 'wrong_place');
+    assert.equal((await g.byName('Atlantis The Palm, Dubai, UAE')).key, 'ChAtlantisPalm1');
+});
+test('an empty search page is not "no such hotel"', async () => {
+    const r = await google({}).byName('Fairmont Dubai'); assert.equal(r.status, 'not_read'); assert.equal(r.final, false);
+});
+test('a web address: same site wins, one-word domains are understood', async () => {
+    assert.equal((await google({ goring: ['ChGoring0000001', 'ChFairmontDubai'] }).byUrl('https://www.thegoring.com/rooms', ['thegoring'])).key, 'ChGoring0000001');
+    const r = await google({ crowne: ['ChCrownePlaza01'] }).byUrl('https://www.ihg.com/crowneplaza/hotels/us/en/dubai/dxbdc/hoteldetail', ['Crowne Plaza Dubai']); assert.equal(r.ok, false);
+});
+test('addresses of one chain: the hotel code decides', () => {
+    const h = (c, n) => `https://www.hilton.com/en/hotels/${c}-${n}/`;
+    assert.equal(sameHotelSite(h('dxbahhi', 'hilton-dubai-al-habtoor-city'), h('dxbahhi', 'x')), 'same'); assert.equal(sameHotelSite(h('dxbahhi', 'hilton-dubai'), h('dxbjbhi', 'hilton-dubai')), 'other');
+    assert.equal(sameHotelSite('https://www.hilton.com/en/hotels/dxbahhi-x/', 'https://www.marriott.com/en-us/hotels/dxbjw-x/'), 'other');
+    assert.equal(sameHotelSite('https://a.example.co.uk/', 'https://b.other.co.uk/'), 'unsure');
+});

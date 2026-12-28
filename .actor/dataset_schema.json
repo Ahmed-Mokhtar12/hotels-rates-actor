@@ -2,9 +2,9 @@
   "actorSpecification": 1,
   "fields": {},
   "views": {
-    "rates": { "title": "Rates", "transformation": { "fields": ["rowType", "hotelName", "source", "engine", "provider", "roomName", "ratePlan", "memberRate", "priceBeforeTax", "taxesAndFees", "priceTotalInclTax", "currencyReturned", "checkIn", "checkOut", "adults", "roomsLeft", "bookingUrl"] },
+    "rates": { "title": "Rates", "transformation": { "fields": ["rowType", "hotelName", "source", "engine", "provider", "roomName", "ratePlan", "memberRate", "priceCondition", "priceBeforeTax", "taxesAndFees", "priceTotalInclTax", "currencyReturned", "checkIn", "checkOut", "adults", "roomsLeft", "bookingUrl"] },
       "display": { "component": "table" } },
-    "summary": { "title": "Hotel summary", "transformation": { "fields": ["rowType", "hotelName", "address", "matchConfidence", "engine", "directStatus", "googleStatus", "noPriceReason", "lowestDirect", "lowestDirectCurrency", "lowestMember", "googleOfficial", "otaMin", "otaMinProvider", "parityDiff", "charged"] },
+    "summary": { "title": "Hotel summary", "transformation": { "fields": ["rowType", "hotelName", "checkIn", "nights", "currency", "googleOfficial", "lowestDirect", "otaMin", "otaMinProvider", "parityDiff", "status", "message", "memberPrice", "officialCondition", "address", "website", "matchConfidence", "googleEntityKey", "charged"] },
       "display": { "component": "table" } }
   }
 }

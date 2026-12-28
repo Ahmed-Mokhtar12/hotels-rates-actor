@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const BASE = { checkIn: '2030-01-10', useProxy: false, chains: ['hilton'], locations: ['Test City'], minGoogleDelayMs: 5 };
+const BASE = { useChainApi: true, checkIn: '2030-01-10', useProxy: false, chains: ['hilton'], locations: ['Test City'], minGoogleDelayMs: 5 };
 function setup(input) {
     const dir = mkdtempSync(path.join(tmpdir(), 'run-')); const kv = path.join(dir, 'key_value_stores/default');
     mkdirSync(kv, { recursive: true }); writeFileSync(path.join(kv, 'INPUT.json'), JSON.stringify({ ...BASE, ...input }));
@@ -83,6 +83,37 @@ test('whole runs', T, async (t) => {
                 assert.equal(r.code, 0, r.log); assert.equal(uniq(r), 20); assert.equal(r.rates.length, 15);
                 assert.ok(r.req.filter((x) => /compset|shop/.test(x.api || '')).length <= 8);
             }
+        }),
+        t.test('one hotel written in three ways is charged once', async () => {
+            const r = await run(setup({ hotels: ['Hilton Test City 3', 'hilton  test city 3', 'Hilton Test City 3 Hotel', 'google:ChTestHotel0003'], chains: [], locations: [] }), {});
+            assert.equal(r.code, 0, r.log); assert.equal(r.sums.length, 3); assert.equal(r.rates.length, 1);
+            assert.equal(r.sums.filter((s) => s.charged).length, 1); assert.equal(r.sums.filter((s) => s.duplicateOf && s.status === 'duplicate').length, 2);
+        }),
+        t.test('the hotel is looked up once for all dates', async () => {
+            const r = await run(setup({ useChainApi: false, hotels: ['Hilton Test City 3'], checkInDates: ['2030-01-11', '2030-01-12'], chains: [], locations: [] }), {});
+            assert.equal(r.req.filter((x) => typeof x.google === 'string').length, 1); assert.equal(new Set(r.sums.map((s) => s.googleEntityKey)).size, 1); assert.equal(r.sums.length, 3);
+            assert.equal(r.sums.filter((s) => s.charged).length, 1, 'the page is for 10 January only'); assert.equal(r.sums.filter((s) => s.googleStatus === 'date_mismatch' && s.message).length, 2);
+        }),
+        t.test('a misspelled field stops the run, free, with the right name', async () => {
+            const r = await run(setup({ checkin: '2030-01-10' }), {});
+            assert.equal(r.code, 0, r.log); assert.equal(r.req.length, 0); assert.equal(r.rows.length, 1); assert.equal(r.rows[0].code, 'unknown_field'); assert.match(r.rows[0].message, /"checkIn"/);
+        }),
+        t.test('more than 5 locations is refused before any request', async () => {
+            const r = await run(setup({ locations: ['A', 'B', 'C', 'D', 'E', 'F'] }), {});
+            assert.notEqual(r.code, 0); assert.equal(r.req.length, 0); assert.match(r.log, /at most 5/);
+        }),
+        t.test('nobody sells rooms on the date: the rest is not read, every hotel has a row', async () => {
+            const r = await run(setup({ hotels: Array.from({ length: 160 }, (_, i) => `google:ChTestHotel${String(i).padStart(4, '0')}`), chains: [], locations: [] }), { hotels: 160, prices: 'none' });
+            assert.equal(r.code, 0, r.log); const hotelPages = new Set(r.req.map((x) => x.google)).size; assert.ok(hotelPages >= 100 && hotelPages <= 110, `${hotelPages}`);
+            assert.equal(new Set(r.rows.map((x) => x.hotelKey)).size, 160); assert.equal(r.rates.length, 0);
+        }),
+        t.test('Google changes its page for everybody: the run fails and says so', async () => {
+            const r = await run(setup({ hotels: Array.from({ length: 60 }, (_, i) => `google:ChTestHotel${String(i).padStart(4, '0')}`), chains: [], locations: [] }), { hotels: 60, prices: 'unknown' });
+            assert.notEqual(r.code, 0); assert.match(r.log, /changed its hotel page/); assert.equal(r.rates.length, 0); assert.ok(r.req.length < 40, `${r.req.length}`);
+        }),
+        t.test('a booking site address is refused, free', async () => {
+            const r = await run(setup({ hotels: ['https://www.booking.com/hotel/ae/x.html'], chains: [], locations: [] }), {});
+            assert.equal(r.code, 0, r.log); assert.equal(r.req.length, 0); assert.equal(r.sums[0].status, 'check_name'); assert.equal(r.sums[0].charged, false);
         }),
     ]);
 });

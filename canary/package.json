@@ -1,0 +1,1 @@
+{ "name": "hotels-rates-canary", "version": "0.1.0", "private": true, "type": "module", "scripts": { "start": "node main.js" }, "dependencies": { "apify": "^3.4.0" } }

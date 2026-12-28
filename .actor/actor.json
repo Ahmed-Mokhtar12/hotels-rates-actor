@@ -1,8 +1,8 @@
 {
   "actorSpecification": 1,
   "name": "hotels-direct-rates",
-  "title": "Hotel Direct Rates – Official Site vs OTA Prices",
-  "description": "Hotel's own price vs OTAs: official-site price (Google Hotels + Cloudbeds/SiteMinder) for any hotel, plus chain mode for every hotel of 28 big chains (Marriott, Hilton, IHG, Hyatt, Accor, Jumeirah, Rotana, Four Seasons…) in a city. OTA minimum and parity gap.",
+  "title": "Hotel Direct Rates Scraper & Rate Parity Checker",
+  "description": "Compare a hotel's official-site price with the cheapest OTA (Booking.com, Expedia, Agoda) and get the rate parity gap. One hotel, a comp set, or every Marriott, Hilton, IHG, Hyatt, Accor, Rotana or Jumeirah hotel in a city. Uses Google Hotels. Many dates, 16 currencies. Pay only for priced stays.",
   "version": "0.1",
   "buildTag": "latest",
   "input": "./input_schema.json",
@@ -10,5 +10,7 @@
     "dataset": "./dataset_schema.json"
   },
   "dockerfile": "../Dockerfile",
-  "output": "./output_schema.json"
+  "output": "./output_schema.json",
+  "minMemoryMbytes": 512,
+  "maxMemoryMbytes": 1024
 }
