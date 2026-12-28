@@ -39,7 +39,7 @@ test('a slow address is swapped, a blocked one never, and nothing is swapped whe
     const p = createAddressPool(20, { tag: 't' }); const ids = () => new Set(Array.from({ length: 20 }, () => p.next(0).id));
     for (let i = 0; i < 6; i++) p.took(p.next(0), 2000);
     const slow = p.next(0); assert.equal(p.took(slow, 25000), true); assert.ok(!ids().has(slow.id)); assert.equal(ids().size, 20);
-    assert.equal(p.took(p.next(0), 7000), false, 'under 8 s is normal');
+    assert.equal(p.took(p.next(0), 4900), false, 'under 5 s is normal');
     const blocked = p.next(0); p.rest(blocked, 0); assert.equal(p.took(blocked, 25000), false); assert.equal(p.left(1), 19);
     const all = createAddressPool(20); for (let i = 0; i < 6; i++) all.took(all.next(0), 7900); assert.equal(all.took(all.next(0), 15000), false);
     const free = createAddressPool(5); for (let i = 0; i < 6; i++) free.took(free.next(0), 2000); assert.equal(free.took(free.next(0), 25000), false, 'the free plan has no other addresses');

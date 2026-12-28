@@ -344,7 +344,7 @@ async function gget(url, { mobile = false } = {}) {
     if (++gstats.req === FEW.start + 1 && ADDRESSES <= FEW.addresses) { http.atLeast(FEW.delayMs); log.info(`This Apify plan has ${ADDRESSES} proxy addresses: from here on one Google page every ${FEW.delayMs / 1000} s, so that none is blocked. Big cities take longer.`); }
     let address = null;
     try {
-        // A page that has not come after 8 s is asked from a second address too; the slow one of the two is swapped
+        // A page that is late is asked from a second address too; the slow one of the two is swapped
         let calls = 0;
         const ask = async (signal) => {
             if (calls++) gstats.twice++;
@@ -354,7 +354,7 @@ async function gget(url, { mobile = false } = {}) {
                 return { ...r, from };
             } catch (e) { if (signal.aborted || e.name === 'TimeoutError') addresses.took(from, Infinity); if (!signal.aborted) e.from = from; throw e; }
         };
-        const r = await withRetry(() => askTwice(ask, { afterMs: addresses.canSwap ? 8000 : null, stop: (e) => e instanceof BlockedError }), { onRetry: (e) => { gstats.retries++; log.debug(`Google request, trying again: ${e.message}`); } });
+        const r = await withRetry(() => askTwice(ask, { afterMs: addresses.canSwap ? addresses.lateMs : null, stop: (e) => e instanceof BlockedError }), { onRetry: (e) => { gstats.retries++; log.debug(`Google request, trying again: ${e.message}`); } });
         address = r.from;
         gstats.ms.push(r.ms); addresses.ok(address);
         addresses.took(address, r.ms);
