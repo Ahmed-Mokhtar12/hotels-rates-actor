@@ -108,9 +108,11 @@ export function createAddressPool(size = 20, { tag = Math.random().toString(36).
     return {
         left: (now = Date.now()) => awake(now).length,
         next(now = Date.now()) {
-            for (let k = 0; k < all.length; k++) { const a = all[i++ % all.length]; if (a.until <= now) return a; }
+            for (let k = 0; k < all.length; k++) { const a = all[i++ % all.length]; if (a.until <= now) { a.used = now; return a; } }
             return all.reduce((x, y) => (x.until <= y.until ? x : y)); // all rest: the first to come back
         },
+        // For a page that is late already: the address that answered well and has rested longest
+        proven(now = Date.now()) { const known = awake(now).filter((a) => a.good && !a.blocks); if (!known.length) return this.next(now); const a = known.reduce((x, y) => ((x.used || 0) <= (y.used || 0) ? x : y)); a.used = now; return a; },
         waitMs: (now = Date.now()) => (awake(now).length ? 0 : Math.min(...all.map((a) => a.until)) - now),
         ok(a) { if (a) a.good++; },
         // When a page counts as late. Measured against the other pages too: when all are slow (a small machine), no address is to blame.

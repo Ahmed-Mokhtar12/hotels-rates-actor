@@ -348,7 +348,7 @@ async function gget(url, { mobile = false } = {}) {
         let calls = 0;
         const ask = async (signal, onStart) => {
             const first = !calls++; if (!first) gstats.twice++;
-            const from = addresses.next(); address = from;
+            const from = first ? addresses.next() : addresses.proven(); address = from;
             try {
                 const r = await http.request(url, { sessionId: from.id, headers: { accept: 'text/html,application/xhtml+xml', ...(mobile ? { 'user-agent': MOBILE_UA } : {}) }, timeoutMs: 45000, signal, onStart });
                 return { ...r, from };
