@@ -4,7 +4,8 @@ Updated: 2026-12-28
 ## 28 Dec — release A1 (PUBLISHED as public build 0.1.24 on 28 Dec, 13:25 Dubai, owner's OK; dev 0.1.68)
 - After publishing: the canary ran on the live build, 6 of 6 hotels priced. Hand test: 4 inputs, 2 hotels charged once each, the second spelling free, "Marriott Mena House, Doha" refused with suggestions. New title, SEO texts and example input are live. The chain API is off on the public Actor.
 - Canary schedule `hotels-rates-canary`: 02:20, 08:20, 14:20 and 20:20 Dubai, email on failure.
-- Open: icon (console upload by the owner), Store visibility (Apify reviews the identity check), then release A2.
+- Clean-up on 28 Dec, owner's OK: public builds 0.1.1 to 0.1.23 and eight finished one-day schedules deleted. Only 0.1.24 is left; to go back to older code, rebuild it from git (0.1.23 = commit 04f64ef).
+- Open: Store visibility (Apify reviews the identity check), then release A2.
 - One module (src/resolve.js) decides which Google hotel an input means: all listed hotels are compared, the answer is kept for the whole run, refusals come with suggestions. A wrong city, another sub-brand or another country is refused.
 - One function (src/stay.js) turns a page into rows for both modes. Right dates and currency or no price. Member price apart, conditional prices marked, no gap for them. Gap in the currency asked for.
 - One charge per real hotel and date (another spelling = free row with `duplicateOf`), `idempotencyKey` on every charge.
