@@ -344,9 +344,17 @@ async function gget(url, { mobile = false } = {}) {
     if (++gstats.req === FEW.start + 1 && ADDRESSES <= FEW.addresses) { http.atLeast(FEW.delayMs); log.info(`This Apify plan has ${ADDRESSES} proxy addresses: from here on one Google page every ${FEW.delayMs / 1000} s, so that none is blocked. Big cities take longer.`); }
     let address = null;
     try {
-        let t0; const r = await withRetry(() => { t0 = Date.now(); return http.request(url, { sessionId: (address = addresses.next())?.id, headers: { accept: 'text/html,application/xhtml+xml', ...(mobile ? { 'user-agent': MOBILE_UA } : {}) }, timeoutMs: 45000 }); }, { onRetry: (e) => { gstats.retries++; log.debug(`Google request, trying again: ${e.message}`); } });
+        // The first try gives up early: a page that needs 20 s is quicker from another address
+        const r = await withRetry(async (n) => {
+            address = addresses.next(); const timeoutMs = n ? 45000 : 20000;
+            try { return await http.request(url, { sessionId: address.id, headers: { accept: 'text/html,application/xhtml+xml', ...(mobile ? { 'user-agent': MOBILE_UA } : {}) }, timeoutMs }); } catch (e) {
+                if (e.name === 'TimeoutError') addresses.took(address, timeoutMs);
+                throw e;
+            }
+        }, { onRetry: (e) => { gstats.retries++; log.debug(`Google request, trying again: ${e.message}`); } });
         if (/\/sorry\/|unusual traffic from your computer/i.test(r.text.slice(0, 20000))) throw new BlockedError('google block page', 429);
-        gstats.ms.push(Date.now() - t0); addresses.ok(address);
+        gstats.ms.push(r.ms); addresses.ok(address);
+        addresses.took(address, r.ms);
         if (blockWatch.ok()) http.faster();
         return r;
     } catch (e) {
@@ -672,7 +680,7 @@ await saveState(); if (!leaving) await share.stop();
 if (leaving) { log.info('Waiting for the move to the other server.'); await new Promise((r) => setTimeout(r, Actor.isAtHome() ? 15000 : 10)); await Actor.reboot(); if (Actor.isAtHome()) await new Promise((r) => setTimeout(r, 300000)); }
 if (dr && input.trackChainApiUsage) await recordUsage(dr, dr.credits).catch((e) => log.warning(`chain API usage: ${e.message}`));
 gstats.ms.sort((a, b) => a - b); const seconds = (q) => ((gstats.ms[Math.ceil(gstats.ms.length * q) - 1] || 0) / 1000).toFixed(1);
-log.info(`google requests=${gstats.req} blocked=${gstats.sorry} retried=${gstats.retries} skipped_outside_location=${gstats.skipped || 0} unfinished=${unfinished} finished_on_retry=${finished} seconds per page (half / 9 of 10 / slowest)=${[0.5, 0.9, 1].map((q) => seconds(q)).join('/')}`);
+log.info(`google requests=${gstats.req} blocked=${gstats.sorry} retried=${gstats.retries} skipped_outside_location=${gstats.skipped || 0} unfinished=${unfinished} finished_on_retry=${finished} seconds per page (half / 9 of 10 / slowest)=${[0.5, 0.9, 1].map((q) => seconds(q)).join('/')} slow_addresses_swapped=${addresses.swapped}`);
 if (symbols.size) log.debug(`currency symbols seen: ${[...symbols].join(' ')}`);
 if (layout.broken) await Actor.fail('Google changed its hotel page and this version cannot read it. Nothing was charged for the hotels that were not read. Please report it on the Issues page and try again later.');
 await Actor.exit(ending());

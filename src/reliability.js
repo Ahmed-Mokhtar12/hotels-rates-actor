@@ -82,8 +82,9 @@ export function createBlockWatch({ pausesMs = [10_000, 20_000, 30_000, 60_000], 
 
 // A small fixed set of proxy addresses for Google, used in turn. An address that Google blocks rests for some minutes,
 // longer each time, and is not replaced by a new one. When all rest, the run waits for the first to come back.
-export function createAddressPool(size = 20, { tag = Math.random().toString(36).slice(2, 8), restMs = 240_000, maxRestMs = 960_000 } = {}) {
-    const all = Array.from({ length: size }, (_, i) => ({ id: `g${tag}x${i}`, good: 0, blocks: 0, until: 0 })); let i = 0;
+// About a third of the addresses are slow at all times (15 to 40 s a page against 3 s). Such a one is swapped for another, but never one that Google blocked.
+export function createAddressPool(size = 20, { tag = Math.random().toString(36).slice(2, 8), restMs = 240_000, maxRestMs = 960_000, slowMs = 8000, swaps = size > 5 ? size : 0 } = {}) {
+    const all = Array.from({ length: size }, (_, i) => ({ id: `g${tag}x${i}`, good: 0, blocks: 0, until: 0 })); let i = 0; const times = []; let swapped = 0;
     const awake = (now) => all.filter((a) => a.until <= now);
     return {
         left: (now = Date.now()) => awake(now).length,
@@ -93,6 +94,14 @@ export function createAddressPool(size = 20, { tag = Math.random().toString(36).
         },
         waitMs: (now = Date.now()) => (awake(now).length ? 0 : Math.min(...all.map((a) => a.until)) - now),
         ok(a) { if (a) a.good++; },
+        // `ms`: time of one page. Slow is measured against the other pages too: when all are slow, no address is to blame.
+        took(a, ms) {
+            const usual = times.length >= 5 ? [...times].sort((x, y) => x - y)[times.length >> 1] : 0;
+            times.push(ms); if (times.length > 60) times.shift();
+            const at = all.indexOf(a); if (at < 0 || a.blocks || swapped >= swaps || ms < Math.max(slowMs, usual * 2.5)) return false;
+            all[at] = { id: `g${tag}y${swapped++}`, good: 0, blocks: 0, until: 0 }; return true;
+        },
+        get swapped() { return swapped; },
         rest(a, now = Date.now()) { if (a) { a.until = now + Math.min(maxRestMs, restMs * 2 ** a.blocks); a.blocks++; } },
     };
 }
