@@ -40,9 +40,24 @@ You pay **$4 per 1,000 priced hotel-stays**. Hotels without a price are free and
 { "chains": ["marriott", "hilton", "jumeirah", "rotana"], "locations": ["Dubai", "Riyadh"], "checkIn": "2027-02-10", "nights": 2 }
 ```
 
-28 chains: Marriott, Hilton, IHG, Hyatt, Accor, Jumeirah, Rotana, Four Seasons, Wyndham, Radisson, Minor (Anantara, Avani, NH), Kempinski, Shangri-La, Millennium, Mandarin Oriental, Rosewood, Emaar (Address, Vida, Rove), Meliá, Best Western, Choice, IHCL (Taj), Kerzner (Atlantis, One&Only), Langham, Dusit, Oberoi, Aman, Peninsula, Barceló. All their brands are searched. Only hotels in and around the place are returned, and the brand is checked against the hotel's website or name.
+59 hotel groups:
+
+- **Worldwide:** Marriott, Hilton, IHG, Hyatt, Accor, Wyndham, Radisson, Best Western, Choice, Minor (Anantara, Avani, NH), Meliá, Louvre (Golden Tulip, Campanile), Ascott (Citadines), Steigenberger, Barceló, RIU, Iberostar, Pan Pacific.
+- **Luxury:** Four Seasons, Kempinski, Shangri-La, Mandarin Oriental, Rosewood, Langham, Dusit, IHCL (Taj), Oberoi, Aman, Peninsula, Kerzner (Atlantis, One&Only), Nobu.
+- **Gulf:** Jumeirah, Rotana, Emaar (Address, Vida, Rove), Millennium, FIVE, JA, Citymax, Central, TIME, Boudl (Narcissus, Braira).
+- **UK and Europe:** Premier Inn, Travelodge UK, Motel One, Leonardo, Dalata (Clayton, Maldron), Scandic.
+- **USA:** MGM Resorts, Caesars, Omni, Loews, Sonesta, Extended Stay America, Motel 6, Red Roof, Drury.
+- **Japan:** Okura Nikko, Toyoko INN, APA.
+
+All their brands are searched. Only hotels in and around the place are returned, and the brand is checked against the hotel's website or name.
 
 **Many dates in one run:** `checkInDates` (a list) or `dateFrom` + `dateTo` (every day in between), up to `maxDates`. The hotel is looked up once and stays the same for every date.
+
+**Dates that move with the run**, for daily or weekly schedules: `today`, `tomorrow`, `+30d`, `+2w` or `+1m` in any date field. This one always reads the next 30 days:
+
+```json
+{ "hotels": ["Atlantis The Palm Dubai", "Rove Downtown Dubai"], "dateFrom": "today", "dateTo": "+29d", "nights": 1 }
+```
 
 ## Rows
 
@@ -74,7 +89,7 @@ Prices are for the whole stay in one room.
 - **One charge per real hotel and date.** The same hotel written in two ways is charged once.
 - **Names tested live.** 28 Dec 2026: 317 hotel names and addresses, no price for a wrong hotel in the final version. 20 names with a wrong city: none got a price.
 - **Prices compared.** 98 of 98 official prices equal the total inside the hotel's own booking link. 6 of 6 Rotana hotels equal the public price on rotana.com.
-- **Coverage.** Riyadh, all 28 chains, 28 Dec 2026 for 10 Feb 2027: an official price for 66 of 75 hotels. The others were closed, or only booking sites had a price. Independent hotels are lower, because many show no official offer on Google.
+- **Coverage.** Riyadh, the first 28 chains, 28 Dec 2026 for 10 Feb 2027: an official price for 66 of 75 hotels. The others were closed, or only booking sites had a price. Independent hotels are lower, because many show no official offer on Google.
 - **Addresses.** Some hotel addresses hold only a code. Then add the name: `address | hotel name, city`.
 
 ## Price
@@ -95,7 +110,7 @@ Sold out, closed, blocked, not found and duplicate hotels are free. Set a maximu
 |---|---|
 | `hotels` | Hotel name with city, the hotel's own website, or `google:KEY`. Surest: `"https://www.hotel.com \| Hotel Name City"`. Links to booking sites and maps are refused |
 | `chains`, `locations` | Chain mode, at most 5 locations per run |
-| `checkIn`, `nights`, `adults` | `YYYY-MM-DD`; empty means 30 days from today. Default 1 night, 2 adults |
+| `checkIn`, `nights`, `adults` | `YYYY-MM-DD`, or a moving date such as `+30d` (counted in UTC); empty means 30 days from today. Default 1 night, 2 adults |
 | `checkInDates`, `dateFrom`, `dateTo`, `maxDates` | Many dates |
 | `currency` | USD, EUR, GBP, AED, SAR, KWD, QAR, BHD, OMR, EGP, JOD, TRY, INR, CHF, JPY, CNY |
 | `includeAllOffers` | One row for each booking site |
@@ -114,7 +129,7 @@ curl -X POST "https://api.apify.com/v2/acts/digitlab-dubai~hotels-direct-rates/r
   -d '{"hotels": ["Atlantis The Palm Dubai"], "nights": 1, "currency": "USD"}'
 ```
 
-The synchronous call waits up to 5 minutes, enough for a list of hotels. For whole cities start a normal run and read its dataset. For daily tracking, save the input as a task and add a schedule. AI agents can call it through the Apify MCP server; `status` and `message` tell them what to do next.
+The synchronous call waits up to 5 minutes, enough for a list of hotels. For whole cities start a normal run and read its dataset. For daily tracking, save the input with moving dates as a task and add a schedule. AI agents can call it through the Apify MCP server; `status` and `message` tell them what to do next.
 
 ## Questions
 
