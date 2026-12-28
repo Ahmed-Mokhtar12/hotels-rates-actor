@@ -89,6 +89,20 @@ test('whole runs', T, async (t) => {
             assert.equal(r.code, 0, r.log); assert.equal(r.sums.length, 3); assert.equal(r.rates.length, 1);
             assert.equal(r.sums.filter((s) => s.charged).length, 1); assert.equal(r.sums.filter((s) => s.duplicateOf && s.status === 'duplicate').length, 2);
         }),
+        t.test('many dates are read side by side, each row with its own date', async () => {
+            const dates = Array.from({ length: 12 }, (_, n) => `2030-01-${11 + n}`);
+            const r = await run(setup({ useChainApi: false, hotels: ['Hilton Test City 3', 'google:ChTestHotel0005', 'Hilton Test City 7'], checkIn: dates[0], checkInDates: dates, chains: [], locations: [], includeAllOffers: true }), { slowMs: 300, days: 'any' });
+            assert.equal(r.code, 0, r.log); assert.equal(r.sums.length, 36); assert.equal(uniq(r), 36); assert.equal(r.sums.filter((s) => s.charged).length, 36);
+            for (const d of dates) assert.equal(r.sums.filter((s) => s.checkIn === d && s.googleOfficial > 0).length, 3, d);
+            assert.ok(r.rates.length >= 36 && r.rates.every((x) => r.sums.some((s) => s.hotelKey === x.hotelKey && s.checkIn === x.checkIn && s.googleEntityKey === x.googleEntityKey)));
+            const at = r.req.filter((x) => x.google != null).map((x) => x.t); assert.ok(at.at(-1) - at[0] < 36 * 300 * 0.5, 'not one after the other');
+        }),
+        t.test('a date on which nobody sells does not stop the other dates', async () => {
+            const r = await run(setup({ useChainApi: false, hotels: Array.from({ length: 110 }, (_, n) => `google:ChTestHotel${String(n).padStart(4, '0')}`), checkInDates: ['2030-01-11', '2030-01-12'], chains: [], locations: [], maxConcurrency: 10 }), { days: 'any', soldOut: '2030-01-11' });
+            assert.equal(r.sums.filter((s) => s.checkIn === '2030-01-12' && s.status === 'priced').length, 110, r.log);
+            const none = r.errors.filter((e) => e.code === 'no_prices_for_date'); assert.ok(none.length >= 1 && none.every((e) => e.checkIn === '2030-01-11'));
+            assert.equal(r.sums.filter((s) => s.checkIn === '2030-01-11').length + none.length, 110);
+        }),
         t.test('the hotel is looked up once for all dates', async () => {
             const r = await run(setup({ useChainApi: false, hotels: ['Hilton Test City 3'], checkInDates: ['2030-01-11', '2030-01-12'], chains: [], locations: [] }), {});
             assert.equal(r.req.filter((x) => typeof x.google === 'string').length, 1); assert.equal(new Set(r.sums.map((s) => s.googleEntityKey)).size, 1); assert.equal(r.sums.length, 3);
