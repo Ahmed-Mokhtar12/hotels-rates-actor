@@ -1,7 +1,7 @@
 // Google Hotels "official site" price. Plain HTTP GET, 1 attempt, no retries/rotation loops.
 import { buildTs } from './gts.js';
 import { roomLists } from './rooms.js';
-import { decode, htmlToTokens } from './html.js';
+import { decode, htmlToTokens, visible } from './html.js';
 export { htmlToTokens };
 
 export function googleUrl({ query, checkIn, checkOut, adults = 2, currency = 'USD', gl = 'ae' }) {
@@ -84,7 +84,7 @@ export function parseGooglePage(html) {
     // Google's server failed inside a page that looks normal, or sent the page before its results: asking again often helps
     const unfinished = !/\/travel\/hotels\/entity\/Ch/.test(html) && (/Error 500 \(Server Error\)/.test(html) || /Loading results/.test(html));
     const dd = (html.match(/data-default-days="([^"]+)"/) || [])[1];
-    const tk = htmlToTokens(html);
+    const body = visible(html); const tk = htmlToTokens(body); // most of a page is scripts
     const [, titleName, titleKind] = html.match(/<title>(.*?) - Google (hotels|Hotel Search)<\/title>/) || [];
     const website = ownAddress(decode((html.match(/>Website<\/span><a[^>]*?href="(https?:\/\/[^"]+)"/) || [])[1] || ''));
     const openName = (tk.find((x) => /^Open .+ in a new tab\.$/.test(x)) || '').replace(/^Open (.+) in a new tab\.$/, '$1') || null;
@@ -137,7 +137,7 @@ export function parseGooglePage(html) {
         offers.push({ provider, official, ...shown, member, enroll, freeCancellation, currencySymbol: symbolOf(p[0]), layout: 'compact' });
     }
     const officialUrl = officialLink(html); const link = linkFacts(officialUrl);
-    const lists = roomLists(html, dd ? dd.split(',')[0] : null);
+    const lists = roomLists(body, dd ? dd.split(',')[0] : null);
     for (const o of offers) {
         const list = lists.get(o.provider); if (!list || list.official !== o.official) continue;
         // A list that starts below the public price shows what members pay, for every room in it
