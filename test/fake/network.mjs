@@ -1,6 +1,6 @@
 // Replaces the network for whole-run tests: a small fake Google Hotels and chain API that can be told to misbehave.
 // FAKE is JSON: { hotels, slowMs, netFailEvery, blockAll, blockEvery, emptyFirst, api: 'down'|'quota', apiHotels, crashAfter, migrateAfter,
-//   prices: 'none' (no seller) | 'unknown' (a page form nobody knows), days, symbol }
+//   prices: 'none' (no seller) | 'unknown' (a page form nobody knows), days ('any' = the dates asked for), soldOut (a date without sellers), symbol }
 import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -17,6 +17,11 @@ const page = (i, days, official) => F.prices === 'none' ? `${head(i)}<div>Check 
 <span>Open ${nameOf(i)} in a new tab.</span><span>Website</span><a href="https://www.hilton.com/en/hotels/dxb${String(1000 + i)}-test/">w</a>
 <div>${official ? nameOf(i) : 'Booking.com'}</div>${official ? '<div>Official Site</div>' : ''}<div>Nightly base price</div><div>Nightly price with taxes + fees</div><div>Stay total with taxes + fees</div><div>$100</div><div>$100</div><div>$120</div><div>$${120 + i}</div></html>`;
 const html = (t, status = 200) => new Response(t, { status, headers: { 'content-type': 'text/html' } });
+const asked = (u) => { // the two dates inside the ts parameter: year, month, day
+    const b = [...Buffer.from(u.searchParams.get('ts') || '', 'base64url')]; const out = [];
+    for (let i = 0; i + 6 < b.length; i++) if (b[i] === 8 && b[i + 2] === 15 && b[i + 3] === 16 && b[i + 5] === 24) out.push(`${(b[i + 1] & 127) + 15 * 128}-${String(b[i + 4]).padStart(2, '0')}-${String(b[i + 6]).padStart(2, '0')}`);
+    return out.join(',');
+};
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
 
 const real = globalThis.fetch;
@@ -46,10 +51,11 @@ globalThis.fetch = async (url, opt = {}) => {
     if (F.netFailEvery && n % F.netFailEvery === 0) throw new TypeError('fetch failed');
     if (F.blockAll || (F.blockEvery && n % F.blockEvery === 0)) return html('sorry', 429);
     const typed = u.searchParams.get('q')?.match(/^Hilton Test City (\d+)/i); // a full hotel name opens that hotel
-    if (typed) return html(`${page(Number(typed[1]), F.days || '2030-01-10,2030-01-11', true)}${item(Number(typed[1]))}`);
+    if (typed) return html(`${page(Number(typed[1]), F.days === 'any' ? asked(u) : F.days || '2030-01-10,2030-01-11', true)}${item(Number(typed[1]))}`);
     if (id == null) return html(/^\/travel\/hotels\/entity/.test(u.pathname) ? page(0, '', true) : list());
     const k = `${id}|${u.searchParams.get('ts')}`; seen.set(k, (seen.get(k) || 0) + 1);
     if (F.emptyFirst && id % 2 === 0 && seen.get(k) === 1) return html('<html><title>x</title></html>');
-    const ci = F.days ?? '2030-01-10,2030-01-11';
+    const ci = F.days === 'any' ? asked(u) : F.days ?? '2030-01-10,2030-01-11';
+    if (F.soldOut && ci.startsWith(F.soldOut)) return html(`${head(id)}<div>Check availability</div></html>`);
     return html(page(id, ci, !(F.apiHotels > id)));
 };

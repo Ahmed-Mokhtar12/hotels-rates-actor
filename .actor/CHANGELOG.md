@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.27, 29 December 2026
+- FIVE and Central Hotels: every hotel of the group is found, not only those on Google's first list.
+
+## 0.1.26, 29 December 2026
+- Faster: all dates of a hotel list are read side by side. 5 hotels on 7 dates take about 75 seconds instead of 4 to 7 minutes; a big city takes about half the time.
+- A slow page is asked once more over another address.
+- A run that is moved to another server goes on without reading or charging a hotel twice, also in the middle of saving.
+
 ## 0.1.25, 28 December 2026
 - Dates that move with the run: `today`, `tomorrow`, `+30d`, `+2w`, `+1m` in `checkIn`, `checkInDates`, `dateFrom` and `dateTo`. A daily or weekly schedule no longer goes stale.
 - 28 more hotel groups in chain mode, 56 in all, among them Premier Inn, Golden Tulip, FIVE, JA, Citymax, Motel One, Travelodge UK, MGM Resorts and Caesars.

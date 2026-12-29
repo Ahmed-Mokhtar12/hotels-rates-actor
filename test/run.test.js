@@ -52,6 +52,21 @@ test('whole runs', T, async (t) => {
             assert.equal(b.code, 0, b.log); assert.equal(b.sums.length, 20); assert.equal(uniq(b), 20); assert.match(b.log, /continues after a restart/); assert.match(b.log, /20 of 20 hotel-stays priced/);
             assert.equal(b.req.filter((x) => typeof x.google === 'string').length, a.req.filter((x) => typeof x.google === 'string').length, 'the hotel list is not searched again');
         }),
+        t.test('killed before or after the rows of a hotel were saved: each hotel still comes once', async () => {
+            for (const arrived of [true, false]) {
+                const dir = setup({}); const a = await run(dir, { migrateAfter: 6 }); assert.ok(a.sums.length > 0 && a.sums.length < 20);
+                const file = path.join(dir, 'key_value_stores/default/STATE.json'); const state = JSON.parse(readFileSync(file, 'utf8'));
+                const stay = Object.keys(state.done).find((k) => state.done[k]); assert.ok(stay);
+                // the last thing the run wrote was "this hotel is being saved"; its rows came through, or they did not
+                state.saving[stay] = state.done[stay]; delete state.done[stay]; writeFileSync(file, JSON.stringify(state));
+                const ds = path.join(dir, 'datasets/default');
+                if (!arrived) {
+                    const rows = readdirSync(ds).filter((f) => /^\d+\.json$/.test(f)).sort().map((f) => JSON.parse(readFileSync(path.join(ds, f), 'utf8'))); rmSync(ds, { recursive: true }); mkdirSync(ds);
+                    rows.filter((x) => `${x.hotelKey}|${x.checkIn}` !== stay).forEach((x, i) => writeFileSync(path.join(ds, `${String(i + 1).padStart(9, '0')}.json`), JSON.stringify(x)));
+                }
+                const b = await run(dir, {}); assert.equal(b.sums.length, 20, b.log); assert.equal(uniq(b), 20); assert.equal(b.rates.length, 20); assert.match(b.log, /20 of 20 hotel-stays priced/);
+            }
+        }),
         t.test('moved to another server: starts nothing new, the restart finishes the job', async () => {
             const dir = setup({});
             const a = await run(dir, { migrateAfter: 6 }); assert.ok(a.sums.length < 20, `${a.sums.length}`);
@@ -88,6 +103,20 @@ test('whole runs', T, async (t) => {
             const r = await run(setup({ hotels: ['Hilton Test City 3', 'hilton  test city 3', 'Hilton Test City 3 Hotel', 'google:ChTestHotel0003'], chains: [], locations: [] }), {});
             assert.equal(r.code, 0, r.log); assert.equal(r.sums.length, 3); assert.equal(r.rates.length, 1);
             assert.equal(r.sums.filter((s) => s.charged).length, 1); assert.equal(r.sums.filter((s) => s.duplicateOf && s.status === 'duplicate').length, 2);
+        }),
+        t.test('many dates are read side by side, each row with its own date', async () => {
+            const dates = Array.from({ length: 12 }, (_, n) => `2030-01-${11 + n}`);
+            const r = await run(setup({ useChainApi: false, hotels: ['Hilton Test City 3', 'google:ChTestHotel0005', 'Hilton Test City 7'], checkIn: dates[0], checkInDates: dates, chains: [], locations: [], includeAllOffers: true }), { slowMs: 300, days: 'any' });
+            assert.equal(r.code, 0, r.log); assert.equal(r.sums.length, 36); assert.equal(uniq(r), 36); assert.equal(r.sums.filter((s) => s.charged).length, 36);
+            for (const d of dates) assert.equal(r.sums.filter((s) => s.checkIn === d && s.googleOfficial > 0).length, 3, d);
+            assert.ok(r.rates.length >= 36 && r.rates.every((x) => r.sums.some((s) => s.hotelKey === x.hotelKey && s.checkIn === x.checkIn && s.googleEntityKey === x.googleEntityKey)));
+            const at = r.req.filter((x) => x.google != null).map((x) => x.t); assert.ok(at.at(-1) - at[0] < 36 * 300 * 0.5, 'not one after the other');
+        }),
+        t.test('a date on which nobody sells does not stop the other dates', async () => {
+            const r = await run(setup({ useChainApi: false, hotels: Array.from({ length: 110 }, (_, n) => `google:ChTestHotel${String(n).padStart(4, '0')}`), checkInDates: ['2030-01-11', '2030-01-12'], chains: [], locations: [], maxConcurrency: 10 }), { days: 'any', soldOut: '2030-01-11' });
+            assert.equal(r.sums.filter((s) => s.checkIn === '2030-01-12' && s.status === 'priced').length, 110, r.log);
+            const none = r.errors.filter((e) => e.code === 'no_prices_for_date'); assert.ok(none.length >= 1 && none.every((e) => e.checkIn === '2030-01-11'));
+            assert.equal(r.sums.filter((s) => s.checkIn === '2030-01-11').length + none.length, 110);
         }),
         t.test('the hotel is looked up once for all dates', async () => {
             const r = await run(setup({ useChainApi: false, hotels: ['Hilton Test City 3'], checkInDates: ['2030-01-11', '2030-01-12'], chains: [], locations: [] }), {});

@@ -1,6 +1,25 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2026-12-28
 
+## 29 Dec — groups with an everyday name (PUBLISHED as public build 0.1.27 on 29 Dec, 09:46 Dubai, owner's OK; dev 0.1.84)
+- FIVE in Dubai: chain mode found 3 hotels one evening and 1 of 3 the next morning, on builds 0.1.25 and 0.1.26 alike. Google's list for "FIVE hotel" changes from one search to the next. Now each hotel of FIVE and of Central Hotels is also searched by its own name. FIVE Dubai 3 of 3 on two dates, Zurich 1 of 1, Central 3 of 3, all priced. On the live build: FIVE 3 of 3, Central 3 of 3, 6 charged once each, canary 6 of 6.
+
+## 28 Dec — speed (PUBLISHED as public build 0.1.26 on 29 Dec, 08:46 Dubai, owner's OK; default memory now 1024 MB; dev 0.1.83)
+- Night checks before publishing: both ok. At 02:20 it was 5 of 6: Google showed only booking sites for JW Marriott Marquis Dubai at that moment (free row, right reason), its own price was there before and after.
+- After publishing: canary 6 of 6; 5 hotels on 6 dates 30 of 30 priced in 59 s, 30 charged once each, 0 blocks. Rollback: build 0.1.25 and memory 512.
+- Hotel lists: all dates in one queue. The first date of every hotel goes first, because it finds the hotel for the others. Each job carries its own date (`day()` in src/main.js, AsyncLocalStorage).
+- Page time depends on the proxy address: about a third of the 20 addresses always need 15 to 40 s, the others 1 to 4 s. A slow address is swapped for another; a blocked one still rests and is never replaced.
+- A late page (2.5 times the usual time, at least 5 s) is asked once more from an address that answered well before. At most 1.3 pages a second in all.
+- 1024 MB instead of 512: a page takes 2 to 3 s instead of 8, because 512 MB is only an eighth of a processor. Cost of 35 stays about $0.003 either way. The default memory of the public Actor must be raised with this release.
+- Two real lists of 5 hotels and 7 dates, same day: 227 s and 434 s before; 53 to 66 s and 80 to 113 s after (four runs, median 73 s, goal 75 s). Prices the same for 69 of 70 stays; the other one was for the same night.
+- London, 28 new groups: 712 s before, 315 s after, 0 blocks, 202 of 207 priced.
+
+## 28 Dec — restarts (dev 0.1.83, goes with the speed release)
+- What is finished is kept in the run's own state (`state.done`, `state.saving` in src/main.js), no longer read back from the result rows. The result table can now change its form without breaking restarts.
+- A hotel is noted as "being saved" before its charge and its rows. After a restart only those few hotels are looked up in the dataset.
+- Live: Doha, 2 dates, restarted twice in the middle (after 10 and 47 hotels): 82 of 82 stays, none twice, 0 blocks. The dev Actor has no prices per event, so the single charge over a restart is covered by the tests and Apify's idempotency key, not by this run.
+- Still open for version 0.2: the form of the new table. The plan waits for the calls with five revenue managers.
+
 ## 28 Dec — release A2 + B1 (PUBLISHED as public build 0.1.25 on 28 Dec, 21:45 Dubai, owner's OK)
 - After publishing: canary 6 of 6. Hand test on the live build: 3 hotels charged once each, the second spelling free, 100 room rows without extra charge, `+30d` read as 27 Jan 2027. FIVE Dubai: 1 of 3 hotels has its own price on Google for that date. Rollback: build 0.1.24 is still there.
 - Contents:
@@ -13,7 +32,7 @@ Updated: 2026-12-28
 - New groups live, stay 10 Feb 2027, chain API off: 356 of 399 hotels with an official price in 12 cities (London 200 of 211 with all new groups). Ascott, Boudl and APA had 1 of 84, so they are not offered as a chain (`unlisted` in src/chains.js); their names still tell brands apart.
 - Memory: 469 MB before, about 200 MB after (page scripts dropped once, node flags in the Dockerfile).
 - Project spend on Apify so far about $4.5 of the $10 cap.
-- Open: merge of PR 5; then the speed release.
+- PR 5 merged 29 Dec with the owner's OK.
 
 ## 28 Dec — release A1 (PUBLISHED as public build 0.1.24 on 28 Dec, 13:25 Dubai, owner's OK; dev 0.1.68)
 - After publishing: the canary ran on the live build, 6 of 6 hotels priced. Hand test: 4 inputs, 2 hotels charged once each, the second spelling free, "Marriott Mena House, Doha" refused with suggestions. New title, SEO texts and example input are live. The chain API is off on the public Actor.

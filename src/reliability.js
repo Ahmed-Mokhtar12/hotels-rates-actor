@@ -15,6 +15,25 @@ export async function withRetry(fn, { delays = DELAYS, retryIf = isTransient, on
     }
 }
 
+// Asks once, and once more when no answer has come after `afterMs`: the first good answer wins and the other call is ended.
+// An error that `stop` accepts ends both; any other error waits for the second call. `start(signal, begun)` makes one call
+// and says when it really begins: the wait for a free slot is not the page's fault, and more calls would make that wait longer.
+export function askTwice(start, { afterMs, stop = () => false }) {
+    return new Promise((resolve, reject) => {
+        const calls = []; let over = false; let timer = null;
+        const end = (fn, value, winner) => { if (over) return; over = true; clearTimeout(timer); for (const c of calls) if (c !== winner) c.abort(); fn(value); };
+        const go = () => {
+            const c = new AbortController(); calls.push(c); c.open = true;
+            const begun = () => { if (!over && timer == null && afterMs != null) timer = setTimeout(() => { if (!over) go(); }, afterMs); };
+            start(c.signal, begun).then((r) => end(resolve, r, c), (e) => {
+                c.open = false;
+                if (stop(e) || !calls.some((x) => x.open)) end(reject, e, c); // the caller tries again after a failure
+            });
+        };
+        go();
+    });
+}
+
 // One request at a time per host gets the next free slot, so parallel workers do not fire together.
 export function createPacer(startDelayMs) {
     let minDelayMs = startDelayMs;
@@ -82,17 +101,30 @@ export function createBlockWatch({ pausesMs = [10_000, 20_000, 30_000, 60_000], 
 
 // A small fixed set of proxy addresses for Google, used in turn. An address that Google blocks rests for some minutes,
 // longer each time, and is not replaced by a new one. When all rest, the run waits for the first to come back.
-export function createAddressPool(size = 20, { tag = Math.random().toString(36).slice(2, 8), restMs = 240_000, maxRestMs = 960_000 } = {}) {
-    const all = Array.from({ length: size }, (_, i) => ({ id: `g${tag}x${i}`, good: 0, blocks: 0, until: 0 })); let i = 0;
+// About a third of the addresses are slow at all times (15 to 40 s a page against 3 s). Such a one is swapped for another, but never one that Google blocked.
+export function createAddressPool(size = 20, { tag = Math.random().toString(36).slice(2, 8), restMs = 240_000, maxRestMs = 960_000, slowMs = 5000, swaps = size > 5 ? size : 0 } = {}) {
+    const all = Array.from({ length: size }, (_, i) => ({ id: `g${tag}x${i}`, good: 0, blocks: 0, until: 0 })); let i = 0; const times = []; let swapped = 0;
     const awake = (now) => all.filter((a) => a.until <= now);
     return {
         left: (now = Date.now()) => awake(now).length,
         next(now = Date.now()) {
-            for (let k = 0; k < all.length; k++) { const a = all[i++ % all.length]; if (a.until <= now) return a; }
+            for (let k = 0; k < all.length; k++) { const a = all[i++ % all.length]; if (a.until <= now) { a.used = now; return a; } }
             return all.reduce((x, y) => (x.until <= y.until ? x : y)); // all rest: the first to come back
         },
+        // For a page that is late already: the address that answered well and has rested longest
+        proven(now = Date.now()) { const known = awake(now).filter((a) => a.good && !a.blocks); if (!known.length) return this.next(now); const a = known.reduce((x, y) => ((x.used || 0) <= (y.used || 0) ? x : y)); a.used = now; return a; },
         waitMs: (now = Date.now()) => (awake(now).length ? 0 : Math.min(...all.map((a) => a.until)) - now),
         ok(a) { if (a) a.good++; },
+        // When a page counts as late. Measured against the other pages too: when all are slow (a small machine), no address is to blame.
+        get lateMs() { return times.length < 5 ? 8000 : Math.max(slowMs, [...times].sort((x, y) => x - y)[times.length >> 1] * 2.5); },
+        // `ms`: time of one page, Infinity when it never came
+        took(a, ms) {
+            const late = this.lateMs; if (Number.isFinite(ms)) times.push(ms); if (times.length > 60) times.shift();
+            const at = all.indexOf(a); if (at < 0 || a.blocks || swapped >= swaps || ms < late) return false;
+            all[at] = { id: `g${tag}y${swapped++}`, good: 0, blocks: 0, until: 0 }; return true;
+        },
+        get swapped() { return swapped; },
+        canSwap: swaps > 0,
         rest(a, now = Date.now()) { if (a) { a.until = now + Math.min(maxRestMs, restMs * 2 ** a.blocks); a.blocks++; } },
     };
 }
