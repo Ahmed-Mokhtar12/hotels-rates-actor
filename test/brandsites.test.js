@@ -121,6 +121,10 @@ test('chrome: one page at a time, a refusal ends the visit, a page without price
     opened = 0;
     for (const b of [createBrowser({ minDelayMs: 0, launch: launch(403, []) }), createBrowser({ minDelayMs: 0, launch: launch(200, [['https://hotel.example/prices', 429, null]]) })]) await assert.rejects(b.read('https://hotel.example/', wants), (e) => e instanceof BlockedError);
     assert.equal(opened, 2); assert.equal(now, 0); // each refusal was one visit, no second try
+    // Visits already waiting in line when the site refuses are called off; another site is still read
+    opened = 0; const line = createBrowser({ minDelayMs: 0, launch: launch(403, []) });
+    const waiting = await Promise.allSettled([1, 2, 3, 4].map((i) => line.read(`https://${i === 4 ? 'other.example' : `h${i}.hotel.example`}/`, wants)));
+    assert.ok(waiting.every((x) => x.reason instanceof BlockedError)); assert.equal(opened, 2);
     const empty = await createBrowser({ minDelayMs: 0, launch: launch(200, []) }).read('https://hotel.example/', wants); assert.deepEqual(empty.answers, {});
 });
 

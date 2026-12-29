@@ -14,7 +14,7 @@ import { checkFields, readAges, readDate } from './input.js';
 import { isOwnerActor, runOwnerTool, recordUsage } from './owner.js';
 import { fxRate, applyFx } from './fx.js';
 import { createDirectrate, chainCodeFromUrl, perNightRate, DR_CHAINS, DR_SHOP_CREDITS } from './directrate.js';
-import { withRetry, createDeadline, createBlockWatch, createAddressPool, askTwice } from './reliability.js';
+import { withRetry, createDeadline, createBlockWatch, createAddressPool, askTwice, gated } from './reliability.js';
 import { createShare, storeName } from './share.js';
 import { resolveChains, chainOf, listFromSearch, chainQueries, CHAINS, CHAIN_IDS } from './chains.js';
 
@@ -175,10 +175,12 @@ function refused(engine, why) {
     const { oneSite, site } = SUPPORTED[engine]; if (!oneSite || engineOff.has(engine)) return;
     engineOff.add(engine); log.info(`${site} refused a request${why ? ` (${why})` : ''}: it is left alone for the rest of the run.`);
 }
+const stoppedFor = (engine) => () => (engineOff.has(engine) ? new BlockedError(`${SUPPORTED[engine].site} refused earlier in this run`) : null);
 async function ownEngine(target, sum, base, hotelName, ages = childrenAges) {
     sum.engine = target.engine; sum.engineId = target.code;
     if (engineOff.has(target.engine)) { sum.directStatus = 'blocked'; return { rows: [] }; }
-    let res; try { res = await SUPPORTED[target.engine].fetchRates(target, { checkIn: day().checkIn, checkOut: day().checkOut, today: state.today, nights, adults, childrenAges: ages }, { http, httpDirect, browser, currency }); } catch (e) { if (e instanceof BlockedError) refused(target.engine, e.message); throw e; }
+    const off = stoppedFor(target.engine); const clients = { http: gated(http, off), httpDirect: gated(httpDirect, off), browser };
+    let res; try { res = await SUPPORTED[target.engine].fetchRates(target, { checkIn: day().checkIn, checkOut: day().checkOut, today: state.today, nights, adults, childrenAges: ages }, { ...clients, currency }); } catch (e) { if (e instanceof BlockedError) refused(target.engine, e.message); throw e; }
     if (res.status === 'blocked') refused(target.engine);
     sum.directStatus = res.status;
     const fx = res.currency && res.currency.toUpperCase() !== currency.toUpperCase() && res.rows.length ? await fxRate(res.currency, currency).catch((e) => { log.warning(e.message); return null; }) : null;

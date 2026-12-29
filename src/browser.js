@@ -9,13 +9,14 @@ const REFUSED = new Set([401, 403, 405, 429, 430]);
 const ADS = ['*.doubleclick.net', '*.googletagmanager.com', '*.google-analytics.com', '*.googleadservices.com', '*.googlesyndication.com', '*.facebook.net', '*.facebook.com', '*.snapchat.com', '*.pinterest.com', '*.pinimg.com', '*.demdex.net', '*.qualtrics.com', '*.tiktok.com', '*.hotjar.com', '*.clarity.ms', '*.adsrvr.org', '*.bing.com', '*.criteo.com', '*.optimizely.com'];
 const ARGS = ['--blink-settings=imagesEnabled=false', `--host-resolver-rules=${ADS.map((h) => `MAP ${h} ~NOTFOUND`).join(', ')}`];
 
-const sameSite = (a, b) => { const base = (u) => new URL(u).hostname.split('.').slice(-2).join('.'); try { return base(a) === base(b); } catch { return false; } };
+const siteOf = (u) => new URL(u).hostname.split('.').slice(-2).join('.');
+const sameSite = (a, b) => { try { return siteOf(a) === siteOf(b); } catch { return false; } };
 
 // The answer, or `other` when it takes longer than ms or fails
 const within = async (promise, ms, other) => { let t; try { return await Promise.race([promise, new Promise((r) => { t = setTimeout(r, ms, other); })]); } catch { return other; } finally { clearTimeout(t); } };
 
 export function createBrowser({ maxPages = 1, minDelayMs = 3000, launch = null } = {}) {
-    let starting = null; let shared = null; let open = 0; const waiting = []; const pacer = createPacer(minDelayMs); let visits = 0;
+    let starting = null; let shared = null; let open = 0; const waiting = []; const pacer = createPacer(minDelayMs); const refusedSites = new Set(); let visits = 0;
     const start = () => (starting ||= (async () => {
         if (launch) return launch();
         const { chromium } = await import('playwright');
@@ -29,7 +30,10 @@ export function createBrowser({ maxPages = 1, minDelayMs = 3000, launch = null }
     async function read(url, { wants, need = Object.keys(wants), timeoutMs = 45000 }) {
         await enter(); let page = null; let timer = null;
         try {
-            await pacer.wait(new URL(url).host); visits++;
+            await pacer.wait(new URL(url).host);
+            // Visits already waiting in line when the site refuses must not reach it any more
+            if (refusedSites.has(siteOf(url))) throw new BlockedError(`${new URL(url).host} refused earlier in this run`);
+            visits++;
             const browser = await start(); const t0 = Date.now();
             // One visitor for the whole run, as a person would be: scripts already loaded are not loaded again
             const context = await (shared ||= browser.newContext({ locale: 'en-US', viewport: { width: 1366, height: 900 } }));
@@ -47,7 +51,7 @@ export function createBrowser({ maxPages = 1, minDelayMs = 3000, launch = null }
             const status = main?.status() || 0;
             if (REFUSED.has(status)) refusal = status;
             if (!refusal && status < 400) await Promise.race([settled, new Promise((r) => { timer = setTimeout(r, Math.max(0, timeoutMs - (Date.now() - t0))); })]);
-            if (refusal) throw new BlockedError(`${new URL(url).host} returned ${refusal}`, refusal);
+            if (refusal) { refusedSites.add(siteOf(url)); throw new BlockedError(`${new URL(url).host} returned ${refusal}`, refusal); }
             log.debug(`Chrome: ${new URL(url).host} ${status}, ${Object.keys(answers).join('+') || 'nothing'} in ${Date.now() - t0} ms`);
             if (!need.every((k) => answers[k])) log.info(`${new URL(url).host}: no ${need.filter((k) => !answers[k]).join(' and ')} from the page (status ${status}, title "${(await within(page.title(), 2000, '')).slice(0, 80)}")`, { calls: seen.slice(-12).join(' | ') });
             return { status, url: page.url(), answers };

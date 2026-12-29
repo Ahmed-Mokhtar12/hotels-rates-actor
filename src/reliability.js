@@ -128,3 +128,8 @@ export function createAddressPool(size = 20, { tag = Math.random().toString(36).
         rest(a, now = Date.now()) { if (a) { a.until = now + Math.min(maxRestMs, restMs * 2 ** a.blocks); a.blocks++; } },
     };
 }
+
+// The same client, asking `stopped()` again right before each request goes out: stays already waiting in line when a site refuses must not reach it any more.
+export function gated(client, stopped) {
+    return { ...client, request: (url, opts = {}) => client.request(url, { ...opts, onStart: () => { const e = stopped(); if (e) throw e; opts.onStart?.(); } }) };
+}
