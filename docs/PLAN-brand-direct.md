@@ -67,3 +67,5 @@ Not covered: Accor (10% of hotels) and the smaller groups in B and D.
 ## Decision for Ahmed
 What to do with a hotel whose own site we cannot read: (a) brand sites plus directrate, Google prices off; (b) brand sites only; (c) brand sites first, Google price as a clearly labelled fallback.
 Payment for directrate is asked separately, after its written answers and after the free sites work on dev.
+
+Answer, 29 Dec: paid service (directrate) instead of Google for hotels whose site refuses us. Cheaper reading through data calls: see COMPETITORS-brand-direct.md.
