@@ -1,8 +1,8 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2026-12-28
 
-## 29 Dec — groups with an everyday name (dev 0.1.84, NOT published yet)
-- FIVE in Dubai: chain mode found 3 hotels one evening and 1 of 3 the next morning, on builds 0.1.25 and 0.1.26 alike. Google's list for "FIVE hotel" changes from one search to the next. Now each hotel of FIVE and of Central Hotels is also searched by its own name. FIVE Dubai 3 of 3 on two dates, Zurich 1 of 1, Central 3 of 3, all priced.
+## 29 Dec — groups with an everyday name (PUBLISHED as public build 0.1.27 on 29 Dec, 09:46 Dubai, owner's OK; dev 0.1.84)
+- FIVE in Dubai: chain mode found 3 hotels one evening and 1 of 3 the next morning, on builds 0.1.25 and 0.1.26 alike. Google's list for "FIVE hotel" changes from one search to the next. Now each hotel of FIVE and of Central Hotels is also searched by its own name. FIVE Dubai 3 of 3 on two dates, Zurich 1 of 1, Central 3 of 3, all priced. On the live build: FIVE 3 of 3, Central 3 of 3, 6 charged once each, canary 6 of 6.
 
 ## 28 Dec — speed (PUBLISHED as public build 0.1.26 on 29 Dec, 08:46 Dubai, owner's OK; default memory now 1024 MB; dev 0.1.83)
 - Night checks before publishing: both ok. At 02:20 it was 5 of 6: Google showed only booking sites for JW Marriott Marquis Dubai at that moment (free row, right reason), its own price was there before and after.
@@ -32,7 +32,7 @@ Updated: 2026-12-28
 - New groups live, stay 10 Feb 2027, chain API off: 356 of 399 hotels with an official price in 12 cities (London 200 of 211 with all new groups). Ascott, Boudl and APA had 1 of 84, so they are not offered as a chain (`unlisted` in src/chains.js); their names still tell brands apart.
 - Memory: 469 MB before, about 200 MB after (page scripts dropped once, node flags in the Dockerfile).
 - Project spend on Apify so far about $4.5 of the $10 cap.
-- Open: merge of PR 5; then the speed release.
+- PR 5 merged 29 Dec with the owner's OK.
 
 ## 28 Dec — release A1 (PUBLISHED as public build 0.1.24 on 28 Dec, 13:25 Dubai, owner's OK; dev 0.1.68)
 - After publishing: the canary ran on the live build, 6 of 6 hotels priced. Hand test: 4 inputs, 2 hotels charged once each, the second spelling free, "Marriott Mena House, Doha" refused with suggestions. New title, SEO texts and example input are live. The chain API is off on the public Actor.
