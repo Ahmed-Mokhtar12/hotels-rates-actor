@@ -48,3 +48,8 @@ It does not open the sites that refuse us. For Marriott, Hilton and Hyatt the ow
 - It works: it read a saved Rosewood visit (27 requests) in 1.3 s and listed the price call.
 - It is for understanding a program, website or recording you already have. It does not fetch prices. Its rules exclude getting past bot protection, and it cannot show competitors' code, because that code is hidden.
 - Again in a new session: `mkdir -p ~/ext/rea && cd ~/ext/rea && npm init -y && npm install --ignore-scripts --omit=optional rea-agents@7.2.0`, then `npx --no-install rea inspect-web-network-capture FILE.har har --detail complete --no-retain --json`.
+
+## Tried ourselves, 29 Dec afternoon
+- IHG data address, one plain request without a key: 403. Not repeated. axlymxp must send something we do not (not known what).
+- Accor data address, one plain request: 401, authentication required. Not repeated.
+- Mandarin, Langham, H World and Best Western data addresses: open, readers built (STATUS.md).

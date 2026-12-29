@@ -76,3 +76,4 @@ Later the same day: Travelodge, Rove and FIVE pass the gate, all by plain reques
 Not passed: Rotana (6 of 15 in Abu Dhabi, the site refuses after 6 to 7 hotels), Premier Inn (403 on the second hotel), Jumeirah (no price within 60 s).
 Premier Inn was most of group A, so the 15% direct coverage above is now too high.
 Owner's rule, 29 Dec: try the lighter ways first, Chrome is the last option.
+- Afternoon: Mandarin Oriental, Langham, H World and Best Western read by plain request (dev 0.1.101); Accor (401) and IHG (403) refuse; Kempinski, RIU, Sonesta, JA, Okura close the price address in robots.txt. Coverage 10% of the sample, 12% with Rotana. Numbers in STATUS.md.

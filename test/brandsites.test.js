@@ -11,6 +11,7 @@ import * as ihotelier from '../src/engines/ihotelier.js';
 import * as mandarin from '../src/engines/mandarin.js';
 import * as langham from '../src/engines/langham.js';
 import * as hworld from '../src/engines/hworld.js';
+import * as bestwestern from '../src/engines/bestwestern.js';
 import * as rosewood from '../src/engines/rosewood.js';
 import * as aman from '../src/engines/aman.js';
 import { freeCancel } from '../src/engines/rateterms.js';
@@ -222,4 +223,24 @@ test('h world: nightly averages become the stay total, and the room list counts 
     assert.deepEqual(r.rows.map((x) => [x.roomName, x.priceTotalInclTax, x.memberRate, x.refundable, x.mealPlan]), [['Superior', 368.08, false, false, null], ['Superior', 414.1, true, true, 'breakfast'], ['Junior Suite', 600, true, null, null]]);
     assert.equal((await hworld.fetchRates({ code: '9005771' }, { ...stay, nights: 2 }, plain([]))).status, 'no_availability');
     assert.equal((await hworld.fetchRates({ code: '9005771' }, { ...stay, nights: 2 }, plain(rooms, []))).status, 'unparseable');
+});
+
+test('best western: the price comes in the hotel\'s own currency and says when tax is not in it', async () => {
+    assert.equal(targetFromUrl('https://www.bestwestern.com/en_US/book/hotel-rooms.76941.html?iata=1').code, '76941');
+    assert.equal(targetFromUrl('https://www.bestwestern.com/en_US/book/hotels-in-london/best-western-victoria-palace/propertyCode.83873.html').code, '83873');
+    assert.equal(targetFromUrl('https://www.bestwestern.com/en-us/book/hotel/riyadh/best-western-premier-riyadh/76941').code, '76941');
+    assert.equal(targetFromUrl('https://www.bestwestern.com/en_US/offers.html'), null);
+    const answerFor = (resortId, own, taxIncluded, rooms) => { const sent = []; return { sent, httpDirect: { request: async (url, o) => {
+        const { targetCurrency } = JSON.parse(o.body).variables.input; sent.push(targetCurrency); const k = targetCurrency === own ? 1 : 0.5;
+        return { status: 200, data: { data: { getRoomsWithRatePlans: { resortId, exchangeRate: k === 1 ? null : { sourceCurrency: own, targetCurrency }, rooms: rooms || [{ additionalDescription: 'Standard Room ', roomDescrQualifier: { beddingCategory: '1 King Bed' }, ratePlans: [
+            { rateCode: 'RACK', longName: 'Flexible Rate', taxIncluded, isMemberRate: false, dailyPriceMap: { '2027-03-10': 100 * k, '2027-03-11': 100 * k }, totalCostOfStay: 200 * k, totalCostOfStayWithTaxes: null, guarantee: { isFullyRefundable: true }, feeDisplayInfo: { hasFees: resortId === '10366', feeAmount: 30, feeName: 'RESORT FEE', includedInRate: false } }] }] } } } }; } } }; };
+    const ask = (code, s) => bestwestern.fetchRates({ code }, { ...stay, nights: 2 }, s);
+    const uk = answerFor('83873', 'GBP', true); let r = await ask('83873', uk);
+    assert.deepEqual([r.status, r.currency, r.rows[0].priceTotalInclTax, r.rows[0].priceBeforeTax, r.rows[0].roomName, uk.sent], ['ok', 'GBP', 200, null, 'Standard Room, 1 King Bed', ['USD', 'GBP']]);
+    await ask('83873', uk); assert.deepEqual(uk.sent, ['USD', 'GBP', 'GBP']); // the currency is remembered
+    const us = answerFor('33102', 'USD', false); r = await ask('33102', us);
+    assert.deepEqual([r.currency, r.rows[0].priceTotalInclTax, r.rows[0].priceBeforeTax, us.sent], ['USD', null, 200, ['USD']]);
+    assert.equal((await ask('10366', answerFor('10366', 'USD', false))).rows[0].ratePlan, 'Flexible Rate (resort fee 30 USD not included)'); assert.equal(r.rows[0].ratePlan, 'Flexible Rate');
+    assert.equal((await ask('29084', answerFor('33102', 'USD', false))).status, 'unparseable'); // another hotel
+    assert.equal((await ask('29084', answerFor('29084', 'USD', false, []))).status, 'no_availability');
 });

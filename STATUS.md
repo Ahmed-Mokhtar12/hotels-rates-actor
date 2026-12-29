@@ -1,6 +1,28 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2026-12-29
 
+## 29 Dec, afternoon — Mandarin Oriental, Langham, H World and Best Western added; Accor and IHG refuse (dev 0.1.101, nothing published)
+- Owner, 14:17 Dubai, on the four ways competitors work: "lets do same like them". Reading agreed with the coordinator: ask the data address behind the hotel page wherever the site allows it, directrate for the groups that refuse. It does not lift the rule against getting past bot protection, bring Google prices back, or approve a payment.
+- Owner's card answer, 14:32 Dubai: try the open data addresses of Accor and Best Western although robots.txt closes their booking pages; plain request, stop at the first refusal.
+
+| Site | How it is read | Hotel stays | Priced | Check | Compute per 1,000 stays |
+|---|---|---|---|---|---|
+| Mandarin Oriental (50 hotels) | room search of the booking page | 24 | 23, 1 sold out | 4 pages, 65 of 65 prices shown are in our rows | $0.41 |
+| Langham, Cordis (31) | room search of the booking page | 22 | 22 | 4 pages, 114 of 114 | $0.60 |
+| H World: Steigenberger, IntercityHotel, Jaz, Maxx, Zleep (101) | room list + rates of the cheapest room | 24 | 24 | 2 pages, 20 of 20 | $0.46 |
+| Best Western group | data address of the booking page | 58 (London, Riyadh, New York, Miami) | 44; 10 use their own website, 2 no room, 1 closed, 1 without a website on Google | 12 London hotels beside Google's official price: 10 equal, 2 differ because Google links to another booking system there | $0.35 to 0.39 |
+
+- All four are plain requests, no refusal in any run, no key.
+- H World: the room list shows the member price only, so only the cheapest room has a public price next to it; other rooms are rows with `memberRate: true`.
+- Best Western: the answer names no currency. Asked in USD it names the hotel's own currency, the second request is then unconverted. In the US and Saudi Arabia the price is before tax (`priceBeforeTax`, `lowestDirectBasis: beforeTax`), the site gives no total with tax. A resort fee is written in the rate name. Its booking page was not opened, because robots.txt closes it.
+- Refused, one plain request each, not repeated: Accor `api.accor.com/bff/v1/graphql` (401, authentication required) and IHG `apis.ihg.com` (403). Both stay for the paid service or without a price (directrate does not have Accor).
+- Closed by robots.txt including the price address: Kempinski, RIU, Sonesta, JA, Okura. Shangri-La refuses a plain request; Chrome opens it (5 hotels in our sample, last option).
+- Same situation as Accor/Best Western, not tried: Leonardo, Pan Pacific, Taj (25 of 2,578 hotels).
+- Chain search in London, Doha, Dubai, New York for Mandarin, Langham and H World: 10 of 11 priced, 1 closed for good.
+- Coverage: groups with a working reader hold 267 of the 2,578 chain hotels in our sample (10%, was 5%), 12% with partial Rotana. Some Best Western hotels use their own website and are not read.
+- Tests: all pass. Project spend about $6.3 of the $10 cap.
+- Next: Shangri-La in Chrome, eZee, other independents. Before publishing: README rewrite, memory default, owner's OK.
+
 ## 29 Dec, noon — Travelodge, Rove and FIVE added; Premier Inn and Jumeirah not (dev 0.1.98, nothing published)
 - Owner's rule, 29 Dec 12:29 Dubai: Chrome is the last option, after trying to get the price from the brand's site in a lighter way. Its extra cost is accepted (12:23 and 12:29 Dubai).
 
