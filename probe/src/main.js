@@ -4,6 +4,7 @@ import { Actor, log } from 'apify';
 import { ProxyAgent } from 'undici';
 import { detectFromHtml, bookLinks } from './signatures.js';
 import { replayOne } from './replay.js';
+import { brand } from './brand.js';
 import { googleUrl, parseGooglePage, entityKeys, entityPricesUrl } from './google.js';
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -214,6 +215,7 @@ log.info(`mode=${mode} items=${list.length} proxy=${!!proxy}`);
 if (mode === 'detect') await pool(list, detect);
 else if (mode === 'discover') await discover(list);
 else if (mode === 'render') await render(list);
+else if (mode === 'brand') await brand(input.items || [], { concurrency, waitMs: input.waitMs });
 else if (mode === 'chains') await chains(input.queries || []);
 else if (mode === 'replay') await replay(input.targets || []);
 else if (mode === 'fetch') { for (const u of list) { const r = await get(u, { timeoutMs: 60000 }); log.info(`${r.status} ${u} ${r.text.length}`); await kv.setValue(keyOf(u), `${r.status} ${r.finalUrl}\n${r.text}`, { contentType: 'text/plain' }); } }
