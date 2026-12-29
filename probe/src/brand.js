@@ -43,7 +43,15 @@ export async function brand(items, { concurrency = 3, waitMs = 12000 } = {}) {
                     await kv.setValue(`${key}_http`, t.slice(0, 3e6), { contentType: 'text/plain' });
                 } catch (e) { row.http = { error: String(e.cause?.code || e.message).slice(0, 120) }; }
                 const ctx = await browser.newContext({ locale: 'en-US', viewport: { width: 1366, height: 900 } }); let page = await ctx.newPage(); const calls = [];
-                if (it.light) await ctx.route('**/*', (r) => (['image', 'font', 'media'].includes(r.request().resourceType()) ? r.abort() : r.continue()));
+                // A click may lead to a page that robots.txt closes (often the booking page itself): stop there and record it.
+                const rules = new Map();
+                const mayOpen = async (u) => { const o = new URL(u).origin; if (!rules.has(o)) rules.set(o, fetch(`${o}/robots.txt`, { signal: AbortSignal.timeout(10000) }).then(async (r) => (r.status === 200 ? r.text() : '')).then((t) => (/<html/i.test(t.slice(0, 500)) ? '' : t)).catch(() => '')); return robotsAllows(await rules.get(o), u).allowed; };
+                await ctx.route('**/*', async (r) => {
+                    const q = r.request(); const type = q.resourceType();
+                    if (it.light && ['image', 'font', 'media'].includes(type)) return r.abort();
+                    if (type === 'document' && !it.robotsOk && /^https?:/.test(q.url()) && !q.frame().parentFrame() && !(await mayOpen(q.url()))) { (row.navBlocked ||= []).push(q.url().slice(0, 500)); return r.abort(); }
+                    return r.continue();
+                });
                 ctx.on('response', async (res) => {
                     const q = res.request(); if (!['xhr', 'fetch', 'document'].includes(q.resourceType())) return;
                     const c = { url: q.url().slice(0, 900), method: q.method(), status: res.status(), type: q.resourceType(), ct: res.headers()['content-type'] || '' }; calls.push(c);
@@ -58,7 +66,7 @@ export async function brand(items, { concurrency = 3, waitMs = 12000 } = {}) {
                     await page.waitForTimeout(5000); row.clicks = [];
                     for (const re of it.click) {
                         try {
-                            const loc = page.locator('a,button,[role=button],input[type=submit]').filter({ hasText: new RegExp(re, 'i') }).filter({ visible: true }).first();
+                            const loc = (re.startsWith('css=') ? page.locator(re.slice(4)) : page.locator('a,button,[role=button],input[type=submit]').filter({ hasText: new RegExp(re, 'i') })).filter({ visible: true }).first();
                             if (!(await loc.count())) { row.clicks.push(`no ${re}`); continue; }
                             const pop = ctx.waitForEvent('page', { timeout: 6000 }).catch(() => null);
                             await loc.click({ timeout: 6000 }); const np = await pop; if (np) page = np;
@@ -68,6 +76,7 @@ export async function brand(items, { concurrency = 3, waitMs = 12000 } = {}) {
                     ok = await priced();
                 }
                 row.msToPrice = ok ? Date.now() - t1 : null; if (ok) await page.waitForTimeout(1500);
+                if (it.click) row.buttons = [...new Set(await page.evaluate(() => [...document.querySelectorAll('a,button,[role=button],input[type=submit]')].filter((b) => b.offsetParent).map((b) => (b.innerText || b.value || b.getAttribute('aria-label') || '').trim().slice(0, 40)).filter(Boolean)).catch(() => []))].slice(0, 60);
                 const html = await page.content().catch(() => ''); const text = await page.evaluate(() => document.body?.innerText || '').catch(() => '');
                 row.finalUrl = page.url().slice(0, 500); row.title = await page.title().catch(() => ''); row.textLen = text.length;
                 row.wall = WALL.test(text.slice(0, 5000)) || WALL.test(row.title || '');

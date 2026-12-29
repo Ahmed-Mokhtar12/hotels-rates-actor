@@ -1,5 +1,14 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
-Updated: 2026-12-28
+Updated: 2026-12-29
+
+## 29 Dec — prices from the brands' own sites, not Google (TESTED with the private probe only; nothing in the dev or public Actor)
+- Owner's order: prices must come from the hotels' brand websites, not from Google.
+- An ordinary Chrome on Apify's own address opens most brand booking pages and shows dated prices. The 15 Dec result (17 of 30 refuse) came from plain HTTP through shared proxies.
+- Of 2,578 chain hotels seen in our runs: 15% on sites that show prices and whose robots.txt does not close the page, 37% on sites that close the booking page to robots, 43% on sites that refuse us, 4% not settled.
+- Second visit, 41 pages: 35 with prices on the page, 6 with prices in the page's own data call, 0 refused.
+- Probe: `probe/src/brand.js` (mode `brand`), skips pages closed by robots.txt. Full results, costs and proposal: docs/PLAN-brand-direct.md.
+- Waiting for the owner: what to do with hotels whose own site cannot be read. Next after that: build the first site readers on dev.
+- Cost of these tests about $0.41, project about $5.4 of the $10 cap.
 
 ## 29 Dec — groups with an everyday name (PUBLISHED as public build 0.1.27 on 29 Dec, 09:46 Dubai, owner's OK; dev 0.1.84)
 - FIVE in Dubai: chain mode found 3 hotels one evening and 1 of 3 the next morning, on builds 0.1.25 and 0.1.26 alike. Google's list for "FIVE hotel" changes from one search to the next. Now each hotel of FIVE and of Central Hotels is also searched by its own name. FIVE Dubai 3 of 3 on two dates, Zurich 1 of 1, Central 3 of 3, all priced. On the live build: FIVE 3 of 3, Central 3 of 3, 6 charged once each, canary 6 of 6.
