@@ -1,6 +1,6 @@
 # Hotel Direct Rates Scraper & Rate Parity Checker
 
-**Hotel Direct Rates** gives you the price a hotel offers on its **official site**, the **cheapest OTA price** (Booking.com, Expedia, Agoda and others) and the **rate parity gap** for the same dates, side by side. Enter hotel names or website URLs, or pick a chain and a city to get every Marriott, Hilton, IHG, Hyatt, Accor, Rotana or Jumeirah hotel there. Official-site prices come mainly from the "Official site" offer on Google Hotels, so you need no hotel codes and no login.
+**Hotel Direct Rates** gives you the price a hotel offers on its **official site**, the **cheapest OTA price** (Booking.com, Expedia, Agoda and others) and the **rate parity gap** for the same dates, side by side. Where Google shows the hotel's own room list, you also get its cheapest refundable rate, its cheapest rate with breakfast and every room rate. Enter hotel names or website URLs, or pick a chain and a city to get every Marriott, Hilton, IHG, Hyatt, Accor, Rotana or Jumeirah hotel there. Official-site prices come mainly from the "Official site" offer on Google Hotels, so you need no hotel codes and no login.
 
 You pay **$4 per 1,000 priced hotel-stays**. Hotels without a price are free and come with the reason. Use it as a hotel rates API, on a schedule, or from an AI agent.
 
@@ -40,16 +40,31 @@ You pay **$4 per 1,000 priced hotel-stays**. Hotels without a price are free and
 { "chains": ["marriott", "hilton", "jumeirah", "rotana"], "locations": ["Dubai", "Riyadh"], "checkIn": "2027-02-10", "nights": 2 }
 ```
 
-28 chains: Marriott, Hilton, IHG, Hyatt, Accor, Jumeirah, Rotana, Four Seasons, Wyndham, Radisson, Minor (Anantara, Avani, NH), Kempinski, Shangri-La, Millennium, Mandarin Oriental, Rosewood, Emaar (Address, Vida, Rove), Meliá, Best Western, Choice, IHCL (Taj), Kerzner (Atlantis, One&Only), Langham, Dusit, Oberoi, Aman, Peninsula, Barceló. All their brands are searched. Only hotels in and around the place are returned, and the brand is checked against the hotel's website or name.
+56 hotel groups:
+
+- **Worldwide:** Marriott, Hilton, IHG, Hyatt, Accor, Wyndham, Radisson, Best Western, Choice, Minor (Anantara, Avani, NH), Meliá, Louvre (Golden Tulip, Campanile), Steigenberger, Barceló, RIU, Iberostar, Pan Pacific.
+- **Luxury:** Four Seasons, Kempinski, Shangri-La, Mandarin Oriental, Rosewood, Langham, Dusit, IHCL (Taj), Oberoi, Aman, Peninsula, Kerzner (Atlantis, One&Only), Nobu.
+- **Gulf:** Jumeirah, Rotana, Emaar (Address, Vida, Rove), Millennium, FIVE, JA, Citymax, Central, TIME.
+- **UK and Europe:** Premier Inn, Travelodge UK, Motel One, Leonardo, Dalata (Clayton, Maldron), Scandic.
+- **USA:** MGM Resorts, Caesars, Omni, Loews, Sonesta, Extended Stay America, Motel 6, Red Roof, Drury.
+- **Japan:** Okura Nikko, Toyoko INN.
+
+All their brands are searched. Hotels without a price of their own on Google come with the booking-site price only, free of charge. Only hotels in and around the place are returned, and the brand is checked against the hotel's website or name.
 
 **Many dates in one run:** `checkInDates` (a list) or `dateFrom` + `dateTo` (every day in between), up to `maxDates`. The hotel is looked up once and stays the same for every date.
+
+**Dates that move with the run**, for daily or weekly schedules: `today`, `tomorrow`, `+30d`, `+2w` or `+1m` in any date field. This one always reads the next 30 days:
+
+```json
+{ "hotels": ["Atlantis The Palm Dubai", "Rove Downtown Dubai"], "dateFrom": "today", "dateTo": "+29d", "nights": 1 }
+```
 
 ## Rows
 
 | `rowType` | What it is | Charged |
 |---|---|---|
 | `hotelSummary` | One per hotel and date: official price, cheapest booking site, gap, status and a message in plain words | No |
-| `rate` | One per price: the official price, the member price when Google shows both, each room of the hotel's own booking engine, and each booking site with `includeAllOffers` | A hotel-stay with at least one price is one charge |
+| `rate` | One per price: the official price, the member price when Google shows both, each room of the hotel's own booking engine, every room of the hotel's own list with `includeRooms`, and each booking site with `includeAllOffers` | A hotel-stay with at least one price is one charge |
 | `error` | Why an input or a hotel gave nothing | No |
 
 Useful fields in the summary:
@@ -63,6 +78,12 @@ Useful fields in the summary:
 | `visitorCountry` | The country of the visitor the official price is for, when the hotel's link says so |
 | `matchConfidence` | How close the name is: `exact`, `high` or `medium` |
 | `googleEntityKey` | The hotel's fixed ID. Use `google:KEY` in `hotels` to read the same hotel every day |
+| `parityDiff`, `gapPct` | Against the cheapest seller of all, however small |
+| `gapMajorSites`, `gapMajorSitesPct` | Against the cheapest of the big sites: Booking.com, Expedia, Hotels.com, Agoda, Trip.com, Priceline |
+| `sameTermsGap`, `sameTermsGapPct` | Against a big site **at the same terms**: both prices can be cancelled free of charge, and breakfast is either not required or included on both sides (`sameTermsBasis` says which). Not always the same room. Empty when the terms of one side are not shown, or contradict what the hotel shows for the same price |
+| `bookingPrice`, `expediaPrice`, `sellersFound` | The two biggest sites, and how many sellers have a price |
+| `lowestRefundable`, `refundableUntil`, `lowestWithBreakfast` | From the hotel's own room list: cheapest rate with free cancellation and its last free day, cheapest rate with breakfast. Google shows this list for about half of the hotels with an official price |
+| `roomList`, `roomRatesFound` | `public`: the room list was read. `member_prices`: Google shows only what members pay, so it sets no public price. `not_shown`: Google has no list for this hotel today |
 | `lowestDirect`, `lowestMember` | Prices from the hotel's own booking engine, when it is one of the supported ones |
 
 Prices are for the whole stay in one room.
@@ -74,7 +95,8 @@ Prices are for the whole stay in one room.
 - **One charge per real hotel and date.** The same hotel written in two ways is charged once.
 - **Names tested live.** 28 Dec 2026: 317 hotel names and addresses, no price for a wrong hotel in the final version. 20 names with a wrong city: none got a price.
 - **Prices compared.** 98 of 98 official prices equal the total inside the hotel's own booking link. 6 of 6 Rotana hotels equal the public price on rotana.com.
-- **Coverage.** Riyadh, all 28 chains, 28 Dec 2026 for 10 Feb 2027: an official price for 66 of 75 hotels. The others were closed, or only booking sites had a price. Independent hotels are lower, because many show no official offer on Google.
+- **Room list checked.** 28 Dec 2026: 1,772 room rates of 51 hotels compared with Google's own page: the same room every time, the same price in 95%, and at most $2 apart in the rest (Singapore prices in USD, read half an hour later).
+- **Coverage.** Riyadh, the first 28 chains, 28 Dec 2026 for 10 Feb 2027: an official price for 66 of 75 hotels. The others were closed, or only booking sites had a price. The 28 newer groups in 12 cities: 356 of 399 hotels. Independent hotels are lower, because many show no official offer on Google.
 - **Addresses.** Some hotel addresses hold only a code. Then add the name: `address | hotel name, city`.
 
 ## Price
@@ -95,9 +117,10 @@ Sold out, closed, blocked, not found and duplicate hotels are free. Set a maximu
 |---|---|
 | `hotels` | Hotel name with city, the hotel's own website, or `google:KEY`. Surest: `"https://www.hotel.com \| Hotel Name City"`. Links to booking sites and maps are refused |
 | `chains`, `locations` | Chain mode, at most 5 locations per run |
-| `checkIn`, `nights`, `adults` | `YYYY-MM-DD`; empty means 30 days from today. Default 1 night, 2 adults |
+| `checkIn`, `nights`, `adults` | `YYYY-MM-DD`, or a moving date such as `+30d` (counted in UTC); empty means 30 days from today. Default 1 night, 2 adults |
 | `checkInDates`, `dateFrom`, `dateTo`, `maxDates` | Many dates |
 | `currency` | USD, EUR, GBP, AED, SAR, KWD, QAR, BHD, OMR, EGP, JOD, TRY, INR, CHF, JPY, CNY |
+| `includeRooms` | One row for each room rate of the hotel itself: room, bed, breakfast, last day of free cancellation, price. No extra charge |
 | `includeAllOffers` | One row for each booking site |
 | `googleMode` | `always` also reads Google when the hotel's own engine gave a price, so every hotel gets a gap |
 | `googleCountry` | Country the prices are asked from, default `ae` |
@@ -114,11 +137,13 @@ curl -X POST "https://api.apify.com/v2/acts/digitlab-dubai~hotels-direct-rates/r
   -d '{"hotels": ["Atlantis The Palm Dubai"], "nights": 1, "currency": "USD"}'
 ```
 
-The synchronous call waits up to 5 minutes, enough for a list of hotels. For whole cities start a normal run and read its dataset. For daily tracking, save the input as a task and add a schedule. AI agents can call it through the Apify MCP server; `status` and `message` tell them what to do next.
+The synchronous call waits up to 5 minutes, enough for a list of hotels. For whole cities start a normal run and read its dataset. For daily tracking, save the input with moving dates as a task and add a schedule. AI agents can call it through the Apify MCP server; `status` and `message` tell them what to do next.
 
 ## Questions
 
 **Is this the price on the hotel's own website?** It is the "Official site" offer that the hotel sends to Google Hotels. Google can hold it for some hours, so it can differ after a price change. For Rotana hotels, and hotels on Cloudbeds or SiteMinder (direct-book.com), the hotel's own booking engine is read as well.
+
+**Why is the gap so big for some hotels?** `parityDiff` compares with the cheapest seller on Google, often a small reseller, and that price may be for another room or without cancellation. Use `gapMajorSitesPct` for the big sites and `sameTermsGapPct` for a like-for-like view.
 
 **Why does a hotel have no official price?** Many hotels do not advertise their own price on Google; then you see `only_booking_sites`. Others are closed, or sell only longer stays; the message says so.
 

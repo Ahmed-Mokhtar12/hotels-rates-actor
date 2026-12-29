@@ -7,7 +7,7 @@ export function makeRate(f) {
     return {
         rowType: ROW.RATE,
         hotelKey: f.hotelKey, hotelName: str(f.hotelName), source: f.source, engine: f.engine, provider: str(f.provider),
-        chain: f.chain || null, googleEntityKey: f.googleEntityKey || null, roomName: str(f.roomName), ratePlan: str(f.ratePlan), memberRate: f.memberRate ?? null, priceCondition: f.priceCondition || (f.memberRate === true ? 'member' : null), visitorCountry: f.visitorCountry || null, mealPlan: str(f.mealPlan), refundable: f.refundable ?? null,
+        chain: f.chain || null, googleEntityKey: f.googleEntityKey || null, roomName: str(f.roomName), ratePlan: str(f.ratePlan), memberRate: f.memberRate ?? null, priceCondition: f.priceCondition || (f.memberRate === true ? 'member' : null), visitorCountry: f.visitorCountry || null, mealPlan: str(f.mealPlan), refundable: f.refundable ?? null, freeCancellationUntil: f.freeCancellationUntil || null, bedType: str(f.bedType), roomGuests: f.roomGuests ?? null,
         priceBeforeTax: num(f.priceBeforeTax), taxesAndFees: num(f.taxesAndFees), priceTotalInclTax: num(f.priceTotalInclTax),
         pricePerNightInclTax: num(f.pricePerNightInclTax), priceBasis: f.priceBasis || 'perStay',
         currencyRequested: f.currencyRequested, currencyReturned: f.currencyReturned || null,
@@ -64,7 +64,11 @@ export function makeSummary(f) {
         checkIn: f.checkIn, checkOut: f.checkOut, nights: f.nights ?? null, adults: f.adults, children: f.children || 0, currency: f.googleCurrency || f.currency || null,
         lowestDirect: num(f.lowestDirect), lowestDirectCurrency: f.lowestDirectCurrency || null, lowestDirectBasis: f.lowestDirectBasis || null, lowestMember: num(f.lowestMember),
         googleOfficial: num(f.googleOfficial), officialCondition: f.officialCondition || null, memberPrice: num(f.memberPrice), visitorCountry: f.visitorCountry || null, otaMin: num(f.otaMin), otaMinProvider: str(f.otaMinProvider), googleCurrency: f.googleCurrency || null,
-        googleEntityName: str(f.googleEntityName), googleOfficialProvider: str(f.googleOfficialProvider), parityDiff: num(f.parityDiff), parityNote: f.parityNote || null, chainApiStatus: f.chainApiStatus || null, chainApiOfficial: num(f.chainApiOfficial), chainApiCurrency: f.chainApiCurrency || null, chainApiBasis: f.chainApiBasis || null, charged: !!f.charged, scrapedAt: new Date().toISOString(),
+        googleEntityName: str(f.googleEntityName), googleOfficialProvider: str(f.googleOfficialProvider), parityDiff: num(f.parityDiff), gapPct: f.gapPct ?? null, parityNote: f.parityNote || null,
+        bookingPrice: num(f.bookingPrice), expediaPrice: num(f.expediaPrice), majorSiteMin: num(f.majorSiteMin), majorSiteProvider: str(f.majorSiteProvider), gapMajorSites: num(f.gapMajorSites), gapMajorSitesPct: f.gapMajorSitesPct ?? null, sellersFound: f.sellersFound ?? null,
+        roomList: f.roomList || null, roomRatesFound: f.roomRatesFound ?? null, lowestRefundable: num(f.lowestRefundable), refundableUntil: f.refundableUntil || null, lowestWithBreakfast: num(f.lowestWithBreakfast),
+        sameTermsOfficial: num(f.sameTermsOfficial), sameTermsSite: num(f.sameTermsSite), sameTermsProvider: str(f.sameTermsProvider), sameTermsBasis: f.sameTermsBasis || null, sameTermsGap: num(f.sameTermsGap), sameTermsGapPct: f.sameTermsGapPct ?? null,
+        chainApiStatus: f.chainApiStatus || null, chainApiOfficial: num(f.chainApiOfficial), chainApiCurrency: f.chainApiCurrency || null, chainApiBasis: f.chainApiBasis || null, charged: !!f.charged, scrapedAt: new Date().toISOString(),
     };
 }
 export function makeError(f) {

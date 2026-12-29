@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseGooglePage, googleUrl } from '../src/google.js';
+import { parseGooglePage, googleUrl, ownAddress } from '../src/google.js';
 import { buildTs } from '../src/gts.js';
 
 test('ts encodes dates like Google UI', () => {
@@ -55,4 +55,9 @@ test('free cancellation flag on offer', () => {
     const t = ['Booking.com', 'Free cancellation until Feb 8', 'Nightly base price', 'Nightly price with taxes + fees', 'Stay total with taxes + fees', '$100', '$100', '$120', '$120'];
     const p = parseGooglePage(`<html>${t.map((x) => `<span>${x}</span>`).join('')}</html>`);
     assert.equal(p.offers[0].provider, 'Booking.com'); assert.equal(p.offers[0].freeCancellation, true); assert.equal(p.offers[0].stayTotalInclTax, 120);
+});
+test('an advertising counter is not the hotel\'s website', () => {
+    assert.equal(ownAddress('https://ad.doubleclick.net/ddm/trackclk/N1;dc_trk_aid=4;ltd=;dc_tdv=1'), null);
+    assert.equal(ownAddress('https://ad.doubleclick.net/ddm/trackclk/N1;dc_tdv=1?https://www.claytonhotel.com/london'), 'https://www.claytonhotel.com/london');
+    assert.equal(ownAddress('https://www.claytonhotel.com/'), 'https://www.claytonhotel.com/'); assert.equal(ownAddress(''), null);
 });

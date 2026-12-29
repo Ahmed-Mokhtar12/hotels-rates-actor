@@ -1,11 +1,13 @@
 // Google Hotels "official site" price. Plain HTTP GET, 1 attempt, no retries/rotation loops.
 import { buildTs } from './gts.js';
+import { roomLists } from './rooms.js';
+import { decode, htmlToTokens, visible } from './html.js';
+export { htmlToTokens };
 
 export function googleUrl({ query, checkIn, checkOut, adults = 2, currency = 'USD', gl = 'ae' }) {
     return `https://www.google.com/travel/search?hl=en&gl=${gl}&curr=${currency}&q=${encodeURIComponent(query)}&ts=${buildTs({ checkIn, checkOut, adults, currency })}`;
 }
 
-const decode = (s) => s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&middot;/g, '·').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)));
 const money = (s) => { const m = s && s.replace(/,/g, '').match(/(\d+(?:\.\d+)?)/); return m ? Number(m[1]) : null; };
 
 // Booking link behind Google's official offer (the hotel's own site, with the dates). Paid ad links (/aclk) are never used.
@@ -19,6 +21,13 @@ export function unwrapUrl(u) {
         x = next;
     }
     return x;
+}
+// Some hotels gave Google an advertising counter as their website: use the address behind it, or none
+const COUNTER = /(^|\.)(doubleclick\.net|adform\.net|adsrvr\.org|googleadservices\.com|clickcease\.com|bit\.ly)$/i;
+export function ownAddress(url) {
+    const host = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
+    if (!COUNTER.test(host(url))) return url || null;
+    const behind = unwrapUrl(url); return host(behind) && !COUNTER.test(host(behind)) ? behind : null;
 }
 export const OTA_HOST = /(?:^|\.)(agoda|booking|expedia|hotels|trip|vio|trivago|priceline|tripadvisor|kiwi|kayak|hotwire|orbitz|travelocity|wotif|lastminute|ebookers|almosafer|wego|cleartrip|makemytrip|goibibo|skyscanner|super|traveluro)\.(com|net|co\.uk)$/i;
 export function officialLink(html) {
@@ -40,11 +49,6 @@ export function geoList(html) {
         .map((m) => { let name = m[1]; try { name = JSON.parse(`"${m[1]}"`); } catch { /* keep raw */ } return { name, geo: [Number(m[2]), Number(m[3])] }; });
 }
 
-export function htmlToTokens(html) {
-    const body = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, '');
-    return decode(body.replace(/<[^>]+>/g, '|')).split('|').map((x) => x.trim()).filter(Boolean);
-}
-
 const MONEY = /^[^\d\s]{0,4}\s?\d[\d,.]*$/;
 const isMoney = (x) => MONEY.test(x || '');
 const symbolOf = (x) => String(x).replace(/[\d,.\s]/g, '') || null;
@@ -64,18 +68,6 @@ function figures(p) {
 const MEMBER_PAIR = /^Member rate, save \d+%/i;
 const ENROLL = /with free enrollment/i;
 
-// Lowest stay total among the hotel's own room rows ("<room> | ... | $a | $b | $c | Visit site") below its featured offer
-function lowestOwnRoom(tk, badge, providers) {
-    let low = null; let first = true;
-    for (let j = badge + 1; j < tk.length && j < badge + 2500; j++) {
-        if (/^(Official Site|All options)$/i.test(tk[j]) || (providers.has(tk[j]) && tk[j] !== tk[badge - 1])) break;
-        if (!/^(Visit site|Get price)$/.test(tk[j])) continue;
-        if (first) { first = false; continue; } // the featured offer itself
-        if (isMoney(tk[j - 1]) && isMoney(tk[j - 2])) low = Math.min(low ?? Infinity, money(tk[j - 1]));
-    }
-    return low;
-}
-
 // What the hotel's own booking link says about the price: `prid` = a price rule (members, a country...), and the visitor country.
 export function linkFacts(url) {
     let text = String(url || ''); for (let i = 0; i < 3; i++) { try { const next = decodeURIComponent(text); if (next === text) break; text = next; } catch { break; } }
@@ -92,14 +84,14 @@ export function parseGooglePage(html) {
     // Google's server failed inside a page that looks normal, or sent the page before its results: asking again often helps
     const unfinished = !/\/travel\/hotels\/entity\/Ch/.test(html) && (/Error 500 \(Server Error\)/.test(html) || /Loading results/.test(html));
     const dd = (html.match(/data-default-days="([^"]+)"/) || [])[1];
-    const tk = htmlToTokens(html);
+    const body = visible(html); const tk = htmlToTokens(body); // most of a page is scripts
     const [, titleName, titleKind] = html.match(/<title>(.*?) - Google (hotels|Hotel Search)<\/title>/) || [];
-    const website = decode((html.match(/>Website<\/span><a[^>]*?href="(https?:\/\/[^"]+)"/) || [])[1] || '') || null;
+    const website = ownAddress(decode((html.match(/>Website<\/span><a[^>]*?href="(https?:\/\/[^"]+)"/) || [])[1] || ''));
     const openName = (tk.find((x) => /^Open .+ in a new tab\.$/.test(x)) || '').replace(/^Open (.+) in a new tab\.$/, '$1') || null;
     // The title of a search page only repeats the words searched for, so only a hotel page's title is a hotel name
     const entityName = openName || (titleKind === 'hotels' && !/ Jan | Feb |hotels in /i.test(titleName) ? decode(titleName) : null);
     const noRates = tk.includes('Call or visit website for rates and availability');
-    const offers = []; const seen = new Set(); const badges = new Map();
+    const offers = []; const seen = new Set();
     for (let i = 0; i < tk.length; i++) {
         // Layout A: base / incl-tax nightly / stay total. Layout B (taxes-included markets, e.g. gl=gb): incl-tax nightly twice / stay total.
         const layoutA = tk[i] === 'Nightly base price' && tk[i + 1] === 'Nightly price with taxes + fees' && tk[i + 2] === 'Stay total with taxes + fees';
@@ -110,7 +102,7 @@ export function parseGooglePage(html) {
         // walk back to provider name: token before badge / "N guests" / "Free cancellation" / with taxes line
         let j = i - 1; let official = false; let provider = null; let freeCancellation = false; let deal = false; let enroll = false;
         for (let k = 0; k < 12 && j >= 0; k++, j--) {
-            if (/^Official Site$/i.test(tk[j])) { official = true; badges.set(tk[j - 1], j); continue; }
+            if (/^Official Site$/i.test(tk[j])) { official = true; continue; }
             if (/^Free cancellation/i.test(tk[j])) freeCancellation = true;
             if (/^Deal$|% less than usual$/i.test(tk[j])) deal = true;
             if (ENROLL.test(tk[j])) { enroll = true; continue; }
@@ -121,11 +113,12 @@ export function parseGooglePage(html) {
         if (seen.has(key)) continue; seen.add(key);
         offers.push({ provider, official, nightlyBase: layoutA ? money(p[0]) : null, nightlyInclTax: money(p[2]), stayTotalInclTax: money(p[3]), currencySymbol: symbolOf(p[0]), freeCancellation, deal, enroll, ...(layoutB ? { layout: 'taxIncl' } : {}) });
     }
-    // Second layout (entity Prices tab): "<provider> | Official Site | [notes] | $a | $b | $c [| $d]" without column labels
-    for (let i = 0; i < tk.length; i++) {
-        if (!/^Official Site$/i.test(tk[i])) continue;
-        const provider = tk[i - 1]; const known = offers.find((o) => o.official && o.provider === provider);
-        if (!badges.has(provider)) badges.set(provider, i);
+    // Second layout (entity Prices tab): "<provider> | Official Site | [notes] | $a | $b | $c [| $d]" without column labels.
+    // Booking sites have it too when they keep a lower price for members: "Booking.com | Member discount available | ..."
+    for (let i = 1; i < tk.length; i++) {
+        const official = /^Official Site$/i.test(tk[i]);
+        if (!official && !(/^Member discount available$/i.test(tk[i]) && !/^Official Site$/i.test(tk[i - 1]))) continue;
+        const provider = tk[i - 1]; const known = offers.find((o) => o.official === official && o.provider === provider);
         let j = i + 1; let guard = 0; let pair = false; let enroll = false; let freeCancellation = false;
         while (j < tk.length && !isMoney(tk[j]) && guard++ < 6) {
             if (tk[j] === 'Nightly base price' || tk[j] === 'Nightly price with taxes + fees' || /^Visit site$|^Get price$/.test(tk[j])) break;
@@ -141,12 +134,19 @@ export function parseGooglePage(html) {
         const member = pair && (half === 3 || half === 4) ? figures(p.slice(half)) : null;
         if (known) { if (enroll) known.enroll = true; if (member && !known.member && shown?.stayTotalInclTax === known.stayTotalInclTax) known.member = member; continue; }
         if (!shown || (pair && !member)) continue; // which figure is the public one is not clear: skip, never guess
-        offers.push({ provider, official: true, ...shown, member, enroll, freeCancellation, currencySymbol: symbolOf(p[0]), layout: 'compact' });
+        offers.push({ provider, official, ...shown, member, enroll, freeCancellation, currencySymbol: symbolOf(p[0]), layout: 'compact' });
     }
     const officialUrl = officialLink(html); const link = linkFacts(officialUrl);
-    const providers = new Set(offers.map((o) => o.provider));
+    const lists = roomLists(body, dd ? dd.split(',')[0] : null);
+    for (const o of offers) {
+        const list = lists.get(o.provider); if (!list || list.official !== o.official) continue;
+        // A list that starts below the public price shows what members pay, for every room in it
+        const low = Math.min(...list.rooms.map((r) => r.stayTotalInclTax));
+        if (low < o.stayTotalInclTax * 0.98 && o.stayTotalInclTax - low > 1.5) for (const r of list.rooms) r.condition = o.member || o.enroll ? 'member' : 'condition_unknown';
+        o.rooms = list.rooms;
+    }
     for (const o of offers.filter((x) => x.official)) {
-        const room = badges.has(o.provider) ? lowestOwnRoom(tk, badges.get(o.provider), providers) : null;
+        const room = o.rooms ? Math.min(...o.rooms.map((r) => r.stayTotalInclTax)) : null;
         // A price rule in the link that the page does not explain, or a price clearly below every room the hotel lists: not everyone can book it
         const below = room != null && o.stayTotalInclTax < room * 0.98 && room - o.stayTotalInclTax > 1.5;
         o.condition = !o.member && ((link.priceRule && !o.enroll) || below) ? 'condition_unknown' : 'public';

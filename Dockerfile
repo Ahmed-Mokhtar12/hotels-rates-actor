@@ -1,5 +1,6 @@
-FROM apify/actor-node:20
+FROM apify/actor-node:22
 COPY package*.json ./
 RUN npm install --omit=dev --omit=optional && rm -rf ~/.npm
 COPY . ./
-CMD npm start --silent
+# 512 MB machine: the page texts are big, so old ones are cleared early. No npm around it, that alone takes about 60 MB.
+CMD ["node", "--max-old-space-size=300", "--max-semi-space-size=16", "src/main.js"]

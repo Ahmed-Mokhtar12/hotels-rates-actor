@@ -111,6 +111,26 @@ test('whole runs', T, async (t) => {
             const r = await run(setup({ hotels: Array.from({ length: 60 }, (_, i) => `google:ChTestHotel${String(i).padStart(4, '0')}`), chains: [], locations: [] }), { hotels: 60, prices: 'unknown' });
             assert.notEqual(r.code, 0); assert.match(r.log, /changed its hotel page/); assert.equal(r.rates.length, 0); assert.ok(r.req.length < 40, `${r.req.length}`);
         }),
+        t.test('a moving date is read for the right day, a day in the past does not stop the others', async () => {
+            const day = (n) => new Date(Date.parse(new Date().toISOString().slice(0, 10)) + n * 864e5).toISOString().slice(0, 10);
+            const r = await run(setup({ hotels: ['google:ChTestHotel0003'], chains: [], locations: [], checkIn: '+30d', checkInDates: ['2020-01-01'] }), { days: `${day(30)},${day(31)}` });
+            assert.equal(r.code, 0, r.log); assert.deepEqual(r.sums.map((s) => s.checkIn), [day(30)]); assert.equal(r.rates.length, 1); assert.deepEqual(r.errors.map((e) => e.code), ['past_date']);
+        }),
+        t.test('five proxy addresses: a normal start, then one page at a time with a pause', async () => {
+            const r = await run(setup({ hotels: Array.from({ length: 40 }, (_, i) => `google:ChTestHotel${String(i).padStart(4, '0')}`), chains: [], locations: [] }), { hotels: 40 }, { TEST_ADDRESSES: '5', TEST_FEW_DELAY_MS: '120' });
+            assert.equal(r.code, 0, r.log); assert.equal(uniq(r), 40); assert.match(r.log, /5 proxy addresses/);
+            const t = r.req.map((x) => x.t).sort((x, y) => x - y); assert.ok(t.at(-1) - t[30] >= 9 * 100, `${t.at(-1) - t[30]}`);
+        }),
+        t.test('time limit during the search: the cut list is not kept, a run started again finds every hotel', async () => {
+            const dir = setup({ chains: ['hilton', 'marriott', 'ihg'] });
+            const a = await run(dir, { slowMs: 900 }, { TEST_TIMEOUT_AT: new Date(Date.now() + 9000).toISOString() });
+            assert.ok(a.errors.some((e) => e.code === 'time_limit'), a.log); assert.ok(a.sums.length < 20);
+            const b = await run(dir, {}); assert.equal(b.code, 0, b.log); assert.equal(uniq(b), 20); assert.equal(b.sums.length, 20);
+        }),
+        t.test('all chains: one row names those that are not in the place', async () => {
+            const r = await run(setup({ chains: ['all'] }), {});
+            assert.equal(r.code, 0, r.log); assert.equal(uniq(r), 20); assert.equal(r.errors.length, 1, JSON.stringify(r.errors)); assert.match(r.errors[0].message, /Marriott International.*Toyoko INN/); assert.doesNotMatch(r.errors[0].message, /: Hilton|, Hilton/);
+        }),
         t.test('a booking site address is refused, free', async () => {
             const r = await run(setup({ hotels: ['https://www.booking.com/hotel/ae/x.html'], chains: [], locations: [] }), {});
             assert.equal(r.code, 0, r.log); assert.equal(r.req.length, 0); assert.equal(r.sums[0].status, 'check_name'); assert.equal(r.sums[0].charged, false);

@@ -1,0 +1,17 @@
+# Changelog
+
+## 0.1.25, 28 December 2026
+- Dates that move with the run: `today`, `tomorrow`, `+30d`, `+2w`, `+1m` in `checkIn`, `checkInDates`, `dateFrom` and `dateTo`. A daily or weekly schedule no longer goes stale.
+- 28 more hotel groups in chain mode, 56 in all, among them Premier Inn, Golden Tulip, FIVE, JA, Citymax, Motel One, Travelodge UK, MGM Resorts and Caesars.
+- The hotel's own room list: cheapest refundable rate with its last free day, cheapest rate with breakfast, and every room as a row with `includeRooms`. No extra charge.
+- Three gaps: against every seller, against the big booking sites, and at the same terms. Also in percent. Booking.com and Expedia have their own fields.
+- Booking.com is no longer missed when it keeps a lower price for its members.
+- Accounts on the free Apify plan ask Google more slowly, so that Google does not block big cities (tested: 410 requests with 5 addresses, no block).
+- Less memory: big cities use less than half of the default 512 MB.
+- A date in the past no longer stops the other dates.
+- A run that was cut by its time limit searches the city again when it is started again.
+
+## 0.1.24, 28 December 2026
+- The right hotel or no price: another city, another sub-brand or a similar name is refused, with suggestions.
+- One charge per real hotel and date, also when it is written in two ways.
+- `status` and `message` on every summary row; member and conditional prices are marked.

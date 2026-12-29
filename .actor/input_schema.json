@@ -48,7 +48,35 @@
           "oberoi",
           "aman",
           "peninsula",
-          "barcelo"
+          "barcelo",
+          "premierinn",
+          "louvre",
+          "ja",
+          "five",
+          "citymax",
+          "central",
+          "time",
+          "nobu",
+          "motelone",
+          "travelodge",
+          "leonardo",
+          "dalata",
+          "steigenberger",
+          "scandic",
+          "riu",
+          "iberostar",
+          "panpacific",
+          "okura",
+          "mgm",
+          "caesars",
+          "omni",
+          "loews",
+          "sonesta",
+          "extendedstay",
+          "motel6",
+          "redroof",
+          "drury",
+          "toyoko"
         ],
         "enumTitles": [
           "All big chains",
@@ -79,7 +107,35 @@
           "Oberoi",
           "Aman",
           "Peninsula Hotels",
-          "Barceló"
+          "Barceló",
+          "Premier Inn",
+          "Louvre Hotels (Golden Tulip, Campanile, Kyriad)",
+          "JA Resorts & Hotels",
+          "FIVE Hotels",
+          "Citymax Hotels",
+          "Central Hotels (Dubai)",
+          "TIME Hotels",
+          "Nobu Hotels",
+          "Motel One",
+          "Travelodge (UK)",
+          "Leonardo Hotels",
+          "Dalata (Clayton, Maldron)",
+          "H World International (Steigenberger, IntercityHotel)",
+          "Scandic",
+          "RIU",
+          "Iberostar",
+          "Pan Pacific Hotels",
+          "Okura Nikko",
+          "MGM Resorts",
+          "Caesars Entertainment",
+          "Omni Hotels",
+          "Loews Hotels",
+          "Sonesta",
+          "Extended Stay America",
+          "Motel 6",
+          "Red Roof",
+          "Drury Hotels",
+          "Toyoko INN"
         ]
       },
       "description": "Pick chains (or All). Every hotel of these chains that Google lists in each location gets its official-site price as shown on Google Hotels. Needs Locations."
@@ -119,28 +175,28 @@
       "title": "Check-in date",
       "type": "string",
       "editor": "textfield",
-      "description": "YYYY-MM-DD, today or later. Empty = 30 days from today. For several dates use Check-in dates or Date range.",
-      "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$"
+      "description": "A day (YYYY-MM-DD), or a day that moves with the run: today, tomorrow, +30d, +2w, +1m. Moving days keep a schedule alive. Empty = 30 days from today. Days are counted in UTC. For several dates use Check-in dates or Date range.",
+      "pattern": "^\\s*(\\d{4}-\\d{2}-\\d{2}|[Tt]oday|[Tt]omorrow|\\+\\s*\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?)?|\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?))?\\s*$"
     },
     "checkInDates": {
       "title": "Check-in dates (optional)",
       "type": "array",
       "editor": "stringList",
-      "description": "Extra check-in dates, YYYY-MM-DD. Each hotel is priced for every date."
+      "description": "Extra check-in dates: YYYY-MM-DD or moving days such as +7d, +30d, +90d. Each hotel is priced for every date."
     },
     "dateFrom": {
       "title": "Date range from (optional)",
       "type": "string",
       "editor": "textfield",
-      "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
-      "description": "Price every check-in date from this day…"
+      "pattern": "^\\s*(\\d{4}-\\d{2}-\\d{2}|[Tt]oday|[Tt]omorrow|\\+\\s*\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?)?|\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?))?\\s*$",
+      "description": "Price every check-in date from this day… YYYY-MM-DD, or a moving day such as +1d."
     },
     "dateTo": {
       "title": "Date range to (optional)",
       "type": "string",
       "editor": "textfield",
-      "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
-      "description": "…to this day (inclusive)."
+      "pattern": "^\\s*(\\d{4}-\\d{2}-\\d{2}|[Tt]oday|[Tt]omorrow|\\+\\s*\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?)?|\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?))?\\s*$",
+      "description": "…to this day (inclusive). YYYY-MM-DD, or a moving day such as +14d, counted from today."
     },
     "maxDates": {
       "title": "Max dates per run",
@@ -209,6 +265,12 @@
       "type": "boolean",
       "default": false,
       "description": "Add one row for each booking site (Booking.com, Expedia, Agoda and others) with its price, not only the official price and the cheapest site. A hotel-stay is then charged when any price is returned."
+    },
+    "includeRooms": {
+      "title": "Every room of the hotel",
+      "type": "boolean",
+      "default": false,
+      "description": "Add one row for each room rate the hotel itself sells for these dates: room name, bed, breakfast, last day of free cancellation and price. No extra charge. Only where Google shows the hotel's own room list; the summary says so in roomList."
     },
     "googleMode": {
       "title": "Google mode",

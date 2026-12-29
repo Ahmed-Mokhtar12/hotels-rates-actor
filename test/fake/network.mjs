@@ -1,7 +1,8 @@
 // Replaces the network for whole-run tests: a small fake Google Hotels and chain API that can be told to misbehave.
 // FAKE is JSON: { hotels, slowMs, netFailEvery, blockAll, blockEvery, emptyFirst, api: 'down'|'quota', apiHotels, crashAfter, migrateAfter,
 //   prices: 'none' (no seller) | 'unknown' (a page form nobody knows), days, symbol }
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 
 const F = JSON.parse(process.env.FAKE || '{}');
 const N = F.hotels ?? 20;
@@ -33,7 +34,13 @@ globalThis.fetch = async (url, opt = {}) => {
     n++; const m = u.pathname.match(/entity\/ChTestHotel(\d+)/); const id = m ? Number(m[1]) : null;
     note({ google: id ?? u.searchParams.get('q'), t: Date.now() });
     if (id != null) pages++; // crashAfter and migrateAfter count hotel pages
-    if (F.crashAfter && pages > F.crashAfter) process.kill(process.pid, 'SIGKILL');
+    if (F.crashAfter && pages > F.crashAfter) {
+        // The local storage writes plain files. The platform saves a record whole or not at all, so the kill waits for a moment without a half-written one.
+        const kv = path.join(process.env.CRAWLEE_STORAGE_DIR, 'key_value_stores/default');
+        const whole = () => { try { for (const f of readdirSync(kv)) if (f.endsWith('.json')) JSON.parse(readFileSync(path.join(kv, f), 'utf8')); return true; } catch { return false; } };
+        while (!whole()) await new Promise((r) => setTimeout(r, 2));
+        process.kill(process.pid, 'SIGKILL');
+    }
     if (F.migrateAfter && id != null && pages === F.migrateAfter) { const { Actor } = await import('apify'); Actor.config.getEventManager().emit('migrating', {}); }
     if (F.slowMs) await new Promise((r) => setTimeout(r, F.slowMs));
     if (F.netFailEvery && n % F.netFailEvery === 0) throw new TypeError('fetch failed');
