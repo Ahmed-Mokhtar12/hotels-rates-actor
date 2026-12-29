@@ -1,6 +1,6 @@
 # Changelog
 
-## Next
+## 0.1.27, 29 December 2026
 - FIVE and Central Hotels: every hotel of the group is found, not only those on Google's first list.
 
 ## 0.1.26, 29 December 2026
