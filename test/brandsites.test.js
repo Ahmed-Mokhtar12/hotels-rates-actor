@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as rosewood from '../src/engines/rosewood.js';
 import * as aman from '../src/engines/aman.js';
-import { freeCancel } from '../src/engines/cancel.js';
+import { freeCancel } from '../src/engines/rateterms.js';
 import { targetFromUrl } from '../src/detect.js';
 import { noPriceReason, stayStatus } from '../src/schema.js';
 

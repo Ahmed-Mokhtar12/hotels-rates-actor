@@ -12,3 +12,6 @@ export function freeCancel(text, checkIn, today = new Date().toISOString().slice
     if (!days.length) return null;
     return (Date.parse(checkIn) - Date.parse(today)) / 864e5 > Math.max(...days);
 }
+// Rates that not everybody can book: residents, club or company members, age groups. They stay in the rows but never count as the hotel's public price.
+const RESTRICTED = /\b(residents?|locals?|nationals?|citizens?|AAA|CAA|AARP|seniors?|military|veterans?|government|corporate|employees?|staff|friends (and|&) family|students?|travel (agents?|industry))\b/i;
+export const priceCondition = (rateName) => (RESTRICTED.test(rateName || '') ? 'condition_unknown' : null);

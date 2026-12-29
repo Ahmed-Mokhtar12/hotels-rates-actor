@@ -62,7 +62,7 @@ export function googleStay(p, { base, sum, url, currency, nights, includeAllOffe
 export function setLowestDirect(sum, rates, currency) {
     const val = (r) => r.priceTotalInclTax ?? r.priceBeforeTax;
     const priced = rates.filter((r) => val(r) > 0);
-    const best = lowest(priced.filter((r) => !r.memberRate), val); const member = lowest(priced.filter((r) => r.memberRate), val);
+    const best = lowest(priced.filter((r) => !r.memberRate && r.priceCondition !== 'condition_unknown'), val); const member = lowest(priced.filter((r) => r.memberRate), val);
     if (best) {
         sum.lowestDirect = val(best); sum.lowestDirectCurrency = best.currencyReturned; sum.lowestDirectBasis = best.priceTotalInclTax != null ? 'inclTax' : 'beforeTax';
         const same = String(best.currencyReturned || '').toUpperCase() === currency.toUpperCase();

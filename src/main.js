@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { Actor, log } from 'apify';
 import { createHttp, BlockedError } from './http.js';
+import { createBrowser } from './browser.js';
 import { makeRate, makeSummary, makeError } from './schema.js';
 import { detect, targetFromUrl, SUPPORTED, nameFromUrl } from './detect.js';
 import { googleUrl, parseGooglePage, entityPricesUrl, geoList, OTA_HOST } from './google.js';
@@ -73,6 +74,8 @@ const day = () => jobDay.getStore() || mainDay;
 const http = await createHttp({ useProxy, minDelayMs: Actor.isAtHome() ? 750 : (input.minGoogleDelayMs ?? 400) }); // at most 1.3 pages a second
 // Some engines (Rotana) answer the Apify direct IP but challenge datacenter proxies: no proxy, slow pacing
 const httpDirect = await createHttp({ useProxy: false, minDelayMs: Number(process.env.TEST_DIRECT_DELAY_MS) || 3000 });
+// Four Seasons and SiteMinder only answer a browser
+const browser = createBrowser();
 let stopAll = false;
 
 // ---- Staying alive: the platform can move or restart a run at any moment, and every run has a time limit.
@@ -175,7 +178,7 @@ function refused(engine) {
 async function ownEngine(target, sum, base, hotelName, ages = childrenAges) {
     sum.engine = target.engine; sum.engineId = target.code;
     if (engineOff.has(target.engine)) { sum.directStatus = 'blocked'; return { rows: [] }; }
-    let res; try { res = await SUPPORTED[target.engine].fetchRates(target, { checkIn: day().checkIn, checkOut: day().checkOut, today: state.today, nights, adults, childrenAges: ages }, { http, httpDirect, currency }); } catch (e) { if (e instanceof BlockedError) refused(target.engine); throw e; }
+    let res; try { res = await SUPPORTED[target.engine].fetchRates(target, { checkIn: day().checkIn, checkOut: day().checkOut, today: state.today, nights, adults, childrenAges: ages }, { http, httpDirect, browser, currency }); } catch (e) { if (e instanceof BlockedError) refused(target.engine); throw e; }
     if (res.status === 'blocked') refused(target.engine);
     sum.directStatus = res.status;
     const fx = res.currency && res.currency.toUpperCase() !== currency.toUpperCase() && res.rows.length ? await fxRate(res.currency, currency).catch((e) => { log.warning(e.message); return null; }) : null;
@@ -713,7 +716,7 @@ for (const d of DATES) {
         await push(makeError({ hotelKey: 'run', input: d, checkIn: d, code: 'error', message: `Not every hotel was read for this date: ${e.message}` })).catch(() => {});
     }
 }
-await saveState(); if (!leaving) await share.stop();
+await browser.close(); await saveState(); if (!leaving) await share.stop();
 if (leaving) { log.info('Waiting for the move to the other server.'); await new Promise((r) => setTimeout(r, Actor.isAtHome() ? 15000 : 10)); await Actor.reboot(); if (Actor.isAtHome()) await new Promise((r) => setTimeout(r, 300000)); }
 if (dr && input.trackChainApiUsage) await recordUsage(dr, dr.credits).catch((e) => log.warning(`chain API usage: ${e.message}`));
 gstats.ms.sort((a, b) => a - b); const seconds = (q) => ((gstats.ms[Math.ceil(gstats.ms.length * q) - 1] || 0) / 1000).toFixed(1);

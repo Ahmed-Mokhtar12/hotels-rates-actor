@@ -1,5 +1,5 @@
 // Aman's own booking page (aman.com/book, served by newbooking.azds.com): rates of one stay as plain JSON over HTTP.
-import { freeCancel } from './cancel.js';
+import { freeCancel, priceCondition } from './rateterms.js';
 
 const API = 'https://newbooking.azds.com/api/hotel/';
 export const site = 'aman.com';
@@ -18,7 +18,7 @@ export function parseRates(data, stay, roomNames = {}) {
         const t = x.tax || {}; const total = Number(t.totalWithTaxesAndFees); // of the whole stay; basePrice… is the average night
         if (x.isHideForGuest || !(total > 0) || !x.currency) continue;
         const base = t.totalAmountBeforeTax ?? null;
-        rows.push({ roomName: roomNames[x.roomCode] || x.roomCode || null, ratePlan: x.description || x.code || null, memberRate: x.memberRate === true, currency: x.currency,
+        rows.push({ roomName: roomNames[x.roomCode] || x.roomCode || null, ratePlan: x.description || x.code || null, memberRate: x.memberRate === true, priceCondition: priceCondition(x.description), currency: x.currency,
             priceTotalInclTax: total, priceBeforeTax: base, taxesAndFees: base == null ? null : total - base,
             refundable: freeCancel(x.cancellationText, stay.checkIn, stay.today), mealPlan: /daily breakfast|breakfast (is )?included/i.test(x.text || '') ? 'breakfast' : null, roomsLeft: x.numberOfUnits ?? null });
     }

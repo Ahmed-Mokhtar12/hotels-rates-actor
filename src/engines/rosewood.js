@@ -1,7 +1,7 @@
 // Rosewood's own website (rosewoodhotels.com): the room list its booking page loads, as plain JSON over HTTP.
 // Hotel ids are the names in the web address (rosewood-hotels.json, taken from the site's own hotel list).
 import { readFileSync } from 'node:fs';
-import { freeCancel } from './cancel.js';
+import { freeCancel, priceCondition } from './rateterms.js';
 
 export const HOTELS = JSON.parse(readFileSync(new URL('./rosewood-hotels.json', import.meta.url), 'utf8'));
 export const site = 'rosewoodhotels.com';
@@ -30,7 +30,7 @@ export function parseRooms(data, { checkIn, checkOut, today }) {
             const extras = [t.taxes?.total, t.fees?.total].map(money);
             const extra = extras.every((x) => x && x.currency === all.currency) ? extras[0].amount + extras[1].amount : null;
             const cancel = (q.policies || []).find((p) => p.type === 'cancel')?.description;
-            rows.push({ roomName: room.name || null, ratePlan: q.name || q.code || null, memberRate: /\bmembers?\b/i.test(q.name || ''), currency: all.currency,
+            rows.push({ roomName: room.name || null, ratePlan: q.name || q.code || null, memberRate: /\bmembers?\b/i.test(q.name || ''), priceCondition: priceCondition(q.name), currency: all.currency,
                 priceTotalInclTax: all.amount, priceBeforeTax: extra == null ? null : all.amount - extra, taxesAndFees: extra,
                 refundable: freeCancel(cancel, checkIn, today), mealPlan: /breakfast/i.test(q.name || '') ? 'breakfast' : null });
         }
