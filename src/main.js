@@ -6,10 +6,10 @@ import { createHttp, BlockedError } from './http.js';
 import { createBrowser } from './browser.js';
 import { makeRate, makeSummary, makeError } from './schema.js';
 import { detect, targetFromUrl, SUPPORTED, nameFromUrl } from './detect.js';
-import { googleUrl, parseGooglePage, entityPricesUrl, geoList, OTA_HOST } from './google.js';
+import { googleUrl, parseGooglePage, entityPricesUrl, geoList, wrongSymbol, OTA_HOST } from './google.js';
 import { chainProof, chainOfSite, similar, distanceKm, placeArea, dateProblem, countryCode } from './match.js';
 import { createResolver, isHotelPage } from './resolve.js';
-import { googleStay, setLowestDirect, setGap } from './stay.js';
+import { googleStay, pageProblem, setLowestDirect, setGap } from './stay.js';
 import { checkFields, readAges, readDate } from './input.js';
 import { isOwnerActor, runOwnerTool, recordUsage } from './owner.js';
 import { fxRate, applyFx } from './fx.js';
@@ -177,11 +177,11 @@ function refused(engine, why) {
     engineOff.add(engine); log.info(`${site} refused a request${why ? ` (${why})` : ''}: it is left alone for the rest of the run.`);
 }
 const stoppedFor = (engine) => () => (engineOff.has(engine) ? new BlockedError(`${SUPPORTED[engine].site} refused earlier in this run`) : null);
-async function ownEngine(target, sum, base, hotelName, ages = childrenAges) {
+async function ownEngine(target, sum, base, hotelName, ages = childrenAges, clue = null) {
     sum.engine = target.engine; sum.engineId = target.code;
     if (engineOff.has(target.engine)) { sum.directStatus = 'blocked'; return { rows: [] }; }
     const off = stoppedFor(target.engine); const clients = { http: gated(http, off), httpDirect: gated(httpDirect, off), browser };
-    let res; try { res = await SUPPORTED[target.engine].fetchRates(target, { checkIn: day().checkIn, checkOut: day().checkOut, today: state.today, nights, adults, childrenAges: ages }, { ...clients, currency }); } catch (e) { if (e instanceof BlockedError) refused(target.engine, e.message); throw e; }
+    let res; try { res = await SUPPORTED[target.engine].fetchRates(target, { checkIn: day().checkIn, checkOut: day().checkOut, today: state.today, nights, adults, childrenAges: ages }, { ...clients, currency, clue, fxRate }); } catch (e) { if (e instanceof BlockedError) refused(target.engine, e.message); throw e; }
     if (res.status === 'blocked') refused(target.engine);
     sum.directStatus = res.status;
     const fx = res.currency && res.currency.toUpperCase() !== currency.toUpperCase() && res.rows.length ? await fxRate(res.currency, currency).catch((e) => { log.warning(e.message); return null; }) : null;
@@ -197,21 +197,27 @@ async function ownEngine(target, sum, base, hotelName, ages = childrenAges) {
 const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return null; } };
 
 // The hotel's own website, found through its name or its chain. Without prices from Google this is the only source next to the chain API.
-async function ownSite(sum, base, name, ages = childrenAges, bookingLink = null) {
+async function ownSite(sum, base, name, ages = childrenAges, page = null) {
     if (!sum.website) { sum.directStatus = 'no_website'; return []; }
     try {
         // The hotel's own booking link, when Google's page of the hotel has it, names the booking page without a search on the website
-        let info = siteInfo.get(sum.website) || { target: targetFromUrl(sum.website) || targetFromUrl(bookingLink) };
+        let info = siteInfo.get(sum.website) || { target: targetFromUrl(sum.website) || targetFromUrl(page?.officialUrl) };
         // An independent hotel can use a booking engine this Actor reads: look for its link on the hotel's page. Chain sites have their own.
         if (!info.target && !info.unsupported && !info.none) info = !useGooglePrices && !chainOf(name) && !chainOfSite(sum.website) ? { none: true, ...await detect(sum.website, { http }) } : { none: true };
         siteInfo.set(sum.website, info);
         if (!info.target) { sum.directStatus = 'engine_unsupported'; return []; }
-        return (await ownEngine(info.target, sum, base, name, ages)).rows;
+        return (await ownEngine(info.target, sum, base, name, ages, currencyClue(page))).rows;
     } catch (e) {
         sum.directStatus = e instanceof BlockedError ? 'blocked' : 'error'; log.debug(`${sum.website}: ${e.message}`);
         if (sum.directStatus === 'blocked' && !siteInfo.has(sum.website)) siteInfo.set(sum.website, { none: true });
         return [];
     }
+}
+// What Google shows for the hotel's own offer, only to prove the currency of a booking page that does not name it
+function currencyClue(p) {
+    if (!p?.officialUrl || pageProblem(p, { ...day(), currency }) !== 'ok') return null;
+    const o = p.offers.filter((x) => x.official); if (o.length !== 1 || wrongSymbol(o[0].currencySymbol, currency)) return null;
+    return { link: p.officialUrl, total: o[0].stayTotalInclTax, base: o[0].nightlyBase ? o[0].nightlyBase * nights : null, currency: currency.toUpperCase(), country: countryCode(p.address) };
 }
 // Google finds the hotel; its prices are left out
 function identityOnly(sum, p) { sum.googleStatus = /_closed$/.test(p.status) || !isHotelPage(p) ? p.status : 'not_used'; sum.notOnSale = NOT_ON_SALE.test(p.status); }
@@ -291,7 +297,7 @@ async function processHotel(raw) {
                     // A typed name, or an address without a readable booking page: the website Google lists for the hotel
                     if (sum.googleStatus === 'not_used' && !/^(blocked|sold_out|no_availability|min_stay|max_stay|children_not_supported|not_on_sale)$/.test(sum.directStatus)) {
                         const listed = { ...sum, website: isUrl ? (p.website && p.website !== inputStr ? p.website : null) : p.website };
-                        if (!isUrl || listed.website) { out.push(...await ownSite(listed, { ...base, hotelName: sum.googleEntityName }, sum.googleEntityName, childrenAges, p.officialUrl)); Object.assign(sum, listed, { website: sum.website || listed.website }); }
+                        if (!isUrl || listed.website) { out.push(...await ownSite(listed, { ...base, hotelName: sum.googleEntityName }, sum.googleEntityName, childrenAges, p)); Object.assign(sum, listed, { website: sum.website || listed.website }); }
                     }
                 }
             }

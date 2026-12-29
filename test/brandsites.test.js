@@ -176,7 +176,7 @@ test('ihotelier: FIVE and Rove pages lead to their booking numbers, prices come 
     assert.equal((await ask('106961', [product(120)], {}, '103185')).status, 'unparseable'); // another hotel
     assert.equal((await ask('106961', [])).status, 'no_availability');
     assert.equal((await ask('106961', [], { childrenAges: [5] })).status, 'children_not_supported');
-    assert.equal((await ask('98765', [product(120)])).status, 'engine_unsupported'); // its currency is not known
+    assert.equal((await ask('98765', [product(120)])).status, 'currency_unknown');
 });
 
 test('mandarin, langham, h world: hotel pages lead to the hotel numbers, other pages to nothing', () => {
