@@ -1,6 +1,6 @@
 # Changelog
 
-## Next
+## 0.1.26, 29 December 2026
 - Faster: all dates of a hotel list are read side by side. 5 hotels on 7 dates take about 75 seconds instead of 4 to 7 minutes; a big city takes about half the time.
 - A slow page is asked once more over another address.
 - A run that is moved to another server goes on without reading or charging a hotel twice, also in the middle of saving.
