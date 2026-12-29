@@ -9,7 +9,7 @@ Updated: 2026-12-29
 |---|---|---|---|---|---|
 | Rosewood, Aman | plain data request | 28 | 25 | 3 without rooms, seen on the hotel's page | Rosewood 68 of 68 on 4 pages, Aman 3 of 3 lowest prices |
 | Four Seasons | own page in Chrome | 20 | 20 | - | 123 of 123 on 5 pages |
-| SiteMinder (direct-book.com, independent hotels) | own page in Chrome | 20 | 16 | 4 empty; 3 of them checked, page says "sold out" | 86 of 86 on 5 pages |
+| SiteMinder (direct-book.com, independent hotels) | own page in Chrome | 20 | 16 | 4 sold out, in the words of the hotel's page | 86 of 86 on 5 pages |
 
 - No refusals in these runs. Plain requests do not work at two of them: direct-book.com answers with an automatic browser check and Four Seasons with 403. An ordinary Chrome gets the page at the first answer. No proxy, disguise or solving. If a site refuses Chrome, the run leaves it alone.
 - Four Seasons: some hotels show the total with all tax (London), others say tax comes at checkout (Dubai, Paris, Chicago, Doha). The second kind is given as `priceBeforeTax`, `lowestDirectBasis: beforeTax`.
