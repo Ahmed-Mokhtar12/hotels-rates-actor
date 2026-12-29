@@ -1,7 +1,7 @@
 // Pure matching helpers: name similarity, ambiguous names, chain membership, distance.
 import { siteKey } from './detect.js';
 
-const plain = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\+/g, ' plus ').replace(/['’]/g, '').replace(/[^a-z0-9 ]/g, ' ')
+export const plain = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\+/g, ' plus ').replace(/['’]/g, '').replace(/[^a-z0-9 ]/g, ' ')
     .replace(/\bft\b/g, 'fort').replace(/\bmt\b/g, 'mount').replace(/\bintl\b/g, 'international').replace(/\s+/g, ' ').trim();
 export const norm = (s) => plain(s).replace(/\b(the|hotel|hotels|resort|by|and)\b/g, ' ').split(/\s+/).filter(Boolean);
 export const jaccard = (a, b) => { const A = new Set(norm(a)); const B = new Set(norm(b)); const i = [...A].filter((w) => B.has(w)).length; return A.size + B.size ? i / (A.size + B.size - i) : 0; };

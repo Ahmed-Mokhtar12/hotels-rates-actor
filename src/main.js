@@ -15,6 +15,7 @@ import { isOwnerActor, runOwnerTool, recordUsage } from './owner.js';
 import { fxRate, applyFx } from './fx.js';
 import { createDirectrate, chainCodeFromUrl, perNightRate, DR_CHAINS, DR_SHOP_CREDITS } from './directrate.js';
 import { withRetry, createDeadline, createBlockWatch, createAddressPool, askTwice, gated } from './reliability.js';
+import { findPlace, listedHotels, listDate } from './hotel-list.js';
 import { createShare, storeName } from './share.js';
 import { resolveChains, chainOf, listFromSearch, chainQueries, CHAINS, CHAIN_IDS } from './chains.js';
 
@@ -22,7 +23,7 @@ await Actor.init();
 const input = Object.fromEntries(Object.entries((await Actor.getInput()) || {}).filter(([, v]) => v != null)); // null = not given
 const {
     hotels = [], chains = [], locations = [], maxHotelsPerChainLocation = 100, maxDistanceKm = null, brandsPerChain = 25, checkIn: checkIn0, checkInDates = [], dateFrom: dateFrom0, dateTo: dateTo0, maxDates = 60, includeAllOffers = false, includeRooms = false, nights = 1, adults = 2, childrenAges: childrenAges0 = [], currency = 'USD',
-    useGooglePrices = false, includeGoogle = true, googleMode = 'fallback', googleCountry: googleCountry0 = 'ae', googleCountryFallbacks = ['us', 'gb'], googleDevice = 'desktop', maxConcurrency = 8, useProxy = true, debugSaveHtml = false, useChainApi = false, chainApiMaxCredits = 10,
+    useGooglePrices = false, useHotelList = true, includeGoogle = true, googleMode = 'fallback', googleCountry: googleCountry0 = 'ae', googleCountryFallbacks = ['us', 'gb'], googleDevice = 'desktop', maxConcurrency = 8, useProxy = true, debugSaveHtml = false, useChainApi = false, chainApiMaxCredits = 10,
 } = input;
 const googleCountry = /^[a-z]{2}$/i.test(String(googleCountry0).trim()) ? String(googleCountry0).trim().toLowerCase() : 'ae';
 if (googleCountry !== String(googleCountry0).trim().toLowerCase()) log.warning(`googleCountry "${googleCountry0}" is not a two-letter country code, using "ae".`);
@@ -413,11 +414,23 @@ async function gget(url, { mobile = false } = {}) {
 }
 async function enumerateChainHotels(chainList, locs) {
     const found = new Map(); enumState.found = found; const jobs = []; const points = new Map(); const far = (loc, geo) => { const a = areas.get(loc); return a && geo ? distanceKm(a.center, geo) > a.radiusKm : false; };
-    for (const c of chainList) for (const loc of locs) for (const q of chainQueries(c, loc, brandsPerChain)) jobs.push({ c, loc, q });
+    const wanted = new Set(chainList.map((c) => c.id)); enumState.wanted = wanted; const { perCL, listed } = enumState;
+    // Chains with a complete open list need no search: their hotels in the area come with the address of their own page
+    if (useHotelList && !useGooglePrices) for (const loc of locs) {
+        const place = findPlace(loc); if (!place) { log.info(`hotel list: "${loc}" is not known there or can be two places, Google decides`); continue; }
+        if (maxDistanceKm > 0) Object.assign(place, { radiusKm: maxDistanceKm, others: [] });
+        for (const c of chainList) {
+            const k = `${c.id}|${loc}`; const all = listedHotels(c.id, place); if (!all.length) continue;
+            const hotels = all.slice(0, maxHotelsPerChainLocation); if (hotels.length < all.length) enumState.full.add(k);
+            for (const h of hotels) found.set(h.website, { ...h, key: h.website, chain: c.id, location: loc, listed: true });
+            listed.add(k); perCL.set(k, hotels.length); areas.set(loc, { center: place.center, radiusKm: maxDistanceKm > 0 ? maxDistanceKm : 60 });
+        }
+    }
+    if (listed.size) log.info(`hotel list of ${listDate()}: ${found.size} hotels without Google (${[...listed].map((k) => `${k}=${perCL.get(k)}`).join(', ')})`);
+    for (const c of chainList) for (const loc of locs) if (!listed.has(`${c.id}|${loc}`)) for (const q of chainQueries(c, loc, brandsPerChain)) jobs.push({ c, loc, q });
     // Generic city lists catch chain hotels that brand searches miss (e.g. single-property luxury brands)
-    const wanted = new Set(chainList.map((c) => c.id)); enumState.wanted = wanted;
-    for (const loc of locs) for (const g of ['luxury hotels in', '5 star hotels in', '4 star hotels in', 'hotels in']) jobs.push({ c: null, loc, q: `${g} ${loc}` });
-    const { perCL } = enumState; let j = 0; const more = []; const failed = []; const broken = new Set(); const FULL_PAGE = 12;
+    for (const loc of locs) if (chainList.some((c) => !listed.has(`${c.id}|${loc}`))) for (const g of ['luxury hotels in', '5 star hotels in', '4 star hotels in', 'hotels in']) jobs.push({ c: null, loc, q: `${g} ${loc}` });
+    let j = 0; const more = []; const failed = []; const broken = new Set(); const FULL_PAGE = 12;
     const runJobs = (list) => { j = 0; const jobs = list; return Promise.all(Array.from({ length: Math.min(maxConcurrency, jobs.length) }, async () => {
         while (j < jobs.length && !halted() && !gstats.tripped && !deadline.closing()) {
             const job = jobs[j++]; const { c, loc, q, area } = job;
@@ -436,7 +449,7 @@ async function enumerateChainHotels(chainList, locs) {
                     if (far(loc, geos.get(h.name))) { gstats.skipped++; log.info(`skip, outside ${loc}: ${h.name}`); continue; }
                     const cid = c && c.re.test(h.name) ? c.id : chainOf(h.name); // name must carry one of the chain's brands
                     if (!cid || !wanted.has(cid)) continue;
-                    const kk = `${cid}|${loc}`;
+                    const kk = `${cid}|${loc}`; if (listed.has(kk)) continue;
                     if ((perCL.get(kk) || 0) >= maxHotelsPerChainLocation) { enumState.full.add(kk); continue; }
                     found.set(h.key, { ...h, geo: geos.get(h.name) || null, chain: cid, location: loc }); perCL.set(kk, (perCL.get(kk) || 0) + 1);
                 }
@@ -450,7 +463,7 @@ async function enumerateChainHotels(chainList, locs) {
     const runAll = async (list) => { await runJobs(list); if (failed.length) await runJobs(failed.splice(0)); };
     // City lists first: they give the centre and size of the place, so far-away hotels of the brand are dropped in the brand searches
     await runAll(jobs.filter((x) => !x.c));
-    for (const [loc, pts] of points) { const a = placeArea(pts); if (a && maxDistanceKm > 0) a.radiusKm = maxDistanceKm; if (a) { areas.set(loc, a); log.info(`chain mode: ${loc} centre ${a.center.map((x) => x.toFixed(3)).join(',')} radius ${a.radiusKm} km`); } }
+    for (const [loc, pts] of points) { if (areas.has(loc)) continue; const a = placeArea(pts); if (a && maxDistanceKm > 0) a.radiusKm = maxDistanceKm; if (a) { areas.set(loc, a); log.info(`chain mode: ${loc} centre ${a.center.map((x) => x.toFixed(3)).join(',')} radius ${a.radiusKm} km`); } }
     await runAll(jobs.filter((x) => x.c));
     if (more.length) { const n = found.size; await runAll(more); log.info(`chain mode: ${more.length} more searches by part of the city, ${found.size - n} more hotels`); }
     for (const [key, h] of found) if (far(h.location, h.geo)) { found.delete(key); gstats.skipped++; log.info(`skip, outside ${h.location}: ${h.name}`); }
@@ -467,13 +480,13 @@ async function enumerateChainHotels(chainList, locs) {
     return [...found.values()];
 }
 
-const enumState = { found: null, wanted: new Set(), perCL: new Map(), full: new Set(), broken: new Set() }; // shared by the search and the hotel pages
+const enumState = { found: null, wanted: new Set(), perCL: new Map(), full: new Set(), broken: new Set(), listed: new Set() }; // shared by the search and the hotel pages
 // Google lists change between searches, so one search can miss a hotel. Hotel pages link to hotels around them: add those of the wanted chains.
 function addNearby(h, nearby) {
     if (!h.location || !enumState.found) return;
     for (const n of nearby || []) {
         const cid = chainOf(n.name); const kk = `${cid}|${h.location}`;
-        if (!cid || !enumState.wanted.has(cid) || enumState.found.has(n.key)) continue;
+        if (!cid || !enumState.wanted.has(cid) || enumState.listed.has(kk) || enumState.found.has(n.key)) continue;
         if ((enumState.perCL.get(kk) || 0) >= maxHotelsPerChainLocation) { enumState.full.add(kk); continue; }
         const x = { ...n, geo: null, chain: cid, location: h.location, viaNearby: true };
         enumState.found.set(n.key, x); enumState.perCL.set(kk, (enumState.perCL.get(kk) || 0) + 1);
@@ -486,13 +499,15 @@ function addNearby(h, nearby) {
 let hotelsQueued = null;
 const saveHotels = () => (hotelsQueued ||= (hotelsWriting = hotelsWriting.then(() => { hotelsQueued = null; return withRetry(() => Actor.setValue('HOTELS', { hotels: chainHotels, areas: [...areas] }), { retryIf: () => true }); }).catch((e) => log.warning(`hotel list not saved: ${e.message}`))));
 const areas = new Map(); // location → centre + radius
+const keyOf = (h) => (h.listed ? h.website.toLowerCase().replace(/\/+$/, '') : `google:${h.key}`); // a hotel from the open list goes by its own page
 async function processChainHotel(h) {
-    const hotelKey = `google:${h.key}`; const { checkIn, checkOut } = day();
+    const hotelKey = keyOf(h); const { checkIn, checkOut } = day();
     const base = { hotelKey, checkIn, checkOut, nights, adults, children: 0, currencyRequested: currency, chain: h.chain };
-    const sum = { hotelKey, input: h.input || `${chainName[h.chain]} @ ${h.location}`, hotelName: h.name, chain: h.chain, chainName: chainName[h.chain], location: h.location, googleEntityKey: h.key,
+    const sum = { hotelKey, input: h.input || `${chainName[h.chain]} @ ${h.location}`, hotelName: h.name, chain: h.chain, chainName: chainName[h.chain], location: h.location, googleEntityKey: h.listed ? null : h.key,
         checkIn, checkOut, nights, adults, currency, children: 0, directStatus: 'not_attempted', googleStatus: 'not_attempted' };
     const out = [];
-    try {
+    if (h.listed) Object.assign(sum, { googleStatus: 'not_used', googleEntityName: h.name, website: h.website, distanceKm: h.km, chainCode: h.chainCode, chainVerifiedBy: 'hotel_list' });
+    else try {
         let url = entityPricesUrl(h.key, stayQuery());
         let { p } = await readPage(url, { mobile: googleDevice === 'mobile' });
         if (useGooglePrices) ({ p, url } = await otherCountries(h.key, p, url, sum));
@@ -507,6 +522,7 @@ async function processChainHotel(h) {
             // The name fits one chain but the website is another's ("DoubleTree by Hilton Fairfield"): the website decides
             const site = proof ? null : chainOfSite(p.website);
             if (site && enumState.wanted.has(site) && (proof = chainProof(site, nm, p.website))) { h.chain = site; sum.chain = site; sum.chainName = chainName[site]; }
+            if (enumState.listed.has(`${h.chain}|${h.location}`)) { gstats.skipped++; log.debug(`already in the hotel list: ${nm}`); return; }
             if (!proof) { gstats.skipped++; log.info(`skip, not a ${chainName[h.chain]} hotel: ${nm} (${p.website || 'no website'})`); return; }
             sum.chainVerifiedBy = proof;
             addNearby(h, p.nearby);
@@ -524,7 +540,7 @@ async function processChainHotel(h) {
     if (useGooglePrices ? sum.googleOfficial == null && targetFromUrl(sum.website) : sum.googleStatus === 'not_used') out.push(...await ownSite(sum, { ...base, chain: sum.chain }, sum.googleEntityName, []));
     const finish = async () => { setGap(sum); await deliver(sum, out); };
     // Hybrid: no brand.com price on Google -> brand-direct rate from the chain-rate API (batched later per chain+location)
-    if (dr && sum.googleOfficial == null && DR_CHAINS[sum.chain] && sum.lowestDirect == null && !sum.notOnSale && sum.googleStatus !== 'blocked' && !NOT_ON_SALE.test(sum.googleStatus) && chainCodeFromUrl(sum.chain, sum.website)) { deferred.push({ sum, out, base, finish }); return; }
+    if (dr && sum.googleOfficial == null && DR_CHAINS[sum.chain] && sum.lowestDirect == null && !sum.notOnSale && sum.googleStatus !== 'blocked' && !NOT_ON_SALE.test(sum.googleStatus) && (sum.chainCode || chainCodeFromUrl(sum.chain, sum.website))) { deferred.push({ sum, out, base, finish }); return; }
     await finish();
 }
 
@@ -538,7 +554,7 @@ async function drFill() {
     if (!items.length) return;
     const groups = new Map();
     for (const it of items) {
-        const drc = DR_CHAINS[it.sum.chain]; it.code = chainCodeFromUrl(it.sum.chain, it.sum.website);
+        const drc = DR_CHAINS[it.sum.chain]; it.code = it.sum.chainCode || chainCodeFromUrl(it.sum.chain, it.sum.website);
         groups.set(drc, [...(groups.get(drc) || []), it]);
     }
     // Out of credits is not the hotel's fault: skip quietly (the usage call is free)
@@ -607,10 +623,10 @@ async function notRead(jobs, nobodySells = false) {
         : ['time_limit', 'The run time limit came before this hotel was read. Nothing was charged for it. Raise the timeout or ask for fewer hotels or dates per run.'];
     await push(jobs.map(({ day: { checkIn }, item: h }) => {
         const input = typeof h === 'string' ? h : (h.name || h.input || h.url || h.key);
-        return makeError({ hotelKey: h.key ? `google:${h.key}` : String(input).toLowerCase(), input, checkIn, code, message });
+        return makeError({ hotelKey: h.key ? keyOf(h) : String(input).toLowerCase(), input, checkIn, code, message });
     }));
 }
-const jobKey = ({ day: d, item: h }) => (h?.key ? stayKey(`google:${h.key}`, d) : null);
+const jobKey = ({ day: d, item: h }) => (h?.key ? stayKey(keyOf(h), d) : null);
 // items: hotels of the current date, or jobs { day, item } of several dates. The list can grow while it is read (hotels found next to others).
 async function runPool(items, fn) {
     const job = (x) => (x?.day ? x : { day: mainDay, item: x });
@@ -699,7 +715,7 @@ for (const d of DATES) {
             if (before) { // list saved before a restart
                 chainHotels = before.hotels;
                 enumState.found = new Map(chainHotels.map((h) => [h.key, h])); enumState.wanted = new Set(chainList.map((c) => c.id));
-                for (const h of chainHotels) { const k = `${h.chain}|${h.location}`; enumState.perCL.set(k, (enumState.perCL.get(k) || 0) + 1); }
+                for (const h of chainHotels) { const k = `${h.chain}|${h.location}`; enumState.perCL.set(k, (enumState.perCL.get(k) || 0) + 1); if (h.listed) enumState.listed.add(k); }
                 for (const [k, v] of before.areas || []) areas.set(k, v);
             }
             if (!chainHotels) {
@@ -708,7 +724,7 @@ for (const d of DATES) {
                 if (halted()) break; // half a list is not worth saving
                 // A list cut by the time limit or by blocks is not kept: a run started again searches again
                 if (!enumState.cut) { await saveHotels(); state.listed = true; await saveState(); }
-                log.info(`estimated Google requests: ≈${chainHotels.length * DATES.length} hotel pages for ${DATES.length} date(s)`);
+                log.info(`estimated Google requests: ≈${chainHotels.filter((h) => !h.listed).length * DATES.length} hotel pages for ${DATES.length} date(s)`);
             }
             await runPool(chainHotels, processChainHotel);
             if (d === DATES[0] && !halted() && !deadline.closing() && !gstats.tripped && !mainDay.brake.on) await reportEmptyChains();

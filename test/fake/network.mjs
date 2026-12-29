@@ -25,6 +25,14 @@ const asked = (u) => { // the two dates inside the ts parameter: year, month, da
 };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
 
+async function killWhenWhole() {
+    // The local storage writes plain files. The platform saves a record whole or not at all, so the kill waits for a moment without a half-written one.
+    const kv = path.join(process.env.CRAWLEE_STORAGE_DIR, 'key_value_stores/default');
+    const whole = () => { try { for (const f of readdirSync(kv)) if (f.endsWith('.json')) JSON.parse(readFileSync(path.join(kv, f), 'utf8')); return true; } catch { return false; } };
+    while (!whole()) await new Promise((r) => setTimeout(r, 2));
+    process.kill(process.pid, 'SIGKILL');
+}
+
 const real = globalThis.fetch;
 globalThis.fetch = async (url, opt = {}) => {
     const u = new URL(String(url));
@@ -42,18 +50,18 @@ globalThis.fetch = async (url, opt = {}) => {
         const usd = (amount) => ({ currency: 'USD', amount }); const q = (k) => u.searchParams.get(k);
         return json({ rooms: [{ name: 'King', availability: { available: true, startDate: q('checkInDate'), endDate: q('checkOutDate') }, roomRates: [{ name: 'Flexible Rate', policies: [], prices: { total: { taxes: { total: usd(10) }, fees: { total: usd(5) }, total: { amountWithTaxesFees: usd(77) } } } }] }] });
     }
+    if (u.hostname === 'www.travelodge.co.uk') {
+        note({ travelodge: u.pathname });
+        if (F.crashAfter && ++pages > F.crashAfter) await killWhenWhole();
+        const iso = (k) => u.searchParams.get(k).split('/').reverse().join('-');
+        return html(`<script>rebaseObj.cardRates = ${JSON.stringify({ hotel: { hotelInfo: { title: 'Travelodge' }, arrivalDate: iso('checkIn'), departureDate: iso('checkOut'), currency: 'GBP', rooms: [{ roomGuests: '2 adults', roomType: [{ name: 'Double', rates: [{ name: 'Flexible', price: { value: 55 }, availability: 3 }] }] }] } })};</script>`);
+    }
     if (/hilton\.com$/.test(u.hostname)) { note({ hilton: u.pathname }); return html('no', 403); }
     if (u.hostname !== 'www.google.com') return real(url, opt);
     n++; const m = u.pathname.match(/entity\/ChTestHotel(\d+)/); const id = m ? Number(m[1]) : null;
     note({ google: id ?? u.searchParams.get('q'), t: Date.now() });
     if (id != null) pages++; // crashAfter and migrateAfter count hotel pages
-    if (F.crashAfter && pages > F.crashAfter) {
-        // The local storage writes plain files. The platform saves a record whole or not at all, so the kill waits for a moment without a half-written one.
-        const kv = path.join(process.env.CRAWLEE_STORAGE_DIR, 'key_value_stores/default');
-        const whole = () => { try { for (const f of readdirSync(kv)) if (f.endsWith('.json')) JSON.parse(readFileSync(path.join(kv, f), 'utf8')); return true; } catch { return false; } };
-        while (!whole()) await new Promise((r) => setTimeout(r, 2));
-        process.kill(process.pid, 'SIGKILL');
-    }
+    if (F.crashAfter && pages > F.crashAfter) await killWhenWhole();
     if (F.migrateAfter && id != null && pages === F.migrateAfter) { const { Actor } = await import('apify'); Actor.config.getEventManager().emit('migrating', {}); }
     if (F.slowMs) await new Promise((r) => setTimeout(r, F.slowMs));
     if (F.netFailEvery && n % F.netFailEvery === 0) throw new TypeError('fetch failed');

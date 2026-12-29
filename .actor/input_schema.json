@@ -260,6 +260,12 @@
       "default": false,
       "description": "Off: every price is read from the hotel's own website, and Google is used only to find the hotels. On: prices that Google Hotels shows for the hotel and for booking sites are used too."
     },
+    "useHotelList": {
+      "title": "Find chain hotels in the open hotel list",
+      "type": "boolean",
+      "default": true,
+      "description": "On: hotels of Marriott, IHG, Hyatt, Wyndham, Radisson and Travelodge (UK) are found in an open list of hotels (All the Places), without Google. Other chains, and places the list does not know, are searched on Google. Off: all chains are searched on Google. Has no effect when prices from Google are on."
+    },
     "includeGoogle": {
       "title": "Include Google official-site price",
       "type": "boolean",

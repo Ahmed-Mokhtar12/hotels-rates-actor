@@ -179,6 +179,26 @@ test('whole runs', T, async (t) => {
             const d = await run(setup({ ...own, hotels: ['https://www.rosewoodhotels.com/en/doha'], chains: [], locations: [] }), { ownSite: 'sells' }, fast);
             assert.equal(d.rates.length, 1, d.log); assert.equal(d.req.filter((x) => 'google' in x).length, 0);
         }),
+        t.test('chains in the open hotel list: no request to Google, prices from their own site, also over two dates', async () => {
+            const own = { useGooglePrices: false, useChainApi: false, chains: ['travelodge'], locations: ['London'], maxHotelsPerChainLocation: 4, currency: 'GBP', dateFrom: '2030-01-10', dateTo: '2030-01-11' }; const fast = { TEST_DIRECT_DELAY_MS: '5' };
+            const r = await run(setup(own), {}, fast);
+            assert.equal(r.code, 0, r.log); assert.equal(r.req.filter((x) => 'google' in x).length, 0); assert.equal(r.errors.length, 0, JSON.stringify(r.errors));
+            assert.equal(r.sums.length, 8, r.log); assert.equal(uniq(r), 8); assert.equal(r.rates.length, 8);
+            for (const s of r.sums) { assert.equal(s.lowestDirect, 55); assert.equal(s.status, 'priced'); assert.equal(s.charged, true); assert.equal(s.chainVerifiedBy, 'hotel_list'); assert.equal(s.googleEntityKey, null); assert.match(s.hotelKey, /^https:\/\/www\.travelodge\.co\.uk\/hotels\/\d+\//); assert.match(s.hotelName, /^Travelodge London/); assert.ok(s.distanceKm < 10); }
+            // killed in the middle: goes on, no hotel twice, still without Google
+            const dir = setup({ ...own, dateFrom: null, dateTo: null, maxHotelsPerChainLocation: 12, maxConcurrency: 2 }); const a = await run(dir, { crashAfter: 5 }, fast); assert.equal(a.signal, 'SIGKILL');
+            const b = await run(dir, {}, fast); assert.equal(b.code, 0, b.log); assert.equal(b.sums.length, 12); assert.equal(uniq(b), 12); assert.equal(b.req.filter((x) => 'google' in x).length, 0);
+        }),
+        t.test('the open hotel list and Google side by side: each chain from its own source', async () => {
+            const own = { useGooglePrices: false, chains: ['marriott', 'hilton'], locations: ['Riyadh'], maxHotelsPerChainLocation: 5, maxDistanceKm: 2000 };
+            const r = await run(setup(own), { days: 'any' }, { DIRECTRATE_API_KEY: 'test' });
+            assert.equal(r.code, 0, r.log); assert.ok(r.req.some((x) => typeof x.google === 'string')); assert.ok(!r.req.some((x) => /marriott/i.test(x.google)));
+            const by = (c) => r.sums.filter((s) => s.chain === c); assert.equal(by('marriott').length, 5, r.log); assert.equal(by('hilton').length, 5);
+            assert.ok(by('marriott').every((s) => s.website.startsWith('https://www.marriott.com/') && s.googleStatus === 'not_used'));
+            // switched off, or with Google's prices on, every chain is searched on Google
+            const off = await run(setup({ ...own, useHotelList: false }), { days: 'any' }); assert.ok(off.req.some((x) => /marriott/i.test(x.google)), off.log);
+            const g = await run(setup({ ...own, useGooglePrices: true }), { days: 'any' }); assert.ok(g.req.some((x) => /marriott/i.test(x.google)), g.log);
+        }),
         t.test('a booking site address is refused, free', async () => {
             const r = await run(setup({ hotels: ['https://www.booking.com/hotel/ae/x.html'], chains: [], locations: [] }), {});
             assert.equal(r.code, 0, r.log); assert.equal(r.req.length, 0); assert.equal(r.sums[0].status, 'check_name'); assert.equal(r.sums[0].charged, false);
