@@ -78,3 +78,12 @@ Premier Inn was most of group A, so the 15% direct coverage above is now too hig
 Owner's rule, 29 Dec: try the lighter ways first, Chrome is the last option.
 - Afternoon: Mandarin Oriental, Langham, H World and Best Western read by plain request (dev 0.1.101); Accor (401) and IHG (403) refuse; Kempinski, RIU, Sonesta, JA, Okura close the price address in robots.txt. Coverage 10% of the sample, 12% with Rotana. Numbers in STATUS.md.
 - Evening: independent hotels, 80 of a sample of 146 with an official booking link. WebHotelier passes the gate (40 stays, 86 of 86 prices equal, Chrome). Shangri-La (403 on the second hotel) and Mirai (refused at the 12th page, and at the 9th in the one slower try the owner approved) are off for good. iHotelier beyond 14 hotels stays off (currency not open). SynXis and D-EDGE closed. Dev 0.1.110.
+- Night: six chains are found in an open hotel list instead of Google (point 5 of the proposal, for IHG, Marriott, Hyatt, Wyndham, Radisson, Travelodge). iHotelier now reads any hotel whose currency can be proven. eZee, STAAH and GuestCentric are closed. Real coverage of independents, measured on all 146: 14 priced (10%). Dev 0.1.120.
+
+## What can still widen coverage (29 Dec, night)
+| Hotels | Way | State |
+|---|---|---|
+| Marriott, Hilton, Hyatt, IHG, Wyndham and others (about 64% of the chain sample) | directrate | subscribed; waits for its written answer; tests stay under 250 credits until then |
+| Accor (10%) | contract with Accor, or a licensed supplier that has its direct prices | owner: not contacted. No supplier with proven Accor direct prices found yet |
+| Independents on SynXis, D-EDGE, Mirai, GuestCentric (43 of 110) | the hotel's own consent, or a licensed supplier | needs the owner's OK before anybody is contacted |
+| Independents on small systems | one reader per system | 1 to 4 hotels of 110 each; only when a customer needs it |

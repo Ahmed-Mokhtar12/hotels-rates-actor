@@ -1,6 +1,30 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2026-12-29
 
+## 29 Dec, night — hotel names from an open list, more independents, long lists and refused names fixed (dev 0.1.120, nothing published)
+- Owner, 20:45 Dubai, after hearing that Accor and DirectBooker need a contract: "Yes, continue without them. Don't send anything, and let's find a way." Neither is contacted or called.
+
+### Chain hotels found without Google
+- `src/hotel-list.json.gz.b64`, built by `tools/build-hotel-list.py` from All the Places (CC0, 12 Dec 2026): IHG, Marriott, Hyatt, Wyndham, Radisson, Travelodge, 27,949 hotels. Input `useHotelList`, on by default. Other chains, unknown places and places with an unclear name are still searched on Google.
+- Live: Travelodge Manchester 73 of 73 and London 84 of 84 priced, no Google request ($0.27 per 1,000 stays). Hyatt, Wyndham, Radisson in Dubai through directrate: 32 of 33, no Google request, 14.25 credits. Those Manchester and Dubai runs came before the area was narrowed to 40 km.
+- Against Google's list for Travelodge Manchester: 26 of Google's 27 hotels in common, all prices equal, 1 hotel missing from the open list.
+- Open point for the owner before publishing: some of these lists were collected against the site's robots.txt (Hyatt, Radisson) or through a proxy (IHG, Radisson) by the All the Places project.
+
+### Independent hotels
+- iHotelier: any hotel, when the same room and rate in the hotel's own Google booking link proves the currency (`src/currency.js`, must fit exactly one currency within 1%). Google's amount is only the proof, never the price given. 7 of 7 hotels on 2 dates; 4 of 4 booking pages opened show the same currency and amounts.
+- Closed: eZee (`letsbook.me`) and STAAH refuse (403), GuestCentric is behind a CAPTCHA (our rule: none is solved; two of its pages had been opened in Chrome before this was known).
+- 110 independents with a website, by booking system: SynXis 17, none found 17, D-EDGE 12, Mirai 9, derbysoft 8, iHotelier 7, part of a chain 7, GuestCentric 5, Roiback 4, WebHotelier 4, WitBooking 3, 14 other systems or trackers. The large ones are closed, so more readers would add single hotels.
+- Structured data (schema.org) on 93 home pages: 21 describe the hotel, none has a price for a date. No generic reader is built.
+- Whole sample, 146 hotels, one stay, Google prices off: 14 priced (10%), 94 on a system we cannot read, 9 sites refuse us, 9 names not recognised, 20 other. $0.08, 271 s at 4096 MB.
+
+### Defects found with the whole sample and fixed
+- The first run of 146 hotels stopped after 53: out of memory. A short text cut from a page keeps the whole page in memory (62 saved Google pages: 352 MB held by the names alone, 3.4 MB after the fix). What is kept is now a real copy. The live version's exact code finished the same 146 hotels, so this stop was seen in the dev code only.
+- 27 of 146 correct names were refused: the hotel's name is also its street ("The Bowery Hotel, New York") or the address has the city in the local language (Roma, Athina, Lisboa). Now 9 to 10. 54 names with a wrong city: none accepted (51 refused, 3 without an answer from Google).
+- This second defect is in the live version too. Its code with only these two fixes, on dev, prices of Google as today: 88 of 146 priced instead of 81, no hotel changed identity, 1 hotel lost its own price because Google showed only booking sites that time. Patch: `/mnt/project-files/brand-direct/names-fix/names-fix.patch` (base: default branch = live 0.1.27). Publishing waits for the owner.
+- A booking link on a group's website can belong to a sister hotel (Majestic City Retreat links to Majestic Premier). When the booking page names another hotel no price is given (`other_hotel`). Covered by tests, not yet seen live.
+- Tests: 145 pass. Project spend about $7.4 of the $10 cap (estimate).
+- Next: owner's answer on the names fix; directrate after its written answer; licensed supplier or hotels' own consent for the rest of the independents. Before publishing: README rewrite, memory default, owner's OK.
+
 ## 29 Dec, evening — independent hotels: WebHotelier added; Shangri-La and Mirai refuse (dev 0.1.110, nothing published)
 - Sample: 146 independent hotels in 12 cities, 80 have an official booking link on Google. That link names the booking system.
 
