@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const BASE = { useChainApi: true, checkIn: '2030-01-10', useProxy: false, chains: ['hilton'], locations: ['Test City'], minGoogleDelayMs: 5 };
+const BASE = { useGooglePrices: true, useChainApi: true, checkIn: '2030-01-10', useProxy: false, chains: ['hilton'], locations: ['Test City'], minGoogleDelayMs: 5 };
 function setup(input) {
     const dir = mkdtempSync(path.join(tmpdir(), 'run-')); const kv = path.join(dir, 'key_value_stores/default');
     mkdirSync(kv, { recursive: true }); writeFileSync(path.join(kv, 'INPUT.json'), JSON.stringify({ ...BASE, ...input }));
@@ -159,6 +159,25 @@ test('whole runs', T, async (t) => {
         t.test('all chains: one row names those that are not in the place', async () => {
             const r = await run(setup({ chains: ['all'] }), {});
             assert.equal(r.code, 0, r.log); assert.equal(uniq(r), 20); assert.equal(r.errors.length, 1, JSON.stringify(r.errors)); assert.match(r.errors[0].message, /Marriott International.*Toyoko INN/); assert.doesNotMatch(r.errors[0].message, /: Hilton|, Hilton/);
+        }),
+        t.test('no prices from Google: only what the hotels\' own websites sell, the rest says why', async () => {
+            const own = { useGooglePrices: false, useChainApi: false, chains: ['hilton', 'rosewood'] }; const fast = { TEST_DIRECT_DELAY_MS: '5' };
+            const r = await run(setup(own), { ownSite: 'sells' }, fast);
+            assert.equal(r.code, 0, r.log); assert.equal(uniq(r), 20); assert.equal(r.rates.length, 10, r.log);
+            for (const x of r.rates) assert.deepEqual([x.source, x.provider, x.priceTotalInclTax, x.priceBeforeTax], ['direct', 'rosewoodhotels.com', 77, 62]);
+            for (const s of r.sums) { assert.equal(s.googleOfficial, null); assert.equal(s.otaMin, null); assert.equal(s.charged, s.lowestDirect === 77); }
+            const [sold, not] = [r.sums.filter((s) => s.status === 'priced'), r.sums.filter((s) => s.status === 'not_read')];
+            assert.equal(sold.length, 10); assert.equal(sold[0].priceSite, 'rosewoodhotels.com'); assert.equal(not.length, 10); assert.match(not[0].message, /own website/);
+            // a refusal: the site is left alone, nothing is charged and no Google price takes its place
+            const b = await run(setup({ ...own, maxConcurrency: 1 }), { ownSite: 'refuses' }, fast);
+            assert.equal(b.code, 0, b.log); assert.equal(b.rates.length, 0); assert.equal(b.req.filter((x) => x.own).length, 1); assert.equal(b.req.filter((x) => x.hilton).length, 0);
+            assert.ok(b.sums.every((s) => !s.charged && s.status === 'not_read'));
+            // a typed hotel name: Google finds the hotel, its own website gives the price
+            const c = await run(setup({ ...own, hotels: ['Hilton Test City 4', 'Hilton Test City 5'], chains: [], locations: [] }), { ownSite: 'sells', days: 'any' }, fast);
+            assert.equal(c.code, 0, c.log); assert.deepEqual(c.sums.map((s) => s.status).sort(), ['not_read', 'priced']); assert.deepEqual(c.rates.map((x) => x.provider), ['rosewoodhotels.com']);
+            // an address of the brand: no request to Google at all
+            const d = await run(setup({ ...own, hotels: ['https://www.rosewoodhotels.com/en/doha'], chains: [], locations: [] }), { ownSite: 'sells' }, fast);
+            assert.equal(d.rates.length, 1, d.log); assert.equal(d.req.filter((x) => 'google' in x).length, 0);
         }),
         t.test('a booking site address is refused, free', async () => {
             const r = await run(setup({ hotels: ['https://www.booking.com/hotel/ae/x.html'], chains: [], locations: [] }), {});

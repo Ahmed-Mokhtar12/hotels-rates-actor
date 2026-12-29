@@ -1,0 +1,147 @@
+{
+ "amanpuri": {
+  "rates": [
+   {
+    "code": "DAILYBAR",
+    "roomCode": "SKG",
+    "currency": "USD",
+    "basePriceBeforeTax": 2150.0,
+    "basePriceAfterTax": 2552.05,
+    "description": "Standard Daily Rate",
+    "text": "<p>The stay Includes</p>\r\n<ul>\r\n<ul>\r\n<li>Daily breakfast</li>\r\n<li>Daily afternoon tea</li>\r\n<li>In-room refreshments and non-alcoholic beverages</li>\r\n<li>Round-trip airport transfers from/ to Phuket International Airport (HKT) for stays of three nights and more. </li>\r\n</ul>\r\n</ul>\r\n<p> </p>\r\n<p>Daily movement classes, access to wellness facilities including gym, infrared sauna, steam room, cold plunge pool and tennis courts, use of selected non-motorised watersports equipment.</p>\r\n<p>Additional Inclusions for Villa Stays</p>\r\n<ul>\r\n<li>Fast track arrival for international guests at Phuket International Airport (HKT) for up to two guests per bedroom.</li>\r\n<li>Dedicated Villa Host and personal Thai chef Daily movement classes, access to wellness facilities including gym, infrared sauna, steam room, cold plunge pool and tennis courts, use of selected non-motorised watersports equipment.</li>\r\n</ul>",
+    "cancellationText": "Cancellation within 30 days prior to arrival will incur 2 nights penalty plus taxes, cancellation within 24 hours prior to arrival, amendments, no shows, early departures will incur 100% room charge penalty plus tax.",
+    "memberRate": false,
+    "numberOfUnits": 3,
+    "isHideForGuest": false,
+    "tax": {
+     "totalAmountBeforeTax": 6450.0,
+     "totalAmountAfterTax": 7011.15,
+     "totalWithTaxesAndFees": 7656.15,
+     "resortFeesAmount": 645.0
+    }
+   }
+  ]
+ },
+ "janu": {
+  "rates": [
+   {
+    "code": "JDAILYBAR",
+    "roomCode": "DLK",
+    "currency": "JPY",
+    "basePriceBeforeTax": 190000.0,
+    "basePriceAfterTax": 240750.0,
+    "description": "STANDARD DAILY RATE",
+    "text": "<p>The stay includes</p>\r\n<ul>\r\n<li>Daily breakfast</li>\r\n</ul>",
+    "cancellationText": "Cancellation/amendment must be made by 15:00 hotel local time 2 days prior to arrival to avoid one night plus tax penalty. Early departure after check-in will also be charged for one night plus tax penalty. No-show will incur 100% penalty.",
+    "memberRate": false,
+    "numberOfUnits": 2,
+    "isHideForGuest": false,
+    "tax": {
+     "totalAmountBeforeTax": 380000.0,
+     "totalAmountAfterTax": 424500.0,
+     "totalWithTaxesAndFees": 481500.0,
+     "resortFeesAmount": 100700.0
+    }
+   },
+   {
+    "code": "JEXP3601",
+    "roomCode": "DLK",
+    "currency": "JPY",
+    "basePriceBeforeTax": 195000.0,
+    "basePriceAfterTax": 247075.0,
+    "description": "Stay and Dine",
+    "text": "<p>Stays of two or more nights include</p>\r\n<ul>\r\n<li>F&B credit of JPY 30,000 per room per stay for use at restaurants, Janu Patisserie, in-room dining, minibar.</li>\r\n<li>Daily breakfast</li>\r\n<li>Welcome amenity</li>\r\n</ul>",
+    "cancellationText": "Cancellation/amendment must be made by 15:00 hotel local time 2 days prior to arrival to avoid one night plus tax penalty. Early departure after check-in will also be charged for one night plus tax penalty. No-show will incur 100% penalty.",
+    "memberRate": false,
+    "numberOfUnits": 2,
+    "isHideForGuest": false,
+    "tax": {
+     "totalAmountBeforeTax": 390000.0,
+     "totalAmountAfterTax": 435650.0,
+     "totalWithTaxesAndFees": 494150.0,
+     "resortFeesAmount": 103350.0
+    }
+   },
+   {
+    "code": "JEXP3401",
+    "roomCode": "CTK",
+    "currency": "JPY",
+    "basePriceBeforeTax": 170000.0,
+    "basePriceAfterTax": 215450.0,
+    "description": "Advance Reservation",
+    "text": "<p>Stays of two nights or more include</p>\r\n<ul>\r\n<li>An exclusive nightly rate</li>\r\n<li>Welcome amenity and non-alcoholic beverages from the mini-bar</li>\r\n<li>Complimentary set breakfast for up to two persons enjoyed at Janu Grill</li>\r\n<li>Exclusive Wellness Centre access</li>\r\n<li>Access to exclusive Janu Tokyo experiences</li>\r\n</ul>",
+    "cancellationText": "No cancellation is allowed. 100% cancellation penalty applicable.",
+    "memberRate": false,
+    "numberOfUnits": 14,
+    "isHideForGuest": false,
+    "tax": {
+     "totalAmountBeforeTax": 340000.0,
+     "totalAmountAfterTax": 379900.0,
+     "totalWithTaxesAndFees": 430900.0,
+     "resortFeesAmount": 90100.0
+    }
+   }
+  ]
+ },
+ "newyork": {
+  "rates": [
+   {
+    "code": "EXPABR",
+    "roomCode": "ADSK",
+    "currency": "USD",
+    "basePriceBeforeTax": 2650.0,
+    "basePriceAfterTax": 3051.38,
+    "description": "Advance Reservation",
+    "text": "<p>The stay includes</p>\r\n<ul>\r\n<li>An exclusive room rate</li>\r\n<li>Daily breakfast at Arva or in suite for registered guest</li>\r\n<li>Complimentary bar with espresso setup</li>\r\n<li>Flexible check-in (upon availability)</li>\r\n<li>Complimentary house cars for drop-offs within a 20-block radius</li>\r\n</ul>\r\n<p> </p>\r\n<p>Butler service, daily cultural programming, use of hotel bikes, access to a comprehensive three-floor wellness facility including an indoor pool, Fitness Centre, sauna and steam room, access to signature Aman restaurants</p>",
+    "cancellationText": "All cancellations are subject to a 100% penalty.",
+    "memberRate": false,
+    "numberOfUnits": 2,
+    "isHideForGuest": false,
+    "tax": {
+     "totalAmountBeforeTax": 5300.0,
+     "totalAmountAfterTax": 6102.76,
+     "totalWithTaxesAndFees": 6102.76,
+     "resortFeesAmount": 0.0
+    }
+   },
+   {
+    "code": "EXPSIGNS",
+    "roomCode": "AGSK",
+    "currency": "USD",
+    "basePriceBeforeTax": 5526.25,
+    "basePriceAfterTax": 6355.38,
+    "description": "Signature Suite Stay",
+    "text": "<p>Stays of two nights or more include</p>\r\n<ul>\r\n<li>A resort credit of USD 500 to be used on food, drinks or the Aman Spa</li>\r\n<li>Roundtrip airport transfers (alternatively, local guests* can avail a complimentary pick-up and drop-off, to and from the hotel)</li>\r\n<li>Daily breakfast at Arva or in suite for registered guest</li>\r\n</ul>\r\n<p> </p>\r\n<p>* Local guests are individuals located within a 20-mile radius of Aman New York</p>",
+    "cancellationText": "Cancel before 18:00EST two days prior to arrival to avoid one night plus tax penalty.",
+    "memberRate": false,
+    "numberOfUnits": 3,
+    "isHideForGuest": false,
+    "tax": {
+     "totalAmountBeforeTax": 11052.5,
+     "totalAmountAfterTax": 12710.75,
+     "totalWithTaxesAndFees": 12710.75,
+     "resortFeesAmount": 0.0
+    }
+   },
+   {
+    "code": "DAILYBAR",
+    "roomCode": "ADSK",
+    "currency": "USD",
+    "basePriceBeforeTax": 3000.0,
+    "basePriceAfterTax": 3453.0,
+    "description": "Standard Daily Rate",
+    "text": "<p>The stay includes:</p>\r\n<ul>\r\n<li>Daily breakfast at Arva or in suite for registered guest</li>\r\n<li>Complimentary bar with espresso setup </li>\r\n<li>Flexible check-in (upon availability) </li>\r\n<li>Complimentary house cars for drop-offs within a 20-block radius</li>\r\n</ul>\r\n<p> </p>\r\n<p>Butler service, daily cultural programming, use of hotel bikes, access to a comprehensive three-floor wellness facility including an indoor pool, Fitness Centre, Cold Plunge Terrace, sauna and steam room, access to signature Aman restaurants</p>",
+    "cancellationText": "Cancel before 18:00EST two days prior to arrival to avoid one night plus tax penalty.",
+    "memberRate": false,
+    "numberOfUnits": 2,
+    "isHideForGuest": false,
+    "tax": {
+     "totalAmountBeforeTax": 6000.0,
+     "totalAmountAfterTax": 6906.0,
+     "totalWithTaxesAndFees": 6906.0,
+     "resortFeesAmount": 0.0
+    }
+   }
+  ]
+ }
+}

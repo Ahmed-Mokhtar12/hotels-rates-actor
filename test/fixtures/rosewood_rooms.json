@@ -1,0 +1,696 @@
+{
+ "crillon": {
+  "rooms": [
+   {
+    "code": "hotel-de-crillon-deluxe-room-DXK",
+    "name": "Deluxe Room",
+    "hotelCode": "hotel-de-crillon",
+    "availability": {
+     "available": true,
+     "startDate": "2027-03-10",
+     "endDate": "2027-03-12",
+     "adultGuests": 2,
+     "childGuests": 0
+    },
+    "roomRates": [
+     {
+      "code": "PRMADVP",
+      "name": "Advance Purchase",
+      "prices": {
+       "total": {
+        "fees": {
+         "total": {
+          "currency": "USD",
+          "amount": 0,
+          "original": {
+           "currency": "EUR",
+           "amount": 0
+          }
+         }
+        },
+        "taxes": {
+         "total": {
+          "currency": "USD",
+          "amount": 0,
+          "original": {
+           "currency": "EUR",
+           "amount": 0
+          }
+         }
+        },
+        "total": {
+         "amount": {
+          "currency": "USD",
+          "amount": 4070.24,
+          "original": {
+           "currency": "EUR",
+           "amount": 3740
+          }
+         },
+         "amountWithFees": {
+          "currency": "USD",
+          "amount": 4070.24,
+          "original": {
+           "currency": "EUR",
+           "amount": 3740
+          }
+         },
+         "amountWithTaxesFees": {
+          "currency": "USD",
+          "amount": 4070.24,
+          "original": {
+           "currency": "EUR",
+           "amount": 3740
+          }
+         }
+        }
+       }
+      },
+      "policies": [
+       {
+        "code": "FD NR",
+        "type": "booking",
+        "description": "A full deposit is required at time of booking, non refundable."
+       },
+       {
+        "code": "FUL",
+        "type": "cancel",
+        "description": "Booking is non-refundable and  non-cancellable."
+       },
+       {
+        "code": "additional-policy",
+        "type": "additional",
+        "description": ""
+       }
+      ]
+     },
+     {
+      "code": "DBAR",
+      "name": "Flexible Rate",
+      "prices": {
+       "total": {
+        "fees": {
+         "total": {
+          "currency": "USD",
+          "amount": 0,
+          "original": {
+           "currency": "EUR",
+           "amount": 0
+          }
+         }
+        },
+        "taxes": {
+         "total": {
+          "currency": "USD",
+          "amount": 69.35,
+          "original": {
+           "currency": "EUR",
+           "amount": 63.72
+          }
+         }
+        },
+        "total": {
+         "amount": {
+          "currency": "USD",
+          "amount": 4857.87,
+          "original": {
+           "currency": "EUR",
+           "amount": 4463.72
+          }
+         },
+         "amountWithFees": {
+          "currency": "USD",
+          "amount": 4788.52,
+          "original": {
+           "currency": "EUR",
+           "amount": 4400
+          }
+         },
+         "amountWithTaxesFees": {
+          "currency": "USD",
+          "amount": 4857.87,
+          "original": {
+           "currency": "EUR",
+           "amount": 4463.72
+          }
+         }
+        }
+       }
+      },
+      "policies": [
+       {
+        "code": "CC",
+        "type": "booking",
+        "description": "Credit Card is required at the time of booking."
+       },
+       {
+        "code": "24H",
+        "type": "cancel",
+        "description": "Reservations must be cancelled by 3pm local hotel time 1 day before arrival to avoid penalty of 1 night room and tax. In case of a no-show, 100% of the reservation amount will be charged."
+       },
+       {
+        "code": "additional-policy",
+        "type": "additional",
+        "description": ""
+       }
+      ]
+     },
+     {
+      "code": "ESCAPES1",
+      "name": "Rosewood Escapes",
+      "prices": {
+       "total": {
+        "fees": {
+         "total": {
+          "currency": "USD",
+          "amount": 0,
+          "original": {
+           "currency": "EUR",
+           "amount": 0
+          }
+         }
+        },
+        "taxes": {
+         "total": {
+          "currency": "USD",
+          "amount": 0,
+          "original": {
+           "currency": "EUR",
+           "amount": 0
+          }
+         }
+        },
+        "total": {
+         "amount": {
+          "currency": "USD",
+          "amount": 5006.18,
+          "original": {
+           "currency": "EUR",
+           "amount": 4600
+          }
+         },
+         "amountWithFees": {
+          "currency": "USD",
+          "amount": 5006.18,
+          "original": {
+           "currency": "EUR",
+           "amount": 4600
+          }
+         },
+         "amountWithTaxesFees": {
+          "currency": "USD",
+          "amount": 5006.18,
+          "original": {
+           "currency": "EUR",
+           "amount": 4600
+          }
+         }
+        }
+       }
+      },
+      "policies": [
+       {
+        "code": "CC",
+        "type": "booking",
+        "description": "Credit Card is required at the time of booking."
+       },
+       {
+        "code": "24H",
+        "type": "cancel",
+        "description": "Reservations must be cancelled by 3pm local hotel time 1 day before arrival to avoid penalty of 1 night room and tax. In case of a no-show, 100% of the reservation amount will be charged."
+       },
+       {
+        "code": "additional-policy",
+        "type": "additional",
+        "description": ""
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "code": "hotel-de-crillon-grand-premier-family-suite-PRK",
+    "name": "Premier Room",
+    "hotelCode": "hotel-de-crillon",
+    "availability": {
+     "available": true,
+     "startDate": "2027-03-10",
+     "endDate": "2027-03-12",
+     "adultGuests": 2,
+     "childGuests": 0
+    },
+    "roomRates": [
+     {
+      "code": "PRMADVP",
+      "name": "Advance Purchase",
+      "prices": {
+       "total": {
+        "fees": {
+         "total": {
+          "currency": "USD",
+          "amount": 0,
+          "original": {
+           "currency": "EUR",
+           "amount": 0
+          }
+         }
+        },
+        "taxes": {
+         "total": {
+          "currency": "USD",
+          "amount": 0,
+          "original": {
+           "currency": "EUR",
+           "amount": 0
+          }
+         }
+        },
+        "total": {
+         "amount": {
+          "currency": "USD",
+          "amount": 4440.26,
+          "original": {
+           "currency": "EUR",
+           "amount": 4080
+          }
+         },
+         "amountWithFees": {
+          "currency": "USD",
+          "amount": 4440.26,
+          "original": {
+           "currency": "EUR",
+           "amount": 4080
+          }
+         },
+         "amountWithTaxesFees": {
+          "currency": "USD",
+          "amount": 4440.26,
+          "original": {
+           "currency": "EUR",
+           "amount": 4080
+          }
+         }
+        }
+       }
+      },
+      "policies": [
+       {
+        "code": "FD NR",
+        "type": "booking",
+        "description": "A full deposit is required at time of booking, non refundable."
+       },
+       {
+        "code": "FUL",
+        "type": "cancel",
+        "description": "Booking is non-refundable and  non-cancellable."
+       },
+       {
+        "code": "additional-policy",
+        "type": "additional",
+        "description": ""
+       }
+      ]
+     },
+     {
+      "code": "DBAR",
+      "name": "Flexible Rate",
+      "prices": {
+       "total": {
+        "fees": {
+         "total": {
+          "currency": "USD",
+          "amount": 0,
+          "original": {
+           "currency": "EUR",
+           "amount": 0
+          }
+         }
+        },
+        "taxes": {
+         "total": {
+          "currency": "USD",
+          "amount": 69.35,
+          "original": {
+           "currency": "EUR",
+           "amount": 63.72
+          }
+         }
+        },
+        "total": {
+         "amount": {
+          "currency": "USD",
+          "amount": 5293.19,
+          "original": {
+           "currency": "EUR",
+           "amount": 4863.72
+          }
+         },
+         "amountWithFees": {
+          "currency": "USD",
+          "amount": 5223.84,
+          "original": {
+           "currency": "EUR",
+           "amount": 4800
+          }
+         },
+         "amountWithTaxesFees": {
+          "currency": "USD",
+          "amount": 5293.19,
+          "original": {
+           "currency": "EUR",
+           "amount": 4863.72
+          }
+         }
+        }
+       }
+      },
+      "policies": [
+       {
+        "code": "CC",
+        "type": "booking",
+        "description": "Credit Card is required at the time of booking."
+       },
+       {
+        "code": "24H",
+        "type": "cancel",
+        "description": "Reservations must be cancelled by 3pm local hotel time 1 day before arrival to avoid penalty of 1 night room and tax. In case of a no-show, 100% of the reservation amount will be charged."
+       },
+       {
+        "code": "additional-policy",
+        "type": "additional",
+        "description": ""
+       }
+      ]
+     },
+     {
+      "code": "ESCAPES1",
+      "name": "Rosewood Escapes",
+      "prices": {
+       "total": {
+        "fees": {
+         "total": {
+          "currency": "USD",
+          "amount": 0,
+          "original": {
+           "currency": "EUR",
+           "amount": 0
+          }
+         }
+        },
+        "taxes": {
+         "total": {
+          "currency": "USD",
+          "amount": 0,
+          "original": {
+           "currency": "EUR",
+           "amount": 0
+          }
+         }
+        },
+        "total": {
+         "amount": {
+          "currency": "USD",
+          "amount": 5441.5,
+          "original": {
+           "currency": "EUR",
+           "amount": 5000
+          }
+         },
+         "amountWithFees": {
+          "currency": "USD",
+          "amount": 5441.5,
+          "original": {
+           "currency": "EUR",
+           "amount": 5000
+          }
+         },
+         "amountWithTaxesFees": {
+          "currency": "USD",
+          "amount": 5441.5,
+          "original": {
+           "currency": "EUR",
+           "amount": 5000
+          }
+         }
+        }
+       }
+      },
+      "policies": [
+       {
+        "code": "CC",
+        "type": "booking",
+        "description": "Credit Card is required at the time of booking."
+       },
+       {
+        "code": "24H",
+        "type": "cancel",
+        "description": "Reservations must be cancelled by 3pm local hotel time 1 day before arrival to avoid penalty of 1 night room and tax. In case of a no-show, 100% of the reservation amount will be charged."
+       },
+       {
+        "code": "additional-policy",
+        "type": "additional",
+        "description": ""
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "carlyle": {
+  "rooms": [
+   {
+    "code": "the-carlyle-new-york-superior-room-SRK",
+    "name": "Superior King",
+    "hotelCode": "the-carlyle-new-york",
+    "availability": {
+     "available": true,
+     "startDate": "2027-03-10",
+     "endDate": "2027-03-12",
+     "adultGuests": 2,
+     "childGuests": 0
+    },
+    "roomRates": [
+     {
+      "code": "ESCAPE1",
+      "name": "Rosewood Escapes",
+      "prices": {
+       "total": {
+        "fees": {
+         "total": {
+          "currency": "USD",
+          "amount": 0
+         }
+        },
+        "taxes": {
+         "total": {
+          "currency": "USD",
+          "amount": 479
+         }
+        },
+        "total": {
+         "amount": {
+          "currency": "USD",
+          "amount": 3679
+         },
+         "amountWithFees": {
+          "currency": "USD",
+          "amount": 3200
+         },
+         "amountWithTaxesFees": {
+          "currency": "USD",
+          "amount": 3679
+         }
+        }
+       }
+      },
+      "policies": [
+       {
+        "code": "STD",
+        "type": "booking",
+        "description": "Reservations guarantee with credit card. Deposit is not required."
+       },
+       {
+        "code": "STD",
+        "type": "cancel",
+        "description": "Reservations must be canceled by 3pm local hotel time 1 day prior to arrival or pay 1 night charge plus tax."
+       },
+       {
+        "code": "additional-policy",
+        "type": "additional",
+        "description": ""
+       }
+      ]
+     },
+     {
+      "code": "DBAR",
+      "name": "Flexible Rate",
+      "prices": {
+       "total": {
+        "fees": {
+         "total": {
+          "currency": "USD",
+          "amount": 0
+         }
+        },
+        "taxes": {
+         "total": {
+          "currency": "USD",
+          "amount": 464.24
+         }
+        },
+        "total": {
+         "amount": {
+          "currency": "USD",
+          "amount": 3564.24
+         },
+         "amountWithFees": {
+          "currency": "USD",
+          "amount": 3100
+         },
+         "amountWithTaxesFees": {
+          "currency": "USD",
+          "amount": 3564.24
+         }
+        }
+       }
+      },
+      "policies": [
+       {
+        "code": "STD",
+        "type": "booking",
+        "description": "Reservations guarantee with credit card. Deposit is not required."
+       },
+       {
+        "code": "STD",
+        "type": "cancel",
+        "description": "Reservations must be canceled by 3pm local hotel time 1 day prior to arrival or pay 1 night charge plus tax."
+       },
+       {
+        "code": "additional-policy",
+        "type": "additional",
+        "description": ""
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "code": "the-carlyle-new-york-deluxe-king-room-DRK",
+    "name": "Deluxe King",
+    "hotelCode": "the-carlyle-new-york",
+    "availability": {
+     "available": true,
+     "startDate": "2027-03-10",
+     "endDate": "2027-03-12",
+     "adultGuests": 2,
+     "childGuests": 0
+    },
+    "roomRates": [
+     {
+      "code": "ESCAPE1",
+      "name": "Rosewood Escapes",
+      "prices": {
+       "total": {
+        "fees": {
+         "total": {
+          "currency": "USD",
+          "amount": 0
+         }
+        },
+        "taxes": {
+         "total": {
+          "currency": "USD",
+          "amount": 493.76
+         }
+        },
+        "total": {
+         "amount": {
+          "currency": "USD",
+          "amount": 3793.76
+         },
+         "amountWithFees": {
+          "currency": "USD",
+          "amount": 3300
+         },
+         "amountWithTaxesFees": {
+          "currency": "USD",
+          "amount": 3793.76
+         }
+        }
+       }
+      },
+      "policies": [
+       {
+        "code": "STD",
+        "type": "booking",
+        "description": "Reservations guarantee with credit card. Deposit is not required."
+       },
+       {
+        "code": "STD",
+        "type": "cancel",
+        "description": "Reservations must be canceled by 3pm local hotel time 1 day prior to arrival or pay 1 night charge plus tax."
+       },
+       {
+        "code": "additional-policy",
+        "type": "additional",
+        "description": ""
+       }
+      ]
+     },
+     {
+      "code": "DBAR",
+      "name": "Flexible Rate",
+      "prices": {
+       "total": {
+        "fees": {
+         "total": {
+          "currency": "USD",
+          "amount": 0
+         }
+        },
+        "taxes": {
+         "total": {
+          "currency": "USD",
+          "amount": 479
+         }
+        },
+        "total": {
+         "amount": {
+          "currency": "USD",
+          "amount": 3679
+         },
+         "amountWithFees": {
+          "currency": "USD",
+          "amount": 3200
+         },
+         "amountWithTaxesFees": {
+          "currency": "USD",
+          "amount": 3679
+         }
+        }
+       }
+      },
+      "policies": [
+       {
+        "code": "STD",
+        "type": "booking",
+        "description": "Reservations guarantee with credit card. Deposit is not required."
+       },
+       {
+        "code": "STD",
+        "type": "cancel",
+        "description": "Reservations must be canceled by 3pm local hotel time 1 day prior to arrival or pay 1 night charge plus tax."
+       },
+       {
+        "code": "additional-policy",
+        "type": "additional",
+        "description": ""
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

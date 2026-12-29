@@ -55,5 +55,7 @@ export async function fetchRotana(code, stay, { http }) {
 }
 
 // engine interface used by detect/main
+export const site = 'rotana.com';
+export const oneSite = true; // one server for every hotel: a refusal counts for all of them
 export const parseTarget = rotanaTarget;
 export async function fetchRates(target, stay, { httpDirect, http }) { return fetchRotana(target.code, stay, { http: httpDirect || http }); }

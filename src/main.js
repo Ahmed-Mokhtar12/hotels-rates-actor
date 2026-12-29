@@ -21,7 +21,7 @@ await Actor.init();
 const input = Object.fromEntries(Object.entries((await Actor.getInput()) || {}).filter(([, v]) => v != null)); // null = not given
 const {
     hotels = [], chains = [], locations = [], maxHotelsPerChainLocation = 100, maxDistanceKm = null, brandsPerChain = 25, checkIn: checkIn0, checkInDates = [], dateFrom: dateFrom0, dateTo: dateTo0, maxDates = 60, includeAllOffers = false, includeRooms = false, nights = 1, adults = 2, childrenAges: childrenAges0 = [], currency = 'USD',
-    includeGoogle = true, googleMode = 'fallback', googleCountry: googleCountry0 = 'ae', googleCountryFallbacks = ['us', 'gb'], googleDevice = 'desktop', maxConcurrency = 8, useProxy = true, debugSaveHtml = false, useChainApi = false, chainApiMaxCredits = 10,
+    useGooglePrices = false, includeGoogle = true, googleMode = 'fallback', googleCountry: googleCountry0 = 'ae', googleCountryFallbacks = ['us', 'gb'], googleDevice = 'desktop', maxConcurrency = 8, useProxy = true, debugSaveHtml = false, useChainApi = false, chainApiMaxCredits = 10,
 } = input;
 const googleCountry = /^[a-z]{2}$/i.test(String(googleCountry0).trim()) ? String(googleCountry0).trim().toLowerCase() : 'ae';
 if (googleCountry !== String(googleCountry0).trim().toLowerCase()) log.warning(`googleCountry "${googleCountry0}" is not a two-letter country code, using "ae".`);
@@ -72,7 +72,7 @@ const jobDay = new AsyncLocalStorage();
 const day = () => jobDay.getStore() || mainDay;
 const http = await createHttp({ useProxy, minDelayMs: Actor.isAtHome() ? 750 : (input.minGoogleDelayMs ?? 400) }); // at most 1.3 pages a second
 // Some engines (Rotana) answer the Apify direct IP but challenge datacenter proxies: no proxy, slow pacing
-const httpDirect = await createHttp({ useProxy: false, minDelayMs: 3000 });
+const httpDirect = await createHttp({ useProxy: false, minDelayMs: Number(process.env.TEST_DIRECT_DELAY_MS) || 3000 });
 let stopAll = false;
 
 // ---- Staying alive: the platform can move or restart a run at any moment, and every run has a time limit.
@@ -168,21 +168,46 @@ async function findHotel(hotelKey, ask) {
 
 // The hotel's own booking engine. An engine that answers with a challenge is not asked again in this run.
 const engineOff = new Set(); const siteInfo = new Map();
+function refused(engine) {
+    const { oneSite, site } = SUPPORTED[engine]; if (!oneSite || engineOff.has(engine)) return;
+    engineOff.add(engine); log.info(`${site} refused a request: it is left alone for the rest of the run.`);
+}
 async function ownEngine(target, sum, base, hotelName, ages = childrenAges) {
     sum.engine = target.engine; sum.engineId = target.code;
     if (engineOff.has(target.engine)) { sum.directStatus = 'blocked'; return { rows: [] }; }
-    let res; try { res = await SUPPORTED[target.engine].fetchRates(target, { checkIn: day().checkIn, checkOut: day().checkOut, nights, adults, childrenAges: ages }, { http, httpDirect, currency }); } catch (e) { if (e instanceof BlockedError && target.engine === 'rotana') engineOff.add('rotana'); throw e; }
-    if (res.status === 'blocked' && target.engine === 'rotana') { engineOff.add('rotana'); log.info('Rotana\'s booking site asked for a check: it is left alone for the rest of the run.'); }
+    let res; try { res = await SUPPORTED[target.engine].fetchRates(target, { checkIn: day().checkIn, checkOut: day().checkOut, today: state.today, nights, adults, childrenAges: ages }, { http, httpDirect, currency }); } catch (e) { if (e instanceof BlockedError) refused(target.engine); throw e; }
+    if (res.status === 'blocked') refused(target.engine);
     sum.directStatus = res.status;
     const fx = res.currency && res.currency.toUpperCase() !== currency.toUpperCase() && res.rows.length ? await fxRate(res.currency, currency).catch((e) => { log.warning(e.message); return null; }) : null;
     const rows = res.rows.map((r) => {
-        const row = makeRate({ ...base, ...r, hotelName: hotelName || res.hotelName, source: 'direct', engine: target.engine, provider: 'official_booking_engine', currencyReturned: res.currency, bookingUrl: res.bookingUrl,
+        const row = makeRate({ ...base, ...r, hotelName: hotelName || res.hotelName, source: 'direct', engine: target.engine, provider: SUPPORTED[target.engine].site || 'official_booking_engine', currencyReturned: res.currency, bookingUrl: res.bookingUrl,
             pricePerNightInclTax: r.priceTotalInclTax != null ? r.priceTotalInclTax / nights : null });
         return fx ? applyFx(row, fx, currency) : row;
     });
     setLowestDirect(sum, rows, currency);
+    if (rows.length) sum.priceSite = SUPPORTED[target.engine].site || hostOf(res.bookingUrl);
     return { rows, hotelName: res.hotelName };
 }
+const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return null; } };
+
+// The hotel's own website, found through its name or its chain. Without prices from Google this is the only source next to the chain API.
+async function ownSite(sum, base, name, ages = childrenAges) {
+    if (!sum.website) { sum.directStatus = 'no_website'; return []; }
+    try {
+        let info = siteInfo.get(sum.website) || { target: targetFromUrl(sum.website) };
+        // An independent hotel can use a booking engine this Actor reads: look for its link on the hotel's page. Chain sites have their own.
+        if (!info.target && !info.unsupported && !info.none) info = !useGooglePrices && !chainOf(name) && !chainOfSite(sum.website) ? { none: true, ...await detect(sum.website, { http }) } : { none: true };
+        siteInfo.set(sum.website, info);
+        if (!info.target) { sum.directStatus = 'engine_unsupported'; return []; }
+        return (await ownEngine(info.target, sum, base, name, ages)).rows;
+    } catch (e) {
+        sum.directStatus = e instanceof BlockedError ? 'blocked' : 'error'; log.debug(`${sum.website}: ${e.message}`);
+        if (sum.directStatus === 'blocked' && !siteInfo.has(sum.website)) siteInfo.set(sum.website, { none: true });
+        return [];
+    }
+}
+// Google finds the hotel; its prices are left out
+function identityOnly(sum, p) { sum.googleStatus = /_closed$/.test(p.status) || !isHotelPage(p) ? p.status : 'not_used'; sum.notOnSale = NOT_ON_SALE.test(p.status); }
 
 // input: "name" | "url" | "url | name hint" | {url, name}
 function readHotelInput(raw) {
@@ -238,7 +263,7 @@ async function processHotel(raw) {
     }
 
     // 2) The hotel's own offer on Google (by default only when its site gave no price)
-    if (includeGoogle && (googleMode === 'always' || !out.length)) {
+    if (includeGoogle && ((useGooglePrices && googleMode === 'always') || !out.length)) {
         try {
             const found = await findHotel(hotelKey, () => (isUrl ? resolver.byUrl(inputStr, nameCands) : resolver.byName(inputStr)));
             if (!found.ok) {
@@ -249,11 +274,19 @@ async function processHotel(raw) {
                 // A search page with the hotel open often has its official offer already; its Prices page has everything
                 let { page: p, url } = found;
                 if (!p || (found.key && !/\/entity\//.test(url) && !(p.status === 'ok' && p.offers.some((o) => o.official)))) { url = entityPricesUrl(found.key, stayQuery()); ({ p } = await readPage(url)); }
-                if (found.key && isHotelPage(p)) ({ p, url } = await otherCountries(found.key, p, url, sum));
+                if (useGooglePrices && found.key && isHotelPage(p)) ({ p, url } = await otherCountries(found.key, p, url, sum));
                 if (p.entityName && similar(p.entityName, found.name) < 0.5 && similar(found.name, p.entityName) < 0.5) { log.warning(`the page of ${found.name} shows ${p.entityName}: not used`); p = { ...p, status: 'not_read', entityName: null, offers: [] }; }
                 sum.googleEntityName = p.entityName || found.name; sum.address = p.address || null; sum.website = sum.website || p.website || null;
                 if (isUrl && !nameHint) hotelName = sum.googleEntityName;
-                out.push(...googleStay(p, { base: { ...base, hotelName: sum.googleEntityName }, sum, url, currency, nights, includeAllOffers, includeRooms }));
+                if (useGooglePrices) out.push(...googleStay(p, { base: { ...base, hotelName: sum.googleEntityName }, sum, url, currency, nights, includeAllOffers, includeRooms }));
+                else {
+                    identityOnly(sum, p);
+                    // A typed name, or an address without a readable booking page: the website Google lists for the hotel
+                    if (sum.googleStatus === 'not_used' && !/^(blocked|sold_out|no_availability|min_stay|max_stay|children_not_supported|not_on_sale)$/.test(sum.directStatus)) {
+                        const listed = { ...sum, website: isUrl ? (p.website && p.website !== inputStr ? p.website : null) : p.website };
+                        if (!isUrl || listed.website) { out.push(...await ownSite(listed, { ...base, hotelName: sum.googleEntityName }, sum.googleEntityName)); Object.assign(sum, listed, { website: sum.website || listed.website }); }
+                    }
+                }
             }
         } catch (e) {
             sum.googleStatus = e instanceof BlockedError ? 'blocked' : 'error';
@@ -266,7 +299,7 @@ async function processHotel(raw) {
     if (!out.some((r) => r.rowType === 'rate')) out.push(...notes);
     const finish = async () => { setGap(sum); await deliver(sum, out); };
     // No official price anywhere, but the address carries the chain's own hotel code: ask the chain API (batched later)
-    const drChain = dr && !childrenAges.length && sum.googleOfficial == null && sum.lowestDirect == null && !NOT_ON_SALE.test(sum.googleStatus)
+    const drChain = dr && !childrenAges.length && sum.googleOfficial == null && sum.lowestDirect == null && !sum.notOnSale && !NOT_ON_SALE.test(sum.googleStatus)
         ? Object.keys(DR_CHAINS).find((c) => chainCodeFromUrl(c, sum.website)) : null;
     if (drChain) { sum.chain = drChain; sum.googleEntityName = sum.googleEntityName || hotelName; deferred.push({ sum, out, base, finish }); return; }
     await finish();
@@ -456,7 +489,7 @@ async function processChainHotel(h) {
     try {
         let url = entityPricesUrl(h.key, stayQuery());
         let { p } = await readPage(url, { mobile: googleDevice === 'mobile' });
-        ({ p, url } = await otherCountries(h.key, p, url, sum));
+        if (useGooglePrices) ({ p, url } = await otherCountries(h.key, p, url, sum));
         sum.googleEntityName = p.entityName || h.name; sum.website = p.website; sum.address = p.address || null;
         // Chain mode: Google city searches also list far-away hotels of the brand and brand/sales pages. Skip those.
         if (h.location && !h.input && isHotelPage(p)) {
@@ -473,21 +506,19 @@ async function processChainHotel(h) {
             addNearby(h, p.nearby);
         }
         if (!h.chain) { sum.chain = chainOf(sum.googleEntityName); sum.chainName = chainName[sum.chain] || null; sum.hotelName = sum.googleEntityName; }
-        out.push(...googleStay(p, { base: { ...base, chain: sum.chain, hotelName: sum.googleEntityName }, sum, url, currency, nights, includeAllOffers, includeRooms }));
+        if (useGooglePrices) out.push(...googleStay(p, { base: { ...base, chain: sum.chain, hotelName: sum.googleEntityName }, sum, url, currency, nights, includeAllOffers, includeRooms }));
+        else identityOnly(sum, p);
     } catch (e) {
         sum.googleStatus = e instanceof BlockedError ? 'blocked' : 'error';
         out.push(makeError({ hotelKey, input: sum.input, checkIn, code: e instanceof BlockedError ? 'google_blocked' : 'google_error', message: e.message }));
     }
     if (readAgain(h, sum, out)) return;
     chainSeen.add(`${sum.chain}|${h.location}`);
-    // Own booking engine for chains we support directly (Rotana) when Google has no brand.com price
-    const own = sum.googleOfficial == null && sum.website ? targetFromUrl(sum.website) : null;
-    if (own && SUPPORTED[own.engine]) {
-        try { out.push(...(await ownEngine(own, sum, base, sum.googleEntityName, [])).rows); } catch (e) { sum.directStatus = e instanceof BlockedError ? 'blocked' : 'error'; }
-    }
+    // The hotel's own website: always when Google's prices are off, else only when Google has no brand.com price
+    if (useGooglePrices ? sum.googleOfficial == null && targetFromUrl(sum.website) : sum.googleStatus === 'not_used') out.push(...await ownSite(sum, { ...base, chain: sum.chain }, sum.googleEntityName, []));
     const finish = async () => { setGap(sum); await deliver(sum, out); };
     // Hybrid: no brand.com price on Google -> brand-direct rate from the chain-rate API (batched later per chain+location)
-    if (dr && sum.googleOfficial == null && DR_CHAINS[sum.chain] && sum.googleStatus !== 'blocked' && !NOT_ON_SALE.test(sum.googleStatus) && chainCodeFromUrl(sum.chain, sum.website)) { deferred.push({ sum, out, base, finish }); return; }
+    if (dr && sum.googleOfficial == null && DR_CHAINS[sum.chain] && sum.lowestDirect == null && !sum.notOnSale && sum.googleStatus !== 'blocked' && !NOT_ON_SALE.test(sum.googleStatus) && chainCodeFromUrl(sum.chain, sum.website)) { deferred.push({ sum, out, base, finish }); return; }
     await finish();
 }
 
@@ -506,7 +537,7 @@ async function drFill() {
     }
     // Out of credits is not the hotel's fault: skip quietly (the usage call is free)
     const left = await dr.usage().then((r) => r.json?.credits_remaining ?? null).catch(() => null);
-    if (left != null && left < 1) { log.info('chain API: no credits left, Google prices only'); groups.clear(); }
+    if (left != null && left < 1) { log.info('chain API: no credits left'); groups.clear(); }
     if (deadline.closing() || leaving) groups.clear();
     for (const [drc, arr] of groups) {
         for (let i = 0; i < arr.length; i += 25) {

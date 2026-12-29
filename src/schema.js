@@ -39,9 +39,25 @@ const NO_PRICE = {
     blocked: 'Google blocked the request. Try again later.',
     error: 'The page could not be read. Try again later.',
 };
+// The same without prices from Google: what the hotel's own website did
+const OWN_SITE = {
+    no_website: 'Google lists no website for this hotel.',
+    engine_unsupported: 'This Actor cannot read the booking page of this hotel\'s own website yet.',
+    engine_not_found: 'This Actor cannot read the booking page of this hotel\'s own website yet.',
+    blocked: 'The hotel\'s own website refuses automatic reading, so there is no price.',
+    sold_out: 'The hotel\'s own website shows no room for these dates.',
+    no_availability: 'The hotel\'s own website shows no room for these dates.',
+    min_stay: 'The hotel\'s own website asks for a longer stay on these dates.',
+    max_stay: 'The hotel\'s own website asks for a shorter stay on these dates.',
+    not_on_sale: 'The hotel\'s own website does not sell rooms of this hotel yet.',
+    children_not_supported: 'Prices with children are not read from this hotel\'s own website yet. Ask for adults only.',
+    unparseable: 'The hotel\'s own website did not give a readable answer. Try again later.',
+    error: 'The hotel\'s own website did not give a readable answer. Try again later.',
+};
 const CHAIN_SAYS = { restricted_los: ' The chain\'s own booking system does not accept a stay of this length on these dates.', error: ' The chain\'s own booking system did not answer for this hotel.', sold_out: ' The chain\'s own booking system says it is sold out.', closed: ' The chain\'s own booking system says it is not open for sale on these dates.' };
 export function noPriceReason(f) {
     if (f.googleOfficial != null || f.lowestDirect != null || f.lowestMember != null || f.chainApiOfficial != null) return null;
+    if (f.googleStatus === 'not_used' || (f.googleStatus === 'not_attempted' && OWN_SITE[f.directStatus])) return (OWN_SITE[f.directStatus] || OWN_SITE.error) + (CHAIN_SAYS[f.chainApiStatus] || '');
     if (!NO_PRICE[f.googleStatus]) return null;
     const stay = f.googleStatus === 'no_prices' && f.availableForNights ? ` Google says the hotel has rooms for a ${f.availableForNights}-night stay.` : '';
     const options = f.didYouMean?.length ? ` Did you mean: ${f.didYouMean.join(' / ')}?` : '';
@@ -53,13 +69,14 @@ export function stayStatus(f) {
     if (f.googleOfficial != null || f.lowestDirect != null || f.lowestMember != null || f.chainApiOfficial != null) return 'priced';
     if (/^(ambiguous_name|not_identified|wrong_place|no_hotel_name|unsupported_address)$/.test(f.googleStatus)) return 'check_name';
     if (/^(blocked|error|not_read|layout_unknown|date_mismatch|date_unproven|currency_mismatch|consent)$/.test(f.googleStatus)) return 'not_read';
+    if (f.googleStatus === 'not_used' && !/^(sold_out|no_availability|min_stay|max_stay|not_on_sale)$/.test(f.directStatus)) return 'not_read';
     return f.otaMin != null ? 'only_booking_sites' : 'no_price';
 }
 export function makeSummary(f) {
     return {
         rowType: ROW.SUMMARY,
         hotelKey: f.hotelKey, input: f.input, hotelName: str(f.hotelName), chain: f.chain || null, chainName: f.chainName || null, location: f.location || null, googleEntityKey: f.googleEntityKey || null, googlePointOfSale: f.googlePointOfSale || null, website: str(f.website), address: str(f.address), distanceKm: f.distanceKm == null ? null : Math.round(f.distanceKm), matchConfidence: f.matchConfidence || null, chainVerifiedBy: f.chainVerifiedBy || null,
-        engine: f.engine || null, engineId: f.engineId || null, directStatus: f.directStatus, googleStatus: f.googleStatus, noPriceReason: noPriceReason(f),
+        engine: f.engine || null, engineId: f.engineId || null, directStatus: f.directStatus, priceSite: f.priceSite || null, googleStatus: f.googleStatus, noPriceReason: noPriceReason(f),
         status: stayStatus(f), message: f.duplicateOf ? `Same hotel as "${f.duplicateOf}", so it is not charged again.` : noPriceReason(f), duplicateOf: f.duplicateOf || null,
         checkIn: f.checkIn, checkOut: f.checkOut, nights: f.nights ?? null, adults: f.adults, children: f.children || 0, currency: f.googleCurrency || f.currency || null,
         lowestDirect: num(f.lowestDirect), lowestDirectCurrency: f.lowestDirectCurrency || null, lowestDirectBasis: f.lowestDirectBasis || null, lowestMember: num(f.lowestMember),

@@ -254,6 +254,12 @@
       "default": "USD",
       "description": "Prices are returned in this currency. Google prices are converted by Google at scrape time; booking-engine prices in another currency get priceTotalConverted with fxRate and fxDate (daily reference rate)."
     },
+    "useGooglePrices": {
+      "title": "Also use prices from Google",
+      "type": "boolean",
+      "default": false,
+      "description": "Off: every price is read from the hotel's own website, and Google is used only to find the hotels. On: prices that Google Hotels shows for the hotel and for booking sites are used too."
+    },
     "includeGoogle": {
       "title": "Include Google official-site price",
       "type": "boolean",

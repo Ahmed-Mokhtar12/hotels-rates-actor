@@ -2,8 +2,10 @@
 import * as cloudbeds from './engines/cloudbeds.js';
 import * as siteminder from './engines/siteminder.js';
 import * as rotana from './engines/rotana.js';
+import * as rosewood from './engines/rosewood.js';
+import * as aman from './engines/aman.js';
 
-export const SUPPORTED = { cloudbeds, siteminder, rotana };
+export const SUPPORTED = { cloudbeds, siteminder, rotana, rosewood, aman };
 const OTHER = [['synxis', /be\.synxis\.com/i], ['dedge', /secure-hotel-booking\.com|availpro/i], ['ihotelier', /travelclick\.com|ihotelier/i], ['profitroom', /profitroom\.com/i],
     ['mews', /app\.mews\.com\/distributor|mews\.li/i], ['ezee', /ipms247\.com/i], ['mirai', /mirai\.com/i], ['simplotel', /simplotel/i], ['staah', /staah/i]];
 const CHAIN = /marriott\.com|hilton\.com|accor\.com|ihg\.com|hyatt\.com\/.*book|radissonhotels\.com|wyndhamhotels\.com|fourseasons\.com|kempinski\.com|jumeirah\.com\/.*book/i;
