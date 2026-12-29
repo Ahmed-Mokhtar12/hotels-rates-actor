@@ -199,6 +199,12 @@ test('whole runs', T, async (t) => {
             const off = await run(setup({ ...own, useHotelList: false }), { days: 'any' }); assert.ok(off.req.some((x) => /marriott/i.test(x.google)), off.log);
             const g = await run(setup({ ...own, useGooglePrices: true }), { days: 'any' }); assert.ok(g.req.some((x) => /marriott/i.test(x.google)), g.log);
         }),
+        t.test('a long list of typed names does not fill the memory', async () => {
+            // The memory limit of the Dockerfile, and pages as long as the real ones
+            const limits = readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8').match(/--max-[a-z-]+=\d+/g).join(' ');
+            const r = await run(setup({ useChainApi: false, hotels: Array.from({ length: 120 }, (_, i) => `Hilton Test City ${i + 1}`), chains: [], locations: [], minGoogleDelayMs: 1 }), { pageChars: 3e6, hotels: 130 }, { NODE_OPTIONS: limits });
+            assert.equal(r.code, 0, r.log.slice(-1500)); assert.equal(uniq(r), 120); assert.equal(r.rates.length, 120);
+        }),
         t.test('a booking site address is refused, free', async () => {
             const r = await run(setup({ hotels: ['https://www.booking.com/hotel/ae/x.html'], chains: [], locations: [] }), {});
             assert.equal(r.code, 0, r.log); assert.equal(r.req.length, 0); assert.equal(r.sums[0].status, 'check_name'); assert.equal(r.sums[0].charged, false);

@@ -44,6 +44,7 @@ const OWN_SITE = {
     no_website: 'Google lists no website for this hotel.',
     engine_unsupported: 'This Actor cannot read the booking page of this hotel\'s own website yet.',
     engine_not_found: 'This Actor cannot read the booking page of this hotel\'s own website yet.',
+    other_hotel: 'The hotel\'s website links to the booking page of another hotel, so its price is not used.',
     currency_unknown: 'The hotel\'s own booking page does not say in which currency its prices are, so they are not given.',
     blocked: 'The hotel\'s own website refuses automatic reading, so there is no price.',
     sold_out: 'The hotel\'s own website shows no room for these dates.',

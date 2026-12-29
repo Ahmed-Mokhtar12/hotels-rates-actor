@@ -7,7 +7,7 @@ import { createBrowser } from './browser.js';
 import { makeRate, makeSummary, makeError } from './schema.js';
 import { detect, targetFromUrl, SUPPORTED, nameFromUrl } from './detect.js';
 import { googleUrl, parseGooglePage, entityPricesUrl, geoList, wrongSymbol, OTA_HOST } from './google.js';
-import { chainProof, chainOfSite, similar, distanceKm, placeArea, dateProblem, countryCode } from './match.js';
+import { anotherHotel, chainProof, chainOfSite, similar, distanceKm, placeArea, dateProblem, countryCode } from './match.js';
 import { createResolver, isHotelPage } from './resolve.js';
 import { googleStay, pageProblem, setLowestDirect, setGap } from './stay.js';
 import { checkFields, readAges, readDate } from './input.js';
@@ -177,12 +177,13 @@ function refused(engine, why) {
     engineOff.add(engine); log.info(`${site} refused a request${why ? ` (${why})` : ''}: it is left alone for the rest of the run.`);
 }
 const stoppedFor = (engine) => () => (engineOff.has(engine) ? new BlockedError(`${SUPPORTED[engine].site} refused earlier in this run`) : null);
-async function ownEngine(target, sum, base, hotelName, ages = childrenAges, clue = null) {
+async function ownEngine(target, sum, base, hotelName, ages = childrenAges, clue = null, expected = null) {
     sum.engine = target.engine; sum.engineId = target.code;
     if (engineOff.has(target.engine)) { sum.directStatus = 'blocked'; return { rows: [] }; }
     const off = stoppedFor(target.engine); const clients = { http: gated(http, off), httpDirect: gated(httpDirect, off), browser };
     let res; try { res = await SUPPORTED[target.engine].fetchRates(target, { checkIn: day().checkIn, checkOut: day().checkOut, today: state.today, nights, adults, childrenAges: ages }, { ...clients, currency, clue, fxRate }); } catch (e) { if (e instanceof BlockedError) refused(target.engine, e.message); throw e; }
     if (res.status === 'blocked') refused(target.engine);
+    if (expected && anotherHotel(res.hotelName, expected.name, expected.address)) { log.info(`${expected.name}: its website leads to the booking page of ${res.hotelName}, not used`); sum.directStatus = 'other_hotel'; return { rows: [] }; }
     sum.directStatus = res.status;
     const fx = res.currency && res.currency.toUpperCase() !== currency.toUpperCase() && res.rows.length ? await fxRate(res.currency, currency).catch((e) => { log.warning(e.message); return null; }) : null;
     const rows = res.rows.map((r) => {
@@ -206,7 +207,8 @@ async function ownSite(sum, base, name, ages = childrenAges, page = null) {
         if (!info.target && !info.unsupported && !info.none) info = !useGooglePrices && !chainOf(name) && !chainOfSite(sum.website) ? { none: true, ...await detect(sum.website, { http }) } : { none: true };
         siteInfo.set(sum.website, info);
         if (!info.target) { sum.directStatus = 'engine_unsupported'; return []; }
-        return (await ownEngine(info.target, sum, base, name, ages, currencyClue(page))).rows;
+        // a link found on the website can belong to a sister hotel; an address of the hotel itself cannot
+        return (await ownEngine(info.target, sum, base, name, ages, currencyClue(page), info.none ? { name, address: page?.address || sum.address } : null)).rows;
     } catch (e) {
         sum.directStatus = e instanceof BlockedError ? 'blocked' : 'error'; log.debug(`${sum.website}: ${e.message}`);
         if (sum.directStatus === 'blocked' && !siteInfo.has(sum.website)) siteInfo.set(sum.website, { none: true });

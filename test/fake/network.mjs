@@ -17,7 +17,9 @@ const head = (i) => `<html><title>${nameOf(i)} - Google hotels</title><span>Open
 const page = (i, days, official) => F.prices === 'none' ? `${head(i)}<div>Check availability</div></html>` : F.prices === 'unknown' ? `${head(i)}<div>something new</div></html>` : `<html><title>${nameOf(i)} - Google hotels</title><div data-default-days="${days}"></div>
 <span>Open ${nameOf(i)} in a new tab.</span><span>Website</span><a href="${F.ownSite && i % 2 === 0 ? `https://www.rosewoodhotels.com/en/${['doha', 'london', 'munich', 'vienna', 'bangkok', 'phuket', 'beijing', 'bermuda', 'sanya', 'jeddah'][i / 2 % 10]}` : `https://www.hilton.com/en/hotels/dxb${String(1000 + i)}-test/`}">w</a>
 <div>${official ? nameOf(i) : 'Booking.com'}</div>${official ? '<div>Official Site</div>' : ''}<div>Nightly base price</div><div>Nightly price with taxes + fees</div><div>Stay total with taxes + fees</div><div>$100</div><div>$100</div><div>$120</div><div>$${120 + i}</div></html>`;
-const html = (t, status = 200) => new Response(t, { status, headers: { 'content-type': 'text/html' } });
+// Real pages are about 3 million characters long, and most name the hotel in the title only
+const PAD = F.pageChars ? `<div>ع${'x'.repeat(F.pageChars)}</div>` : '';
+const html = (t, status = 200) => new Response(status === 200 ? (PAD ? t.replace(/<span>Open [^<]+<\/span>/, '').replace('</html>', `${PAD}</html>`) : t) : t, { status, headers: { 'content-type': 'text/html' } });
 const asked = (u) => { // the two dates inside the ts parameter: year, month, day
     const b = [...Buffer.from(u.searchParams.get('ts') || '', 'base64url')]; const out = [];
     for (let i = 0; i + 6 < b.length; i++) if (b[i] === 8 && b[i + 2] === 15 && b[i + 3] === 16 && b[i + 5] === 24) out.push(`${(b[i + 1] & 127) + 15 * 128}-${String(b[i + 4]).padStart(2, '0')}-${String(b[i + 6]).padStart(2, '0')}`);

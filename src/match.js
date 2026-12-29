@@ -113,6 +113,16 @@ export function nameFit(input, entityName, address, chainOf = () => null) {
     const untyped = mainName.filter((w) => !typed(w) && !city.has(w) && !FILLER.has(w)).length;
     const unplaced = I.filter((w) => !inHotel(w) && !aSet.has(w) && !FILLER.has(w));
     const more = { unplaced, untyped };
+    // "The Bowery Hotel, New York" on Bowery street, "Hotel Artemide, Rome" with an address in Roma: the whole name stands before the comma, a place after it.
+    // A place that is not on the hotel stays in `unplaced`, so the caller checks where it is.
+    const typedName = String(input).includes(',') && !chainOf(input) ? norm(String(input).split(',')[0]) : [];
+    const core = (xs) => xs.filter((w) => !city.has(w) && !FILLER.has(w)); const [mineCore, ownCore] = [core(typedName), core(mainName)];
+    const equal = (a, b) => a.length > 0 && new Set(a).size === new Set(b).size && a.every((w) => b.includes(w));
+    if (unplaced.every((w) => !typedName.includes(w)) && mineCore.some((w) => !GENERIC.has(w))) {
+        if (equal(mineCore, ownCore)) return fit(unplaced.length ? 'medium' : 'high', { unplaced, untyped: 0 });
+        // "Hotel de Russie, a Rocco Forte hotel", "Hotel Raphaël – Relais & Châteaux"
+        if (equal(mineCore, core(norm(entityName.split(/,|\s[–|-]\s/)[0])))) return fit('medium', more);
+    }
     if (chainOf(input) && brandWords(entityName).some((b) => !plain(input).includes(b))) return fit('none', more);
     const named = norm(String(input).split(/[,،]/)[0]); // after a comma it is a place: Fairfield, New Jersey
     if (unplaced.some((w) => chainOf(w) && named.includes(w) && w !== 'fairfield')) return fit('none', more); // another brand: "Aloft Henderson" is not Las Vegas Marriott
@@ -129,6 +139,14 @@ export function nameFit(input, entityName, address, chainOf = () => null) {
     if (mine.filter(inHotel).length / mine.length < 0.6) return fit('none', more);
     if (chainOf(input) && mine.length <= 2 && E.some((w) => !typed(w) && !GENERIC.has(w))) return fit(place ? 'medium' : 'ambiguous', more); // only a brand
     return fit(untyped || unplaced.length ? 'medium' : 'high', more);
+}
+// The name on a booking page against Google's name of the hotel. A group's website can link to the booking page of a sister hotel:
+// "Majestic Premier" is not "Majestic City Retreat". One name may be shorter, but both may not have a word of their own.
+export function anotherHotel(bookingName, hotelName, address) {
+    const city = cityWords(address); const core = (n) => norm(withoutGroup(n)).filter((w) => !city.has(w) && !FILLER.has(w));
+    const [a, b] = [core(bookingName), core(hotelName)]; if (!a.length || !b.length) return false;
+    const missing = (xs, ys) => xs.some((w) => !ys.includes(w) && !ys.some((y) => oneEdit(w, y)) && !(w.length >= 4 && ys.join('').includes(w)));
+    return missing(a, b) && missing(b, a);
 }
 export const nameConfidence = (...args) => nameFit(...args).confidence;
 

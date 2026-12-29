@@ -1,4 +1,5 @@
 // Detect supported booking engine on a hotel website. Homepage + 1 same-site "book" hop.
+import { ownCopy } from './html.js';
 import * as cloudbeds from './engines/cloudbeds.js';
 import * as siteminder from './engines/siteminder.js';
 import * as rotana from './engines/rotana.js';
@@ -78,7 +79,8 @@ function bookLinks(html, base) {
     }
     return [...new Set(out)];
 }
-export async function detect(website, { http }) {
+export const detect = async (website, tools) => ownCopy(await readSite(website, tools));
+async function readSite(website, { http }) {
     const home = await http.request(website);
     const name = hotelNameFromHtml(home.text);
     let r = scanHtml(home.text);
