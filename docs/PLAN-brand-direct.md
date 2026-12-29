@@ -72,4 +72,7 @@ Answer, 29 Dec: paid service (directrate) instead of Google for hotels whose sit
 
 ## Progress, 29 Dec
 Built on dev: Rosewood, Aman (plain request), Four Seasons, SiteMinder (Chrome). All four pass the gate in point 4: numbers in STATUS.md. Cost: $0.30 per 1,000 stays without a browser, $1.65 to $2.25 with Chrome, so the 60% margin target ($1.28) holds only without a browser so far.
-Not passed yet: Rotana (6 of 15 in Abu Dhabi).
+Later the same day: Travelodge, Rove and FIVE pass the gate, all by plain request ($0.26 to $0.31 per 1,000 stays).
+Not passed: Rotana (6 of 15 in Abu Dhabi, the site refuses after 6 to 7 hotels), Premier Inn (403 on the second hotel), Jumeirah (no price within 60 s).
+Premier Inn was most of group A, so the 15% direct coverage above is now too high.
+Owner's rule, 29 Dec: try the lighter ways first, Chrome is the last option.

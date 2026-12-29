@@ -1,9 +1,11 @@
 // Rotana own booking engine (bookings.rotana.com). Server-rendered rate list over plain HTTP.
 // Hotel ids come from a one-time map (rotana-ids.json: rotana.com hotel page slug -> booking id).
-// An AWS WAF check (HTTP 202 interstitial) is treated as blocked: no bypass.
+// An AWS WAF check (HTTP 202 interstitial) is treated as blocked: no bypass. It came after 6 or 7 pages, at 3 s and at 10 s between pages (29 Dec 2026), so a run reads only the first few hotels.
 import { readFileSync } from 'node:fs';
 
 export const ROTANA_IDS = JSON.parse(readFileSync(new URL('./rotana-ids.json', import.meta.url), 'utf8'));
+const bySlug = new Map(); // last part of the address → booking id; Google often has the short address rotana.com/{hotel}
+for (const [path, id] of Object.entries(ROTANA_IDS)) { const k = path.split('/').pop(); bySlug.set(k, bySlug.has(k) ? null : id); }
 const ymd = (d) => d.replace(/-/g, '');
 const num = (s) => Number(String(s).replace(/,/g, ''));
 const strip = (h) => h.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&nbsp;|&rsquo;/g, ' ').replace(/\s+/g, ' ').trim();
@@ -14,8 +16,8 @@ export function rotanaTarget(url) {
         const u = new URL(url);
         if (/bookings\.rotana\.com$/i.test(u.hostname)) { const m = u.pathname.match(/roomdetails\/(\d+)/); return m ? { engine: 'rotana', code: m[1] } : null; }
         if (!/(^|\.)rotana\.com$/i.test(u.hostname)) return null;
-        const slug = u.pathname.toLowerCase().split('/').filter(Boolean).slice(0, 4).join('/');
-        const id = ROTANA_IDS[slug];
+        const parts = u.pathname.toLowerCase().split('/').filter(Boolean); const slug = parts.slice(0, 4).join('/');
+        const id = ROTANA_IDS[slug] || (parts.length === 1 ? bySlug.get(parts[0]) : null);
         return id ? { engine: 'rotana', code: String(id), slug } : null;
     } catch { return null; }
 }

@@ -183,12 +183,12 @@ async function ownEngine(target, sum, base, hotelName, ages = childrenAges) {
     sum.directStatus = res.status;
     const fx = res.currency && res.currency.toUpperCase() !== currency.toUpperCase() && res.rows.length ? await fxRate(res.currency, currency).catch((e) => { log.warning(e.message); return null; }) : null;
     const rows = res.rows.map((r) => {
-        const row = makeRate({ ...base, ...r, hotelName: hotelName || res.hotelName, source: 'direct', engine: target.engine, provider: SUPPORTED[target.engine].site || 'official_booking_engine', currencyReturned: res.currency, bookingUrl: res.bookingUrl,
+        const row = makeRate({ ...base, ...r, hotelName: hotelName || res.hotelName, source: 'direct', engine: target.engine, provider: target.site || SUPPORTED[target.engine].site || 'official_booking_engine', currencyReturned: res.currency, bookingUrl: res.bookingUrl,
             pricePerNightInclTax: r.priceTotalInclTax != null ? r.priceTotalInclTax / nights : null });
         return fx ? applyFx(row, fx, currency) : row;
     });
     setLowestDirect(sum, rows, currency);
-    if (rows.length) sum.priceSite = SUPPORTED[target.engine].site || hostOf(res.bookingUrl);
+    if (rows.length) sum.priceSite = target.site || SUPPORTED[target.engine].site || hostOf(res.bookingUrl);
     return { rows, hotelName: res.hotelName };
 }
 const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return null; } };

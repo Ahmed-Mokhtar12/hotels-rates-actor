@@ -77,7 +77,9 @@ export async function brand(items, { concurrency = 3, waitMs = 12000 } = {}) {
                 }
                 row.msToPrice = ok ? Date.now() - t1 : null; if (ok) await page.waitForTimeout(1500);
                 if (it.click) row.buttons = [...new Set(await page.evaluate(() => [...document.querySelectorAll('a,button,[role=button],input[type=submit]')].filter((b) => b.offsetParent).map((b) => (b.innerText || b.value || b.getAttribute('aria-label') || '').trim().slice(0, 40)).filter(Boolean)).catch(() => []))].slice(0, 60);
-                const html = await page.content().catch(() => ''); const text = await page.evaluate(() => document.body?.innerText || '').catch(() => '');
+                const html = await page.content().catch(() => ''); const plain = await page.evaluate(() => document.body?.innerText || '').catch(() => '');
+                // Booking pages made of web components keep their rooms in shadow roots, which innerText leaves out.
+                const inside = await page.evaluate(() => { const out = []; const walk = (n) => { for (const e of n.querySelectorAll('*')) if (e.shadowRoot) { for (const c of e.shadowRoot.children) if (c.innerText && !/^(style|script)$/i.test(c.tagName)) out.push(c.innerText); walk(e.shadowRoot); } }; walk(document); return out.join('\n'); }).catch(() => ''); const text = inside ? `${plain}\n${inside}` : plain;
                 row.finalUrl = page.url().slice(0, 500); row.title = await page.title().catch(() => ''); row.textLen = text.length;
                 row.wall = WALL.test(text.slice(0, 5000)) || WALL.test(row.title || '');
                 row.money = [...new Set(text.match(moneyRe) || [])].slice(0, 12);

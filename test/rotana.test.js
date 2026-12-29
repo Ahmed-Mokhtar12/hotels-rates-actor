@@ -5,6 +5,8 @@ import { rotanaTarget, parseRotana, rotanaUrl } from '../src/engines/rotana.js';
 test('rotana target from hotel page and booking URLs', () => {
     assert.equal(rotanaTarget('https://www.rotana.com/edge/unitedarabemirates/dubai/arabianparkdubai?utm_source=google').code, '320461');
     assert.equal(rotanaTarget('https://bookings.rotana.com/en/reservation/roomdetails/140056?checkin=1').code, '140056');
+    assert.equal(rotanaTarget('http://www.rotana.com/centrocapitalcentre').code, '140066'); // the short address Google has
+    assert.equal(rotanaTarget('https://www.rotana.com/offers'), null);
     assert.equal(rotanaTarget('https://www.rotana.com/'), null);
     assert.equal(rotanaTarget('https://www.hilton.com/en/'), null);
     assert.match(rotanaUrl('320461', { checkIn: '2027-02-10', checkOut: '2027-02-12', adults: 2 }), /checkin=20270210&checkout=20270212&rooms=1&adults_1=2/);

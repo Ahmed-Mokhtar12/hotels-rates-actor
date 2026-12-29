@@ -14,7 +14,7 @@
         "replay",
         "google",
         "chains",
-        "fetch",
+        "fetch", "post",
         "brand"
       ],
       "default": "detect",

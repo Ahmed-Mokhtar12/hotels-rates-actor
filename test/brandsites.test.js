@@ -6,6 +6,8 @@ import * as fourseasons from '../src/engines/fourseasons.js';
 import * as siteminder from '../src/engines/siteminder.js';
 import { createBrowser } from '../src/browser.js';
 import { BlockedError } from '../src/http.js';
+import * as travelodge from '../src/engines/travelodge.js';
+import * as ihotelier from '../src/engines/ihotelier.js';
 import * as rosewood from '../src/engines/rosewood.js';
 import * as aman from '../src/engines/aman.js';
 import { freeCancel } from '../src/engines/rateterms.js';
@@ -134,4 +136,37 @@ test('without prices from Google the reason tells what the hotel\'s own website 
     assert.equal(stayStatus({ googleStatus: 'not_used', directStatus: 'engine_unsupported' }), 'not_read');
     assert.equal(stayStatus({ googleStatus: 'not_used', directStatus: 'min_stay' }), 'no_price');
     assert.equal(noPriceReason({ googleStatus: 'not_used', directStatus: 'ok', lowestDirect: 5 }), null);
+});
+
+test('travelodge: the stay in the page must be the stay asked, prices are read from the page itself', async () => {
+    const page = (x = {}) => `<script>rebaseObj.cardRates = ${JSON.stringify({ hotel: { arrivalDate: '2027-03-10', departureDate: '2027-03-12', currency: 'GBP', hotelInfo: { title: 'London {City} "Road"' },
+        rooms: [{ roomGuests: '2 adults', roomType: [{ roomFullName: 'Double Room', rates: [{ name: 'Lowest Rate', intro: 'Non refundable. No changes', availability: 4, price: { value: '190.98' } }, { name: 'Flexible Rate', intro: 'Fully refundable and amendable, up until noon', availability: 9, price: { value: '213.98' } }, { name: 'Semi-Flex Rate', availability: 0, price: { value: '200.98' } }] }] }], ...x } })}; var b = {};</script>`;
+    const http = (html, status = 200) => ({ http: { request: async (url) => { http.url = url; return { status, text: html }; } } }); const t = travelodge.parseTarget('https://www.travelodge.co.uk/hotels/340/London-City-Road-hotel');
+    const r = await travelodge.fetchRates(t, stay, http(page()));
+    assert.match(http.url, /hotels\/340\/London-City-Road-hotel\?checkIn=10\/03\/2027&checkOut=12\/03\/2027&rooms\[0\]\[adults\]=2/);
+    assert.deepEqual([r.status, r.currency, r.hotelName, r.rows.map((x) => [x.priceTotalInclTax, x.refundable, x.roomsLeft])], ['ok', 'GBP', 'London {City} "Road"', [[190.98, false, 4], [213.98, true, 9]]]);
+    assert.equal((await travelodge.fetchRates(t, stay, http(page({ arrivalDate: '2027-03-11' })))).status, 'unparseable');
+    assert.equal((await travelodge.fetchRates(t, stay, http(page({ rooms: [] })))).status, 'no_availability');
+    assert.equal((await travelodge.fetchRates(t, stay, http('<html></html>'))).status, 'unparseable');
+    assert.equal((await travelodge.fetchRates(t, stay, http('', 404))).status, 'engine_not_found');
+    assert.equal(travelodge.parseTarget('https://www.travelodge.co.uk/search/results'), null);
+});
+
+test('ihotelier: FIVE and Rove pages lead to their booking numbers, prices come in the hotel\'s own currency', async () => {
+    const codeOf = (u) => ihotelier.parseTarget(u)?.code;
+    assert.deepEqual(['https://palmjumeirah.fivehotelsandresorts.com/', 'https://www.rovehotels.com/en/hotels/rove-city-walk/', 'https://reservations.travelclick.com/98765?x=1', 'https://www.rovehotels.com/en/hotels/constructor/', 'https://www.rovehotels.com/en/offers', 'https://careers.fivehotelsandresorts.com/'].map(codeOf), ['103185', '114050', '98765', undefined, undefined, undefined]);
+    const product = (total, x = {}) => ({ productId: 'P', isAvailable: true, type: 'RACK', quantityRemaining: 3, nightlyRates: [{ date: '2027-03-10' }, { date: '2027-03-11' }], total: { amountBeforeTaxRoom: total - 20, taxAmountTotal: 20, amountAfterTaxRoom: total }, ...x });
+    const sent = []; const site = (code, products) => ({ httpDirect: { request: async (url, o) => { sent.push([url, JSON.parse(o.body)]);
+        return { status: 200, data: { hotelCode: Number(code), roomStays: [{ roomtypes: [{ roomName: 'Rover Room ', products }], rateplans: [{ rateplanId: 'P', ratePlanName: 'Flexible with Breakfast', cancellationPolicy: { cancellationDeadlines: [{ deadLineDate: '2027-03-09' }] } }] }] } }; } }, currency: 'USD' });
+    const ask = (code, products, s = {}, answered = code) => ihotelier.fetchRates({ code, host: 'reservations.travelclick.com' }, { ...stay, nights: 2, ...s }, site(answered, products));
+    const r = await ask('106961', [product(120), product(90, { isAvailable: false })]);
+    assert.deepEqual([r.status, r.currency, r.hotelName, r.rows.length], ['ok', 'AED', 'Rove Downtown Dubai', 1]); assert.match(r.bookingUrl, /106961\?datein=03\/10\/2027&dateout=03\/12\/2027.*currency=AED/);
+    assert.deepEqual([sent[0][1].currencyCode, sent[0][1].roomStay.startDate, sent[0][1].roomStay.guestCount.adults], ['AED', '2027-03-10', 2]);
+    assert.deepEqual([r.rows[0].roomName, r.rows[0].priceTotalInclTax, r.rows[0].priceBeforeTax, r.rows[0].taxesAndFees, r.rows[0].refundable, r.rows[0].mealPlan], ['Rover Room', 120, 100, 20, true, 'breakfast']);
+    assert.equal((await ask('114979', [product(120)])).currency, 'CHF');
+    assert.equal((await ask('106961', [product(120, { nightlyRates: [{ date: '2027-03-11' }] })])).status, 'unparseable'); // another stay
+    assert.equal((await ask('106961', [product(120)], {}, '103185')).status, 'unparseable'); // another hotel
+    assert.equal((await ask('106961', [])).status, 'no_availability');
+    assert.equal((await ask('106961', [], { childrenAges: [5] })).status, 'children_not_supported');
+    assert.equal((await ask('98765', [product(120)])).status, 'engine_unsupported'); // its currency is not known
 });

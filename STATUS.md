@@ -1,6 +1,25 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2026-12-29
 
+## 29 Dec, noon — Travelodge, Rove and FIVE added; Premier Inn and Jumeirah not (dev 0.1.98, nothing published)
+- Owner's rule, 29 Dec 12:29 Dubai: Chrome is the last option, after trying to get the price from the brand's site in a lighter way. Its extra cost is accepted (12:23 and 12:29 Dubai).
+
+| Site | How it is read | Hotel stays | Priced | Check against the site's page | Compute per 1,000 stays |
+|---|---|---|---|---|---|
+| Travelodge | the hotel page, plain request | 55 (Manchester, 2 dates) | 55 | 3 pages: 20 of 29 prices visible, the other 9 belong to the second bed option, which the page shows after a click | $0.31 |
+| Rove (10 hotels), FIVE (4) | open data address of their booking page, plain request | 28 (2 dates) | 28 | 5 pages: all 58 nightly prices shown on 4 AED pages are in our rows, lowest price equal on each; FIVE Zurich total equal (482 CHF) | $0.26 |
+
+- Rove and FIVE were first built with Chrome ($1.13 per 1,000 stays, 28 of 28). The plain request gave the same 646 of 648 rows; the other 2 differ only in the number of rooms left. Chrome was dropped.
+- Their address with the hotel's details asks for a key (401). It is not used and no key is borrowed: names and currencies of the 14 hotels are kept in `src/engines/ihotelier.js`. Other iHotelier hotels stay unsupported, because the open answer does not name its currency. Rove Al Marjan Island has no booking number yet.
+- Premier Inn: the reader worked for one hotel, then the site answered 403 to the next page. Not switched on. The code is kept outside the actor in `/mnt/project-files/brand-direct/unused/`.
+- Jumeirah: the booking page with dates stayed on "One moment while we find the best rate" for 60 s and never asked for prices. Not supported.
+- Rotana: Google gives short addresses (`rotana.com/{hotel}`); 5 of the 6 Abu Dhabi hotels "without a number" had one and are matched now, only Al Maha Arjaan has none. The site itself refuses after 6 to 7 hotels in a run, at 3 s and at 10 s between pages, so Rotana stays partial (6 of 15 in Abu Dhabi).
+- Four Seasons again, 8 other hotels: 8 of 8 priced.
+- Rove is now searched hotel by hotel in chain mode (Google's list showed 2 of 10). Dubai by chain, 1024 MB, Google prices off: all 10 Rove and 3 FIVE hotels found and priced.
+- SiteMinder and Four Seasons stay on Chrome: their plain requests are refused.
+- Tests: 126 pass. Project spend about $6.1 of the $10 cap.
+- Next: Kempinski, Mandarin, Shangri-La, H World, then eZee; lighter way first, Chrome last. Before publishing: README rewrite, memory default, owner's OK.
+
 ## 29 Dec — first readers of the hotels' own sites (BUILT on dev 0.1.92, nothing published)
 - Google prices are off by default on this branch (`useGooglePrices: false`). Google is still used to find which hotels exist and their website address, no prices. A hotel without a price says why.
 - Four new or rebuilt readers, each checked on the site's own page for the same stay:
@@ -17,9 +36,7 @@ Updated: 2026-12-29
 - Compute cost per 1,000 stays: Four Seasons $2.25 (1024 MB, before the cache change, so probably less now), SiteMinder $1.65 (4096 MB), Rosewood and Aman $0.30.
 - `maxMemoryMbytes` is now 4096 (was 1024: larger memory asked for in earlier tests was silently cut to 1024). Before publishing decide the default: Chrome readers want 4096, the others do not need it.
 - Old SiteMinder mistakes fixed: price labelled with the requested currency instead of the hotel's; rates with 0 rooms left counted as bookable.
-- Whole city by chain, Abu Dhabi, 4 groups, Google prices off: 17 hotels, 8 priced (Rosewood 1 of 1, Four Seasons 1 of 1, Rotana 6 of 15). Rotana: 6 hotels have no booking number in our list yet, and the site refused one request, so 3 were left alone. Aman has no hotel there.
-- Tests: 124 pass.
-- Next: Rotana numbers and pace; then Premier Inn, Travelodge, Jumeirah, Rove and FIVE. Before publishing: README rewrite, memory default, owner's OK.
+- Whole city by chain, Abu Dhabi, 4 groups, Google prices off: 17 hotels, 8 priced (Rosewood 1 of 1, Four Seasons 1 of 1, Rotana 6 of 15). Rotana: see the correction above. Aman has no hotel there.
 - Project spend about $5.8 of the $10 cap.
 
 ## 29 Dec — prices from the brands' own sites, not Google (first test with the private probe)

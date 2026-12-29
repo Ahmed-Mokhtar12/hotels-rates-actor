@@ -5,8 +5,10 @@ import * as rotana from './engines/rotana.js';
 import * as rosewood from './engines/rosewood.js';
 import * as aman from './engines/aman.js';
 import * as fourseasons from './engines/fourseasons.js';
+import * as travelodge from './engines/travelodge.js';
+import * as ihotelier from './engines/ihotelier.js';
 
-export const SUPPORTED = { cloudbeds, siteminder, rotana, rosewood, aman, fourseasons };
+export const SUPPORTED = { cloudbeds, siteminder, rotana, rosewood, aman, fourseasons, travelodge, ihotelier };
 const OTHER = [['synxis', /be\.synxis\.com/i], ['dedge', /secure-hotel-booking\.com|availpro/i], ['ihotelier', /travelclick\.com|ihotelier/i], ['profitroom', /profitroom\.com/i],
     ['mews', /app\.mews\.com\/distributor|mews\.li/i], ['ezee', /ipms247\.com/i], ['mirai', /mirai\.com/i], ['simplotel', /simplotel/i], ['staah', /staah/i]];
 const CHAIN = /marriott\.com|hilton\.com|accor\.com|ihg\.com|hyatt\.com\/.*book|radissonhotels\.com|wyndhamhotels\.com|fourseasons\.com|kempinski\.com|jumeirah\.com\/.*book/i;
