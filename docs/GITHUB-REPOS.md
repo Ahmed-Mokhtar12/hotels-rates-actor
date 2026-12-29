@@ -47,8 +47,6 @@ Nothing of these is built in. They are not to be called from the Actor without a
 eZee addresses (`live.ipms247.com/booking/book-rooms-…`) of 2 hotels now lead to `letsbook.me/booking/…`. A plain request from Apify gets the page (200, on 15 Dec it was 403). It is an empty page that loads prices later, so a price has not been read yet. Runs: 2 probe runs, about $0.001.
 
 ## Next
-1. Licence requests. The owner said on 29 Dec to ask both, and to see the texts before anything is sent. Texts are ready, not sent.
-   - DirectBooker: only route is its Commercial Use Inquiry form. The form says commercial use is not offered today and that it registers interest, so a yes is uncertain.
-   - Accor: `accor.openapi.support@accor.com`, the address in the terms of service of developer.accor.com. Use in production needs a contract with Accor.
+1. Licence requests: dropped. On 29 Dec the owner decided to continue without Accor and DirectBooker. Nothing was sent to either, so neither channel is used. If it comes up again: DirectBooker takes requests only through its form and says commercial use is not offered today; Accor's address is `accor.openapi.support@accor.com` and production use needs a contract.
 2. Try the open hotel lists on dev for Accor, IHG and Hyatt instead of Google's list.
 3. eZee reader on the new `letsbook.me` address (thread "Get prices from hotel brand websites").
