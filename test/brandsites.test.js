@@ -8,6 +8,9 @@ import { createBrowser } from '../src/browser.js';
 import { BlockedError } from '../src/http.js';
 import * as travelodge from '../src/engines/travelodge.js';
 import * as ihotelier from '../src/engines/ihotelier.js';
+import * as mandarin from '../src/engines/mandarin.js';
+import * as langham from '../src/engines/langham.js';
+import * as hworld from '../src/engines/hworld.js';
 import * as rosewood from '../src/engines/rosewood.js';
 import * as aman from '../src/engines/aman.js';
 import { freeCancel } from '../src/engines/rateterms.js';
@@ -169,4 +172,54 @@ test('ihotelier: FIVE and Rove pages lead to their booking numbers, prices come 
     assert.equal((await ask('106961', [])).status, 'no_availability');
     assert.equal((await ask('106961', [], { childrenAges: [5] })).status, 'children_not_supported');
     assert.equal((await ask('98765', [product(120)])).status, 'engine_unsupported'); // its currency is not known
+});
+
+test('mandarin, langham, h world: hotel pages lead to the hotel numbers, other pages to nothing', () => {
+    const is = (u) => { const t = targetFromUrl(u); return t && `${t.engine} ${t.code}`; };
+    assert.equal(is('https://www.mandarinoriental.com/en/riyadh/olaya?utm=1'), 'mandarin 30797');
+    assert.equal(is('https://www.mandarinoriental.com/en/reservation#/booking?hotelCode=508&adultGuestCount=2'), 'mandarin 508');
+    assert.equal(is('http://www.langhamhotels.com/en/the-langham/new-york/?htl=1'), 'langham 58742');
+    assert.equal(is('https://www.cordishotels.com/en/hong-kong/'), 'langham 27421');
+    assert.equal(is('https://hrewards.com/en/steigenberger-hotel-doha'), 'hworld 9010438');
+    assert.equal(is('https://www.steigenberger.com/hotels/alle-hotels/katar/doha/steigenberger-hotel-doha'), 'hworld 9010438');
+    for (const u of ['https://www.mandarinoriental.com/en/exceptional-homes/villa-o', 'https://www.langhamhotels.com/en/offers', 'https://hrewards.com/en/offers', 'https://hrewards.com/constructor', 'https://www.cordishotels.com/en/constructor/']) assert.equal(targetFromUrl(u), null, u);
+});
+
+const plain = (...answers) => { const sent = []; return { sent, httpDirect: { request: async (url, o) => { sent.push([url, JSON.parse(o.body)]); return { status: 200, data: answers[Math.min(sent.length, answers.length) - 1] }; } } }; };
+
+test('mandarin: total of the stay with taxes; another stay or hotel is not a price', async () => {
+    const night = (date) => ({ date, price: 100, taxes: 20, total: 120 });
+    const data = (x = {}, r = {}) => ({ currencyCode: 'SAR', roomStays: [{ propertyID: '30797', title: 'King', rates: [{ title: 'Best Available Rate', itemName: 'Best Available Rate - 26BAR1', total: 240, restrictionPolicy: 'Cancellation must be made one day prior to arrival', nightlyRates: [night('3/10/2027'), night('3/11/2027')], ...r }], ...x }] });
+    const ask = (d, s = {}) => mandarin.fetchRates({ code: '30797' }, { ...stay, nights: 2, ...s }, plain(d));
+    const r = await ask(data()); const row = r.rows[0];
+    assert.deepEqual([r.status, r.currency, r.hotelName], ['ok', 'SAR', 'Mandarin Oriental Al Faisaliah, Riyadh']);
+    assert.deepEqual([row.ratePlan, row.priceTotalInclTax, row.priceBeforeTax, row.taxesAndFees, row.refundable, row.memberRate], ['Best Available Rate', 240, 200, 40, true, false]);
+    assert.equal((await ask(data({}, { nightlyRates: [night('3/11/2027'), night('3/12/2027')] }))).status, 'unparseable');
+    assert.equal((await ask(data({ propertyID: '508' }))).status, 'unparseable');
+    assert.equal((await ask({ currencyCode: 'SAR', roomStays: [] })).status, 'no_availability');
+    assert.equal((await ask({ countStays: 0, roomStays: null })).status, 'no_availability');
+    assert.equal((await ask({ error: 'x' })).status, 'unparseable');
+    assert.equal((await ask(data(), { childrenAges: [4] })).status, 'children_not_supported');
+});
+
+test('langham: point prices are skipped and member rates are marked', async () => {
+    const rate = (code, total, date = '2027-03-10') => ({ code, amounts: { afterTaxTotal: total, beforeTaxTotal: total / 1.2, taxAndFeeTotal: total - total / 1.2 }, dailyCharges: [{ date }, { date: '2027-03-11' }], cancelPolicies: [{ description: 'Non-refundable' }] });
+    const data = (...rates) => ({ data: { availability: { currency: 'GBP', rates: [{ code: 'A', name: 'It has to be Brilliant: Flexible Rate Offer' }, { code: 'M', name: 'Brilliant Member Rate - Flexible Rate' }, { code: 'P', name: 'Points' }], roomRates: rates.length ? [{ room: { name: 'Classic Twin', remainingCount: 2 }, rates }] : [] } } });
+    const ask = (d) => langham.fetchRates({ code: '27406' }, { ...stay, nights: 2 }, plain(d));
+    const r = await ask(data(rate('A', 1200), rate('M', 1100), rate('P', 0)));
+    assert.deepEqual([r.status, r.currency, r.hotelName], ['ok', 'GBP', 'The Langham, London']);
+    assert.deepEqual(r.rows.map((x) => [x.priceTotalInclTax, x.memberRate, x.refundable, x.roomsLeft]), [[1200, false, false, 2], [1100, true, false, 2]]);
+    assert.equal((await ask(data(rate('A', 1200, '2027-03-11')))).status, 'unparseable');
+    assert.equal((await ask(data())).status, 'no_availability');
+});
+
+test('h world: nightly averages become the stay total, and the room list counts as member price only', async () => {
+    const rooms = [{ typeCode: 'JS', typeSaleName: 'Junior Suite', available: true, min_amnt_with_tax: 300, currencyCode: 'EUR' }, { typeCode: 'SUD', typeSaleName: 'Superior', available: true, min_amnt_with_tax: 174.84, currencyCode: 'EUR' }, { typeCode: 'X', available: false, min_amnt_with_tax: 10, currencyCode: 'EUR' }];
+    const rates = [{ name: 'Non-Flex', avg_amnt_with_tax: 184.04, currencyCode: 'EUR', mealPlan: '', isMemberRate: false, cancellationPolicy: { cancellationPolicyCode: 'CNOP90PCT' } }, { name: 'H Rewards Flex', avg_amnt_with_tax: 207.05, currencyCode: 'EUR', mealPlan: 'BF', isMemberRate: true, cancellationPolicy: { cancellationPolicyCode: 'C06PMP1N' } }];
+    const site = plain(rooms, rates); const r = await hworld.fetchRates({ code: '9005771' }, { ...stay, nights: 2 }, site);
+    assert.equal(site.sent[1][1].roomTypeCode, 'SUD');
+    assert.deepEqual([r.status, r.currency], ['ok', 'EUR']);
+    assert.deepEqual(r.rows.map((x) => [x.roomName, x.priceTotalInclTax, x.memberRate, x.refundable, x.mealPlan]), [['Superior', 368.08, false, false, null], ['Superior', 414.1, true, true, 'breakfast'], ['Junior Suite', 600, true, null, null]]);
+    assert.equal((await hworld.fetchRates({ code: '9005771' }, { ...stay, nights: 2 }, plain([]))).status, 'no_availability');
+    assert.equal((await hworld.fetchRates({ code: '9005771' }, { ...stay, nights: 2 }, plain(rooms, []))).status, 'unparseable');
 });
