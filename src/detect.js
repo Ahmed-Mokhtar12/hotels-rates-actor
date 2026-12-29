@@ -11,8 +11,9 @@ import * as mandarin from './engines/mandarin.js';
 import * as langham from './engines/langham.js';
 import * as hworld from './engines/hworld.js';
 import * as bestwestern from './engines/bestwestern.js';
+import * as webhotelier from './engines/webhotelier.js';
 
-export const SUPPORTED = { cloudbeds, siteminder, rotana, rosewood, aman, fourseasons, travelodge, ihotelier, mandarin, langham, hworld, bestwestern };
+export const SUPPORTED = { cloudbeds, siteminder, rotana, rosewood, aman, fourseasons, travelodge, ihotelier, mandarin, langham, hworld, bestwestern, webhotelier };
 const OTHER = [['synxis', /be\.synxis\.com/i], ['dedge', /secure-hotel-booking\.com|availpro/i], ['ihotelier', /travelclick\.com|ihotelier/i], ['profitroom', /profitroom\.com/i],
     ['mews', /app\.mews\.com\/distributor|mews\.li/i], ['ezee', /ipms247\.com/i], ['mirai', /mirai\.com/i], ['simplotel', /simplotel/i], ['staah', /staah/i]];
 const CHAIN = /marriott\.com|hilton\.com|accor\.com|ihg\.com|hyatt\.com\/.*book|radissonhotels\.com|wyndhamhotels\.com|fourseasons\.com|kempinski\.com|jumeirah\.com\/.*book/i;
@@ -23,7 +24,12 @@ export function targetFromUrl(url) {
 }
 export function scanHtml(html) {
     const urls = html.match(/https?:\/\/[^"'\s<>\\]+/g) || [];
-    for (const u of urls) { const t = targetFromUrl(u.replace(/&amp;/g, '&')); if (t) return { target: t }; }
+    const found = new Map();
+    for (const t of urls.map((u) => targetFromUrl(u.replace(/&amp;|&#0?38;/g, '&')))) if (t && !found.has(`${t.engine}:${t.code}`)) found.set(`${t.engine}:${t.code}`, t);
+    const targets = [...found.values()];
+    // A group's page with the booking links of several hotels: which one is meant is not clear, so no price rather than another hotel's
+    if (targets.length && targets.every((t) => t.engine === targets[0].engine) && targets.length > 1) return { unsupported: `${targets[0].engine}, several hotels on one page` };
+    if (targets.length) return { target: targets[0] };
     for (const [name, re] of OTHER) if (re.test(html)) return { unsupported: name };
     if (CHAIN.test(html)) return { unsupported: 'chain_own' };
     return {};

@@ -171,14 +171,14 @@ async function findHotel(hotelKey, ask) {
 
 // The hotel's own booking engine. An engine that answers with a challenge is not asked again in this run.
 const engineOff = new Set(); const siteInfo = new Map();
-function refused(engine) {
+function refused(engine, why) {
     const { oneSite, site } = SUPPORTED[engine]; if (!oneSite || engineOff.has(engine)) return;
-    engineOff.add(engine); log.info(`${site} refused a request: it is left alone for the rest of the run.`);
+    engineOff.add(engine); log.info(`${site} refused a request${why ? ` (${why})` : ''}: it is left alone for the rest of the run.`);
 }
 async function ownEngine(target, sum, base, hotelName, ages = childrenAges) {
     sum.engine = target.engine; sum.engineId = target.code;
     if (engineOff.has(target.engine)) { sum.directStatus = 'blocked'; return { rows: [] }; }
-    let res; try { res = await SUPPORTED[target.engine].fetchRates(target, { checkIn: day().checkIn, checkOut: day().checkOut, today: state.today, nights, adults, childrenAges: ages }, { http, httpDirect, browser, currency }); } catch (e) { if (e instanceof BlockedError) refused(target.engine); throw e; }
+    let res; try { res = await SUPPORTED[target.engine].fetchRates(target, { checkIn: day().checkIn, checkOut: day().checkOut, today: state.today, nights, adults, childrenAges: ages }, { http, httpDirect, browser, currency }); } catch (e) { if (e instanceof BlockedError) refused(target.engine, e.message); throw e; }
     if (res.status === 'blocked') refused(target.engine);
     sum.directStatus = res.status;
     const fx = res.currency && res.currency.toUpperCase() !== currency.toUpperCase() && res.rows.length ? await fxRate(res.currency, currency).catch((e) => { log.warning(e.message); return null; }) : null;
@@ -194,10 +194,11 @@ async function ownEngine(target, sum, base, hotelName, ages = childrenAges) {
 const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return null; } };
 
 // The hotel's own website, found through its name or its chain. Without prices from Google this is the only source next to the chain API.
-async function ownSite(sum, base, name, ages = childrenAges) {
+async function ownSite(sum, base, name, ages = childrenAges, bookingLink = null) {
     if (!sum.website) { sum.directStatus = 'no_website'; return []; }
     try {
-        let info = siteInfo.get(sum.website) || { target: targetFromUrl(sum.website) };
+        // The hotel's own booking link, when Google's page of the hotel has it, names the booking page without a search on the website
+        let info = siteInfo.get(sum.website) || { target: targetFromUrl(sum.website) || targetFromUrl(bookingLink) };
         // An independent hotel can use a booking engine this Actor reads: look for its link on the hotel's page. Chain sites have their own.
         if (!info.target && !info.unsupported && !info.none) info = !useGooglePrices && !chainOf(name) && !chainOfSite(sum.website) ? { none: true, ...await detect(sum.website, { http }) } : { none: true };
         siteInfo.set(sum.website, info);
@@ -287,7 +288,7 @@ async function processHotel(raw) {
                     // A typed name, or an address without a readable booking page: the website Google lists for the hotel
                     if (sum.googleStatus === 'not_used' && !/^(blocked|sold_out|no_availability|min_stay|max_stay|children_not_supported|not_on_sale)$/.test(sum.directStatus)) {
                         const listed = { ...sum, website: isUrl ? (p.website && p.website !== inputStr ? p.website : null) : p.website };
-                        if (!isUrl || listed.website) { out.push(...await ownSite(listed, { ...base, hotelName: sum.googleEntityName }, sum.googleEntityName)); Object.assign(sum, listed, { website: sum.website || listed.website }); }
+                        if (!isUrl || listed.website) { out.push(...await ownSite(listed, { ...base, hotelName: sum.googleEntityName }, sum.googleEntityName, childrenAges, p.officialUrl)); Object.assign(sum, listed, { website: sum.website || listed.website }); }
                     }
                 }
             }

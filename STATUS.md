@@ -1,6 +1,24 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2026-12-29
 
+## 29 Dec, evening — independent hotels: WebHotelier added; Shangri-La and Mirai refuse (dev 0.1.108, nothing published)
+- Sample: 146 independent hotels in 12 cities, 80 have an official booking link on Google. That link names the booking system.
+
+| System | Hotels of the 80 | Result |
+|---|---|---|
+| WebHotelier (`reserve-online.net`; Greece, Italy) | 4 | Added, by Chrome: a plain request is refused (403), the page itself is allowed by robots.txt. 40 stays, all read: 34 priced, 6 without a bookable rate. The one of those 6 opened by hand asks for 3 nights (now reported as `min_stay`). 8 pages: 86 of 86 prices equal, in the hotel's own currency. About $1 per 1,000 stays of compute |
+| Mirai (`reservation.mirai.com`; Spain, Portugal, Gulf) | 8 | Off. Plain request refused (403). In Chrome 13 of the first 14 stays of one run gave prices, then the site refused. Not tried again. Reader kept outside the actor in `/mnt/project-files/brand-direct/unused/` |
+| iHotelier / TravelClick | 5 | Off. Prices are open, but the address that names the hotel's currency refuses (403), and a price without a sure currency is not given |
+| SynXis, D-EDGE, backhotelengine, hopenapi, WitBooking, RateGain | about half | Closed by robots.txt or refused |
+| SiteMinder | 1 | Reader existed; now also understands the older `thebookingbutton.com` links (1 hotel, 2 of 2 stays) |
+
+- Shangri-La: the reader was written, the site opened for the first hotel and answered 403 for the second. Stopped, removed.
+- A hotel's own booking link, when Google's page has it, now leads straight to the right reader. No price is taken from Google.
+- A page that links to the booking pages of several hotels gives no price instead of a guess.
+- Readable now: 5 of the 80 independent hotels (6%). The rest needs the paid service or stays without a price.
+- Tests: 136 pass. Project spend about $6.7 of the $10 cap.
+- Next: directrate for the big groups after its written answer; owner's word on trying Mirai once more at a slower pace. Before publishing: README rewrite, memory default, owner's OK.
+
 ## 29 Dec, afternoon — Mandarin Oriental, Langham, H World and Best Western added; Accor and IHG refuse (dev 0.1.101, nothing published)
 - Owner, 14:17 Dubai, on the four ways competitors work: "lets do same like them". Reading agreed with the coordinator: ask the data address behind the hotel page wherever the site allows it, directrate for the groups that refuse. It does not lift the rule against getting past bot protection, bring Google prices back, or approve a payment.
 - Owner's card answer, 14:32 Dubai: try the open data addresses of Accor and Best Western although robots.txt closes their booking pages; plain request, stop at the first refusal.

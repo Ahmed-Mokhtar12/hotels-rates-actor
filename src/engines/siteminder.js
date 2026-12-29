@@ -6,7 +6,7 @@ export const id = 'siteminder';
 export const site = 'direct-book.com';
 export const oneSite = true;
 export function parseTarget(url) {
-    const m = String(url).match(/direct-book\.com\/properties\/([\w-]+)/i);
+    const m = String(url).match(/(?:direct-book|app\.thebookingbutton)\.com\/(?:api\/)?properties\/([\w-]+)/i);
     return m ? { engine: id, code: m[1], url: `https://direct-book.com/properties/${m[1]}` } : null;
 }
 const r2 = (x) => Math.round(x * 100) / 100;
