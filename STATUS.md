@@ -10,7 +10,7 @@ Updated: 2026-12-29
 | Mandarin Oriental (50 hotels) | room search of the booking page | 24 | 23, 1 sold out | 4 pages, 65 of 65 prices shown are in our rows | $0.41 |
 | Langham, Cordis (31) | room search of the booking page | 22 | 22 | 4 pages, 114 of 114 | $0.60 |
 | H World: Steigenberger, IntercityHotel, Jaz, Maxx, Zleep (101) | room list + rates of the cheapest room | 24 | 24 | 2 pages, 20 of 20 | $0.46 |
-| Best Western group | data address of the booking page | 58 (London, Riyadh, New York, Miami) | 44; 10 use their own website, 2 no room, 1 closed, 1 without a website on Google | 12 London hotels beside Google's official price: 10 equal, 2 differ because Google links to another booking system there | $0.35 to 0.39 |
+| Best Western group | data address of the booking page | 58 (London, Riyadh, New York, Miami) | 44; 9 use their own website, 3 no room, 1 closed, 1 without a website on Google | 12 London hotels beside Google's official price: 10 equal, 2 differ because Google links to another booking system there | $0.35 to 0.39 |
 
 - All four are plain requests, no refusal in any run, no key.
 - H World: the room list shows the member price only, so only the cheapest room has a public price next to it; other rooms are rows with `memberRate: true`.
