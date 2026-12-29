@@ -12,5 +12,5 @@
   "dockerfile": "../Dockerfile",
   "output": "./output_schema.json",
   "minMemoryMbytes": 512,
-  "maxMemoryMbytes": 1024
+  "maxMemoryMbytes": 4096
 }

@@ -1,7 +1,28 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2026-12-29
 
-## 29 Dec — prices from the brands' own sites, not Google (TESTED with the private probe only; nothing in the dev or public Actor)
+## 29 Dec — first readers of the hotels' own sites (BUILT on dev 0.1.92, nothing published)
+- Google prices are off by default on this branch (`useGooglePrices: false`). Google is still used to find which hotels exist and their website address, no prices. A hotel without a price says why.
+- Four new or rebuilt readers, each checked on the site's own page for the same stay:
+
+| Site | How it is read | Hotel stays | Priced | Rest | Page prices found in our rows |
+|---|---|---|---|---|---|
+| Rosewood, Aman | plain data request | 28 | 25 | 3 without rooms, seen on the hotel's page | Rosewood 68 of 68 on 4 pages, Aman 3 of 3 lowest prices |
+| Four Seasons | own page in Chrome | 20 | 20 | - | 123 of 123 on 5 pages |
+| SiteMinder (direct-book.com, independent hotels) | own page in Chrome | 20 | 16 | 4 empty; 3 of them checked, page says "sold out" | 86 of 86 on 5 pages |
+
+- No refusals in these runs. Plain requests do not work at two of them: direct-book.com answers with an automatic browser check and Four Seasons with 403. An ordinary Chrome gets the page at the first answer. No proxy, disguise or solving. If a site refuses Chrome, the run leaves it alone.
+- Four Seasons: some hotels show the total with all tax (London), others say tax comes at checkout (Dubai, Paris, Chicago, Doha). The second kind is given as `priceBeforeTax`, `lowestDirectBasis: beforeTax`.
+- Why pages stopped or were slow: Apify limits the processor after the first seconds (measured: 1/8 core at 1024 MB, 1/2 core at 4096 MB). Two windows at once at 1024 MB never finished. Now one window at a time and Chrome's cache is kept between pages: SiteMinder page 27-34 s at 1024 MB, 4-6 s at 4096 MB.
+- Compute cost per 1,000 stays: Four Seasons $2.25 (1024 MB, before the cache change, so probably less now), SiteMinder $1.65 (4096 MB), Rosewood and Aman $0.30.
+- `maxMemoryMbytes` is now 4096 (was 1024: larger memory asked for in earlier tests was silently cut to 1024). Before publishing decide the default: Chrome readers want 4096, the others do not need it.
+- Old SiteMinder mistakes fixed: price labelled with the requested currency instead of the hotel's; rates with 0 rooms left counted as bookable.
+- Whole city by chain, Abu Dhabi, 4 groups, Google prices off: 17 hotels, 8 priced (Rosewood 1 of 1, Four Seasons 1 of 1, Rotana 6 of 15). Rotana: 6 hotels have no booking number in our list yet, and the site refused one request, so 3 were left alone. Aman has no hotel there.
+- Tests: 124 pass.
+- Next: Rotana numbers and pace; then Premier Inn, Travelodge, Jumeirah, Rove and FIVE. Before publishing: README rewrite, memory default, owner's OK.
+- Project spend about $5.8 of the $10 cap.
+
+## 29 Dec — prices from the brands' own sites, not Google (first test with the private probe)
 - Owner's order: prices must come from the hotels' brand websites, not from Google.
 - An ordinary Chrome on Apify's own address opens most brand booking pages and shows dated prices. The 15 Dec result (17 of 30 refuse) came from plain HTTP through shared proxies.
 - Of 2,578 chain hotels seen in our runs: 15% on sites that show prices and whose robots.txt does not close the page, 37% on sites that close the booking page to robots, 43% on sites that refuse us, 4% not settled.

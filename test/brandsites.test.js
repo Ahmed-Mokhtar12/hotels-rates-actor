@@ -2,6 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import * as fourseasons from '../src/engines/fourseasons.js';
+import * as siteminder from '../src/engines/siteminder.js';
+import { createBrowser } from '../src/browser.js';
+import { BlockedError } from '../src/http.js';
 import * as rosewood from '../src/engines/rosewood.js';
 import * as aman from '../src/engines/aman.js';
 import { freeCancel } from '../src/engines/rateterms.js';
@@ -53,6 +57,65 @@ test('aman: total of the whole stay with service charge and taxes', async () => 
     const r = await aman.fetchRates({ code: 'aman-new-york' }, stay, net);
     assert.deepEqual([r.status, r.hotelName, r.rows[0].roomName, r.rows[0].priceTotalInclTax], ['ok', 'Aman New York', 'Deluxe Suite 56th Street', 6102.76]);
     assert.equal((await aman.fetchRates({ code: 'amangiri' }, stay, answer(200, []))).status, 'no_availability'); assert.match(answer.url, /from=03%2F10%2F2027&to=03%2F12%2F2027&adults=2/);
+});
+
+const usd = (n, x) => ({ amount: { withDecimal: String(n) }, currency: 'USD', usdAmount: n, ...x });
+const fsPage = (over = {}, offer = {}) => ({ hotelOptions: [{ propertyName: 'London at Park Lane', allInPricing: true, searchResults: [{ roomCategories: [{ roomCustTypes: [{ name: 'Superior Room', bedCustTypes: [{ description: 'One king bed', offers: [
+    { title: 'Room Rate', cancellationBy: '2027-03-09T15:00:00+00:00', totalPriceIncludingTaxesFees: usd(3600), priceExcludingTaxesFees: { amount: { withDecimal: '1000' }, currency: 'GBP', usdAmount: 1250 }, ...offer }] }] }] }] }], ...over }] });
+const chrome = (answers, status = 200) => ({ browser: { read: async (url) => { chrome.urls.push(url); return { status, answers: typeof answers === 'function' ? answers(url) : answers }; } }, currency: 'USD' });
+chrome.urls = [];
+
+test('four seasons: hotel currency, tax words of the site, and the dates the page asked for', async () => {
+    const asked = { sent: '{"checkInDate":"2027-03-10","checkOutDate":"2027-03-12"}' };
+    const r = await fourseasons.fetchRates({ code: 'london' }, stay, chrome({ asked, offers: { data: fsPage() } }));
+    assert.deepEqual([r.status, r.hotelName, r.currency, r.rows[0].priceTotalInclTax, r.rows[0].priceBeforeTax, r.rows[0].refundable], ['ok', 'Four Seasons London at Park Lane', 'GBP', 2880, null, true]);
+    const net = fourseasons.parseOffers(fsPage({ allInPricing: false }, { priceExcludingTaxesFees: usd(1700) }), stay)[0];
+    assert.deepEqual([net.priceTotalInclTax, net.priceBeforeTax, net.currency], [null, 3600, 'USD']); // tax comes at checkout: never shown as a total with tax
+    assert.equal(fourseasons.parseOffers(fsPage({}, { title: 'Residents Rate' }), stay)[0].priceCondition, 'condition_unknown');
+    const other = { sent: '{"checkInDate":"2027-03-11","checkOutDate":"2027-03-13"}' };
+    assert.equal((await fourseasons.fetchRates({ code: 'london' }, stay, chrome({ asked: other, offers: { data: fsPage() } }))).status, 'unparseable');
+    assert.equal((await fourseasons.fetchRates({ code: 'london' }, stay, chrome({}))).status, 'unparseable');
+    assert.equal((await fourseasons.fetchRates({ code: 'london' }, stay, chrome({ asked, offers: { data: fsPage({ searchResults: [] }) } }))).status, 'no_availability');
+    assert.equal(fourseasons.parseTarget('https://www.fourseasons.com/find_a_hotel_or_resort/'), null);
+    assert.equal(fourseasons.parseTarget('https://www.fourseasons.com/dubaijb/accommodations/').code, 'dubaijb');
+});
+
+const quote = (amount, net, gross, x = {}) => ({ roomRateId: '7', available: 3, errors: [], price: { amount, tax: gross - net }, summary: { price: { amount, net, gross } }, ...x });
+const smPage = (from, quotes) => (url) => {
+    const u = new URL(url); const v = { currencyFrom: from, currencyTo: u.searchParams.get('currency'), checkInDate: u.searchParams.get('checkInDate'), checkOutDate: u.searchParams.get('checkOutDate'), adults: 2 };
+    return { settings: { data: { data: { settings: { name: 'Modern Hotel' } } } }, roomTypes: { data: { data: { roomTypes: [{ uuid: '1', name: 'King ', rates: [{ uuid: '7', name: 'Flexible', breakfastIncluded: true }] }] } } },
+        quotes: { url: `https://direct-book.com/api/graphql?operationName=quoteSets&variables=${encodeURIComponent(JSON.stringify(v))}`, data: { data: { quoteSets: [{ roomTypeId: '1', quotes }] } } } };
+};
+
+test('siteminder: asks again in the hotel\'s own currency and skips rates that are gone', async () => {
+    chrome.urls = [];
+    const r = await siteminder.fetchRates({ code: 'aed-hotel', url: 'https://direct-book.com/properties/aed-hotel' }, stay, chrome(smPage('AED', [quote(382, 311.84, 382), quote(200, 160, 200, { available: 0 })])));
+    assert.deepEqual([r.status, r.currency, r.rows.length, chrome.urls.length], ['ok', 'AED', 1, 2]); assert.match(chrome.urls[1], /currency=AED/);
+    assert.deepEqual([r.rows[0].roomName, r.rows[0].ratePlan, r.rows[0].priceTotalInclTax, r.rows[0].taxesAndFees, r.rows[0].mealPlan], ['King', 'Flexible', 382, 70.16, 'breakfast']);
+    const onTop = await siteminder.fetchRates({ code: 'usd-hotel', url: 'https://direct-book.com/properties/usd-hotel' }, stay, chrome(smPage('USD', [quote(100, 100, 112)])));
+    assert.deepEqual([onTop.rows[0].priceBeforeTax, onTop.rows[0].priceTotalInclTax], [100, 112]);
+    const gone = await siteminder.fetchRates({ code: 'usd-hotel', url: 'https://direct-book.com/properties/usd-hotel' }, stay, chrome(smPage('USD', [quote(100, 100, 112, { available: 0 })])));
+    assert.equal(gone.status, 'no_availability');
+    assert.equal((await siteminder.fetchRates({ code: 'x', url: 'https://direct-book.com/properties/x' }, stay, chrome({}))).status, 'unparseable');
+});
+
+test('chrome: one page at a time, a refusal ends the visit, a page without prices ends after the time limit', async () => {
+    let now = 0; let most = 0; let closed = 0; let opened = 0; let contexts = 0;
+    const launch = (main, calls) => async () => ({ close: async () => { closed++; }, newContext: async () => { contexts++; return { newPage: async () => {
+        now++; opened++; most = Math.max(most, now); let on;
+        return { on: (_, f) => { on = f; }, close: async () => { now--; }, url: () => 'https://hotel.example/', title: async () => 'Hotel', goto: async () => {
+            for (const [url, status, data] of calls) await on({ status: () => status, json: async () => data, request: () => ({ url: () => url, method: () => 'GET', resourceType: () => 'fetch', postData: () => null }) });
+            return { status: () => main };
+        } };
+    } }; } });
+    const wants = { wants: { prices: (u) => u.endsWith('/prices') }, timeoutMs: 40 };
+    const good = createBrowser({ minDelayMs: 0, launch: launch(200, [['https://hotel.example/prices', 200, { a: 1 }]]) });
+    const all = await Promise.all([1, 2, 3].map(() => good.read('https://hotel.example/', wants)));
+    assert.deepEqual([all[2].answers.prices.data.a, most, now, good.visits, contexts], [1, 1, 0, 3, 1]); await good.close(); assert.equal(closed, 1);
+    opened = 0;
+    for (const b of [createBrowser({ minDelayMs: 0, launch: launch(403, []) }), createBrowser({ minDelayMs: 0, launch: launch(200, [['https://hotel.example/prices', 429, null]]) })]) await assert.rejects(b.read('https://hotel.example/', wants), (e) => e instanceof BlockedError);
+    assert.equal(opened, 2); assert.equal(now, 0); // each refusal was one visit, no second try
+    const empty = await createBrowser({ minDelayMs: 0, launch: launch(200, []) }).read('https://hotel.example/', wants); assert.deepEqual(empty.answers, {});
 });
 
 test('free cancellation is read from the words of the hotel', () => {

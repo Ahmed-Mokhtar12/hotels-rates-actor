@@ -5,30 +5,39 @@ import { BlockedError } from './http.js';
 import { createPacer } from './reliability.js';
 
 const REFUSED = new Set([401, 403, 405, 429, 430]);
-const HEAVY = new Set(['image', 'font', 'media']);
-const ADS = /doubleclick|googletagmanager|google-analytics|googleadservices|facebook|snapchat|pinterest|demdex|qualtrics|tiktok|hotjar|clarity\.ms|adsrvr|bing\.com|criteo|optimizely/i;
+// Not needed for a price: pictures, and the hosts of adverts and visitor statistics. Set on Chrome itself, because request interception switches its cache off.
+const ADS = ['*.doubleclick.net', '*.googletagmanager.com', '*.google-analytics.com', '*.googleadservices.com', '*.googlesyndication.com', '*.facebook.net', '*.facebook.com', '*.snapchat.com', '*.pinterest.com', '*.pinimg.com', '*.demdex.net', '*.qualtrics.com', '*.tiktok.com', '*.hotjar.com', '*.clarity.ms', '*.adsrvr.org', '*.bing.com', '*.criteo.com', '*.optimizely.com'];
+const ARGS = ['--blink-settings=imagesEnabled=false', `--host-resolver-rules=${ADS.map((h) => `MAP ${h} ~NOTFOUND`).join(', ')}`];
 
-export function createBrowser({ maxPages = 2, minDelayMs = 3000, launch = null } = {}) {
-    let starting = null; let open = 0; const waiting = []; const pacer = createPacer(minDelayMs); let visits = 0;
+const sameSite = (a, b) => { const base = (u) => new URL(u).hostname.split('.').slice(-2).join('.'); try { return base(a) === base(b); } catch { return false; } };
+
+// The answer, or `other` when it takes longer than ms or fails
+const within = async (promise, ms, other) => { let t; try { return await Promise.race([promise, new Promise((r) => { t = setTimeout(r, ms, other); })]); } catch { return other; } finally { clearTimeout(t); } };
+
+export function createBrowser({ maxPages = 1, minDelayMs = 3000, launch = null } = {}) {
+    let starting = null; let shared = null; let open = 0; const waiting = []; const pacer = createPacer(minDelayMs); let visits = 0;
     const start = () => (starting ||= (async () => {
         if (launch) return launch();
         const { chromium } = await import('playwright');
-        return chromium.launch({ channel: 'chrome', headless: false });
+        return chromium.launch({ channel: 'chrome', headless: false, args: ARGS });
     })().catch((e) => { starting = null; throw new Error(`Chrome did not start: ${e.message.split('\n')[0]}`); }));
     const enter = async () => { if (open >= maxPages) await new Promise((r) => waiting.push(r)); else open++; };
+    const stop = async () => { const b = await starting?.catch(() => null); starting = null; shared = null; if (b) await within(b.close(), 8000, null); };
     const exit = () => { const next = waiting.shift(); if (next) next(); else open--; };
 
     // wants: name → test(url, method) of the answers to keep. Returns { status, url, answers: { name: { url, sent, data } } } as soon as all of `need` are there, or what came until timeoutMs.
     async function read(url, { wants, need = Object.keys(wants), timeoutMs = 45000 }) {
-        await enter(); let context = null;
+        await enter(); let page = null; let timer = null;
         try {
             await pacer.wait(new URL(url).host); visits++;
             const browser = await start(); const t0 = Date.now();
-            context = await browser.newContext({ locale: 'en-US', viewport: { width: 1366, height: 900 } });
-            await context.route('**/*', (r) => (HEAVY.has(r.request().resourceType()) || ADS.test(new URL(r.request().url()).hostname) ? r.abort() : r.continue()).catch(() => {}));
-            const page = await context.newPage(); const answers = {}; let refusal = null; let wake; const settled = new Promise((r) => { wake = r; });
+            // One visitor for the whole run, as a person would be: scripts already loaded are not loaded again
+            const context = await (shared ||= browser.newContext({ locale: 'en-US', viewport: { width: 1366, height: 900 } }));
+            page = await context.newPage(); const answers = {}; let refusal = null; let wake; const settled = new Promise((r) => { wake = r; });
+            const seen = []; // the page's own data calls, for the log when an answer is missing
             page.on('response', async (res) => {
-                const q = res.request(); const name = Object.keys(wants).find((k) => wants[k](q.url(), q.method())); if (!name) return;
+                const q = res.request(); if (/^(xhr|fetch|document)$/.test(q.resourceType()) && sameSite(q.url(), url)) seen.push(`${Math.round((Date.now() - t0) / 1000)}s ${res.status()} ${q.method()} ${q.url().replace(/^https:\/\/[^/]+/, '').replace(/(operationName=\w+).*/, '$1').slice(0, 70)}`);
+                const name = Object.keys(wants).find((k) => wants[k](q.url(), q.method())); if (!name) return;
                 if (REFUSED.has(res.status())) { refusal = res.status(); wake(); return; }
                 if (res.status() >= 400) return;
                 try { answers[name] = { url: q.url(), sent: q.postData(), data: await res.json() }; } catch { return; }
@@ -37,11 +46,12 @@ export function createBrowser({ maxPages = 2, minDelayMs = 3000, launch = null }
             const main = await page.goto(url, { waitUntil: 'commit', timeout: timeoutMs });
             const status = main?.status() || 0;
             if (REFUSED.has(status)) refusal = status;
-            if (!refusal && status < 400) await Promise.race([settled, new Promise((r) => { setTimeout(r, Math.max(0, timeoutMs - (Date.now() - t0))).unref?.(); })]);
+            if (!refusal && status < 400) await Promise.race([settled, new Promise((r) => { timer = setTimeout(r, Math.max(0, timeoutMs - (Date.now() - t0))); })]);
             if (refusal) throw new BlockedError(`${new URL(url).host} returned ${refusal}`, refusal);
             log.debug(`Chrome: ${new URL(url).host} ${status}, ${Object.keys(answers).join('+') || 'nothing'} in ${Date.now() - t0} ms`);
+            if (!need.every((k) => answers[k])) log.info(`${new URL(url).host}: no ${need.filter((k) => !answers[k]).join(' and ')} from the page (status ${status}, title "${(await within(page.title(), 2000, '')).slice(0, 80)}")`, { calls: seen.slice(-12).join(' | ') });
             return { status, url: page.url(), answers };
-        } finally { await context?.close().catch(() => {}); exit(); }
+        } finally { clearTimeout(timer); const t1 = Date.now(); if (page && await within(page.close(), 8000, 'stuck') === 'stuck') { log.info(`Chrome: a page did not close in ${Date.now() - t1} ms, starting Chrome again`); await stop(); } exit(); }
     }
-    return { read, get visits() { return visits; }, close: async () => { const b = await starting?.catch(() => null); starting = null; await b?.close().catch(() => {}); } };
+    return { read, get visits() { return visits; }, close: stop };
 }

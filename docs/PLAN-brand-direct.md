@@ -69,3 +69,7 @@ What to do with a hotel whose own site we cannot read: (a) brand sites plus dire
 Payment for directrate is asked separately, after its written answers and after the free sites work on dev.
 
 Answer, 29 Dec: paid service (directrate) instead of Google for hotels whose site refuses us. Cheaper reading through data calls: see COMPETITORS-brand-direct.md.
+
+## Progress, 29 Dec
+Built on dev: Rosewood, Aman (plain request), Four Seasons, SiteMinder (Chrome). All four pass the gate in point 4: numbers in STATUS.md. Cost: $0.30 per 1,000 stays without a browser, $1.65 to $2.25 with Chrome, so the 60% margin target ($1.28) holds only without a browser so far.
+Not passed yet: Rotana (6 of 15 in Abu Dhabi).
