@@ -1,7 +1,12 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2026-12-28
 
-## 28 Dec — speed (dev 0.1.82, for the release after the next one)
+## 29 Dec — groups with an everyday name (dev 0.1.84, NOT published yet)
+- FIVE in Dubai: chain mode found 3 hotels one evening and 1 of 3 the next morning, on builds 0.1.25 and 0.1.26 alike. Google's list for "FIVE hotel" changes from one search to the next. Now each hotel of FIVE and of Central Hotels is also searched by its own name. FIVE Dubai 3 of 3 on two dates, Zurich 1 of 1, Central 3 of 3, all priced.
+
+## 28 Dec — speed (PUBLISHED as public build 0.1.26 on 29 Dec, 08:46 Dubai, owner's OK; default memory now 1024 MB; dev 0.1.83)
+- Night checks before publishing: both ok. At 02:20 it was 5 of 6: Google showed only booking sites for JW Marriott Marquis Dubai at that moment (free row, right reason), its own price was there before and after.
+- After publishing: canary 6 of 6; 5 hotels on 6 dates 30 of 30 priced in 59 s, 30 charged once each, 0 blocks. Rollback: build 0.1.25 and memory 512.
 - Hotel lists: all dates in one queue. The first date of every hotel goes first, because it finds the hotel for the others. Each job carries its own date (`day()` in src/main.js, AsyncLocalStorage).
 - Page time depends on the proxy address: about a third of the 20 addresses always need 15 to 40 s, the others 1 to 4 s. A slow address is swapped for another; a blocked one still rests and is never replaced.
 - A late page (2.5 times the usual time, at least 5 s) is asked once more from an address that answered well before. At most 1.3 pages a second in all.

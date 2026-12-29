@@ -1,5 +1,8 @@
 # Changelog
 
+## Next
+- FIVE and Central Hotels: every hotel of the group is found, not only those on Google's first list.
+
 ## 0.1.26, 29 December 2026
 - Faster: all dates of a hotel list are read side by side. 5 hotels on 7 dates take about 75 seconds instead of 4 to 7 minutes; a big city takes about half the time.
 - A slow page is asked once more over another address.
