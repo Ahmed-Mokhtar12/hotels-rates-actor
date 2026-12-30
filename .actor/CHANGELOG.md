@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.31, 30 December 2026: prices from hotel websites
+## Next: prices from hotel websites (not published yet)
 - **Saved tasks and schedules give other results from this version on.** Without `useGooglePrices: true` there is no Google price and no gap; hotels of the six chains below cost $8 or $15 instead of $4 per 1,000, and `useChainApi: false` leaves them out.
 - The price now comes from the hotel's own website, not from Google. Google's prices, the booking sites and the parity gap are an option: `useGooglePrices`. **If you use the gap, turn it on in your saved input.**
 - Marriott, Hilton, Hyatt, IHG, Choice and Premier Inn come through a paid price service: $8 per 1,000 hotel-stays for 4 or more hotels of one chain on the same date, $15 for fewer, off with `useChainApi: false`. Marriott's public rate beside the member rate: `chainPublicRate`, $18.
