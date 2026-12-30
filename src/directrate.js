@@ -23,8 +23,10 @@ const CHAIN_HOST = { marriott: /(marriott|ritzcarlton)\.com$/, hilton: /hilton\.
 export function chainCodeFromUrl(chain, url) {
     if (!DR_CHAINS[chain] || !url) return null;
     let u; try { u = new URL(url); } catch { return null; }
-    const q = { radisson: /(?:^|\+|\s)h:([A-Z0-9]{5,10})/.exec(u.searchParams.get('cid') || ''), hilton: /-([A-Z0-9]{7})$/.exec(u.searchParams.get('SEO_id') || ''), bestwestern: /^(\d{5})$/.exec(u.searchParams.get('HotelCode') || '') }[chain];
-    if (q) return q[1];
+    const q = { radisson: /(?:^|\+|\s)h:([A-Z0-9]{5,10})/.exec(u.searchParams.get('cid') || ''), hilton: /-([A-Z0-9]{7})$/.exec(u.searchParams.get('SEO_id') || ''), bestwestern: /^(\d{5})$/.exec(u.searchParams.get('HotelCode') || ''),
+        // the address these two chains give Google carries the hotel's code as a campaign word
+        premierinn: /(^|\.)premierinn\.com$/.test(u.hostname) && /^GLBC_([A-Z0-9]{6})$/i.exec(u.searchParams.get('cid') || ''), melia: /(^|\.)melia\.com$/.test(u.hostname) && u.searchParams.get('utm_campaign') === 'google' && /^(\d{4,5})$/.exec(u.searchParams.get('utm_content') || '') }[chain];
+    if (q) return q[1].toUpperCase();
     if (!CHAIN_HOST[chain]?.test(u.hostname)) return null;
     const m = CODE_IN_URL[chain].exec(chain === 'wyndham' || chain === 'hyatt' ? u.pathname + u.search : u.pathname);
     return m ? m[1].toUpperCase() : null;
