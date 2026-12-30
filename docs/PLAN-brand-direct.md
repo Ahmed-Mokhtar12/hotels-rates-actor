@@ -88,3 +88,4 @@ Owner's rule, 29 Dec: try the lighter ways first, Chrome is the last option.
 | Independents on SynXis, D-EDGE, Mirai, GuestCentric (43 of 110) | the hotel's own consent, or a licensed supplier | needs the owner's OK before anybody is contacted |
 | Independents on small systems | one reader per system | 1 to 4 hotels of 110 each; only when a customer needs it |
 - 30 Dec: directrate on dev 0.1.128, five cities, 226 of 237 priced (95%), 208 of 218 without Radisson and Wyndham, which are left out after a second check; 109 of 113 comparable public prices with tax equal Google's official price. Details in STATUS.md.
+- 30 Dec, afternoon: big test in 12 cities, 777 of 828 stays priced for six chains, 240 of 250 public prices equal to the official one or explained by the member price; Melia left out. Release candidate dev 0.1.136, waits for the owner. Details in STATUS.md.

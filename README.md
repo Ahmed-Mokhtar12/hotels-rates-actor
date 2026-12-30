@@ -122,8 +122,8 @@ Prices are for the whole stay in one room.
 
 ## How accurate is it?
 
-- **Compared with the official price.** @@BIGTEST@@
-- **Chains that fail the check are left out.** Radisson and Wyndham did not pass it, so the Actor gives no price for them instead of a doubtful one.
+- **Compared with the official price.** On 30 December 2026 we asked for 828 hotel-stays of the six chains in 12 cities on 4 continents and got a price for 777; most of the others were sold out, closed or beyond that test's own limit. For 250 public prices we could look up what Google shows as the hotel's official price for the same stay: 222 were equal (within 1.5%), in 18 more Google showed the member price, which the Actor gives as `lowestMember`, 6 were within 5% and 4 were further off.
+- **Chains that fail the check are left out.** Radisson, Wyndham and Meliá did not pass it, so the Actor gives no price for them instead of a doubtful one.
 - **A member price is never shown as the public price.** Marriott comes with the member rate, marked as such, unless you ask for the public one.
 - **Right hotel or no price.** A name that fits several hotels gets a free row that asks which one. 54 names with a wrong city: none got a price. When the hotel code in an address belongs to one hotel and the name in it to another, you get a free row that says so.
 - **A price without a currency is not given.**

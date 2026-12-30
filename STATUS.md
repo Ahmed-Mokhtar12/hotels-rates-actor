@@ -1,6 +1,35 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2026-12-30
 
+## 30 Dec, 15:20 Dubai — big test of the chains and release candidate (dev 0.1.136, NOT published; waits for the owner's OK)
+Owner, 30 Dec 14:10 Dubai, "yes go ahead": big test, then publishing only after he has seen the result; about $15 per 1,000 for chains of the service, $18 with Marriott's public rate; letter to the developer of `boncross` only after he has read it.
+
+**Test.** 12 cities (London, Dubai, Orlando, New York, Jeddah, Paris, Toronto, Barcelona, Berlin, Istanbul, Singapore, Bangkok), two dates each between January and July 2027, two nights, seven chains, no price from Google in the output.
+
+| Chain | Priced | Public price with tax against Google's official one |
+|---|---|---|
+| Marriott | 191 of 200 | public rate 2 of 2 equal here, 14 of 14 on 30 Dec morning; the member rate is typically 2 to 5% lower |
+| IHG | 189 of 194 | 85 of 87 equal, 2 within 5% |
+| Hilton | 180 of 184 | 62 of 83 equal, in 18 Google shows the member price (ours gives both), 2 within 5%, 1 off |
+| Hyatt | 143 of 146 | 30 of 32 equal, 2 off by 6% |
+| Choice | 53 of 58 | 28 of 31 equal, 2 within 5%, 1 off by 19% (Coco Key Orlando, second date equal) |
+| Premier Inn | 21 of 46 | 15 of 15 equal; Middle East hotels are on another website the service does not read (14) |
+| **Six chains** | **777 of 828 (94%)** | **222 of 250 equal, 18 member price, 6 within 5%, 4 off** |
+| Melia | 50 of 52 | 9 of 27 equal: 7 of 7 too low in Paris and most of Barcelona (probably the city tax), no facility fee in New York, 27% above in Dubai. LEFT OUT |
+
+- Of the 51 without a price 23 were sold out, closed or had a minimum stay, 14 were Premier Inn Middle East, 9 were beyond the test's cap of 25 credits a run.
+- Bangkok has no comparison (Google answered 3 of its hotels when the count was made). Istanbul: Google shows booking sites only for 25 of 25 hotels, the hotels' own price exists only through us.
+- Raw data and the comparison script: project files `brand-direct/data/bigtest-30dec/`. Credits 372.5 of 1,000 used, project spend $8.2 of $10.
+
+**In the release:** brand prices first, Google only as an option (`useGooglePrices`); events `chain-stay` $0.015 (instead of `hotel-stay`) and `chain-public-rate` $0.003; the new input page (PR 7); README, listing, changelog; canary with one Hilton a day through the service.
+- Rules for the service (`src/paid.js`): 250 credits a run for paying accounts, 2 for free ones and only while more than 500 credits are left in the month. Never without a price for the event, never beyond the customer's maximum cost.
+- An independent critic read the candidate: no case of a charge without a price. Fixed after it: two addresses of one chain hotel were charged twice; one unsold hotel could stop the service for the whole run; public rates were bought beyond the budget; the credit cap started again after a restart; the service alarm could never fire; the release script now refuses to publish code before the new prices are in force.
+- Not fixed, known: answers of a date that were bought but not yet delivered are asked again after a crash.
+
+**To publish** (each step only after the owner's OK): he adds the secret `DIRECTRATE_API_KEY` to the public Actor, then `brand-direct/release/publish-brand.py` check, pricing, code, listing, canary, then a smoke test. Apify may ask for 14 days' notice for the new events when there are paying users; the script waits for that. Saved tasks change: no Google price or gap without `useGooglePrices: true`, and $15 instead of $4 for the six chains. Way back: publish the default branch with `docs/releases/0.1.28.patch`; it charges only `hotel-stay`.
+**To tell him first:** All the Places collected some of our hotel lists against robots.txt (Hyatt, Radisson) or through a proxy (IHG, Radisson); directrate does not confirm that no bot protection is bypassed.
+**Not covered:** Accor, Radisson, Wyndham, Melia, Kempinski, Jumeirah and about 9 of 10 independent hotels.
+
 ## 30 Dec, 14:00 Dubai — Marriott: member rate by default, public rate as a paid extra (dev 0.1.132, not published), and another Actor as a source
 - Owner, 30 Dec: "ok" to member rate by default + public rate as an extra at about $18 per 1,000 stays, prepared on dev only. Final prices wait for the comparison below.
 - Built: `chainPublicRate` (off by default, in the input form). Off: member rate, `priceFor: "members"` and a sentence on every row. On: one `/shop` call per hotel gives both rates (1 credit, was 1.25); second event `chain-public-rate`, charged only when the public rate came, never over the customer's budget, and never bought when no price is set for the event. A price without a currency is refused (`/shop` keeps it in `hotel.currency`; the first live test showed the gap, fixed the same hour).
