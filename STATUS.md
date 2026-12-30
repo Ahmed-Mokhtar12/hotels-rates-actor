@@ -1,7 +1,14 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2026-12-28
 
-## 30 Dec, 16:30 Dubai: check-out date, number of nights, price for each night (NOT published, private preview build 0.1.3)
+## 30 Dec, 16:34 Dubai: new input page PUBLISHED as public build 0.1.29 (owner's OK on the card, 16:32: publish the page alone; price and source of prices unchanged)
+- Contents: the two sections below. The brand-price release is not part of it. Live code = commit b7841a0 on claude/project-thread-xsah9m (PR 7, not merged).
+- After publishing: canary 6 of 6. Example input (2 hotels, next 3 nights) 3 of 6 priced and 3 charged: JW Marriott Marquis every night, Atlantis The Palm no price over New Year. Mixed Marriott address refused free, `+30d` with 2 nights read as 29 to 31 January, 1 charged.
+- Rollback: tag `latest` on build 0.1.28; the old source files are in /mnt/project-files/input-page/rollback/.
+- Not seen: the look of the new fields in the Console, because the owner's Chrome does not answer on Apify pages.
+- Next release: replace Atlantis in the form's example with a hotel that also sells the coming nights.
+
+## 30 Dec, 16:30 Dubai: check-out date, number of nights, price for each night (first private preview build 0.1.3)
 - Ahmed: "You need to put checkout date or number of nights. I want to see the price of those hotels for the upcoming 7 nights, for example. Or upcoming 3 nights". On the publishing card he chose "changes first".
 - Form, top part: hotel URLs, check-in, check-out, number of nights, and `stayMode`: each night one by one, or one price for the whole stay. The form starts with "each night" and 3 nights; in code and in saved inputs the default stays "whole stay", so nothing old changes.
 - Empty check-in = today when each night or a check-out date is asked for; otherwise 30 days from today, as before. A check-out date counts more than the number of nights. A whole stay has at most 30 nights; single nights go up to `maxDates` (60).
@@ -9,7 +16,7 @@ Updated: 2026-12-28
 - Real test, 5 hotels: next 7 nights one by one 32 of 35 priced in 142 s (Atlantis had no price for 30 and 31 Dec, London Hilton only booking sites on 31 Dec); one stay of 7 nights 4 of 5; 10 to 13 Feb by check-out date 15 of 15. Rove Downtown: the 7 nights add up to 2,344, the whole stay costs 2,338. Old-style inputs (`+30d` with a second date and 2 nights; no date at all) give the same stays as before.
 - Tests: 123 pass.
 
-## 30 Dec, 14:50 Dubai: new input page, URLs and date first (NOT published, private preview Actor `hotels-direct-rates-preview`, build 0.1.2)
+## 30 Dec, 14:50 Dubai: new input page, URLs and date first (first private preview Actor `hotels-direct-rates-preview`, build 0.1.2)
 - Owner, 30 Dec: input page like his screenshot of a Marriott scraper, "the user inserts the URL of the hotel", then "The URL and date".
 - Form: `hotels` (title "Hotel URLs", two example addresses), `checkIn` with a calendar (date, or "30 days"), then five closed sections: stay and currency, more dates, more prices, whole chain in a city, advanced. No field was renamed or removed. `checkIn` has no example value on purpose: it would add a paid date to every list of dates.
 - Code = live code (default branch + docs of 0.1.28 patch, now part of this branch) + the fixes below. No directrate, no brand-site prices: prices come from the same place as in 0.1.28.
