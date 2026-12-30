@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chainCodeFromUrl, perNightRate } from '../src/directrate.js';
+import { chainCodeFromUrl, perNightRate, drUnprovenAnswer } from '../src/directrate.js';
 
 test('hotel code comes from the chain page address', () => {
     const cases = [
@@ -43,4 +43,8 @@ test('Melia gives the whole stay, the others one night', () => {
     const lo = { bar: 641, member: 490, bar_after_tax: 641, member_after_tax: 490 };
     assert.equal(perNightRate('melia', lo, 'USD', 3).total * 3, 641); assert.equal(perNightRate('melia', { member: 490, member_after_tax: 490 }, 'USD', 3).total * 3, 490); assert.equal(perNightRate('melia', lo, 'USD', 1).total, 641);
     assert.equal(perNightRate('hilton', lo, 'USD', 3).total, 641);
+});
+
+test('Melia quotes hotels outside Europe in dollars: those prices failed the check and are not given', () => {
+    assert.ok(drUnprovenAnswer('melia', 'USD')); assert.ok(!drUnprovenAnswer('melia', 'EUR')); assert.ok(!drUnprovenAnswer('melia', 'GBP')); assert.ok(!drUnprovenAnswer('hilton', 'USD')); assert.ok(!drUnprovenAnswer('melia', null));
 });

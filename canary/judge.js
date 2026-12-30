@@ -13,3 +13,12 @@ export function judge(hotels, items, { runStatus, checkIn }) {
     if (odd.length) problems.push(`${odd.length} rows with another date or an impossible price`);
     return { ok: !problems.length, found, official, problems };
 }
+// Once a day one hotel through the paid price service: a price, for this date, charged once
+export function judgeService(items, { runStatus, checkIn }) {
+    const sum = items.find((r) => r.rowType === 'hotelSummary');
+    if (runStatus !== 'SUCCEEDED') return [`price service: run ended as ${runStatus}`];
+    if (!sum) return ['price service: no row'];
+    if (/^(sold_out|closed|restricted_los)$/.test(sum.chainApiStatus)) return []; // an answer of the chain
+    if (sum.chainApiStatus !== 'ok' || !(sum.chainApiOfficial > 0) || sum.checkIn !== checkIn) return [`price service: no price (${sum.chainApiStatus || sum.status})`];
+    return [];
+}

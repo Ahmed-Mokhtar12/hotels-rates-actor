@@ -1,21 +1,28 @@
-// Private check of the published Actor: 6 well-known hotels, 30 days ahead. It fails (and Apify sends an email)
+// Private check of the published Actor: 6 well-known hotels, 30 days ahead, with the prices of Google (free of the price service). It fails (and Apify sends an email)
 // when two checks in a row are bad, so one slow hour at Google does not raise an alarm.
 import { Actor, log } from 'apify';
-import { judge } from './judge.js';
+import { judge, judgeService } from './judge.js';
 
 await Actor.init();
-const { actorId, build, timeoutSecs = 900 } = (await Actor.getInput()) || {};
+const { actorId, build, timeoutSecs = 900, service = false } = (await Actor.getInput()) || {};
 if (!actorId) await Actor.fail('Input "actorId" is missing.');
 const HOTELS = {
     'Atlantis The Palm Dubai': 'Atlantis', 'JW Marriott Marquis Hotel Dubai': 'JW Marriott Marquis', 'London Hilton on Park Lane': 'Park Lane',
     'New York Marriott Marquis': 'Marriott Marquis', 'https://www.hilton.com/en/hotels/lonhitw-london-hilton-on-park-lane/': 'Park Lane', 'Pulitzer Amsterdam': 'Pulitzer',
 };
+const SERVICE_HOTEL = 'https://www.hilton.com/en/hotels/lonhitw-london-hilton-on-park-lane/';
 const checkIn = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
 let verdict;
 try {
-    const run = await Actor.call(actorId, { hotels: Object.keys(HOTELS), checkIn, nights: 1, currency: 'USD' }, { ...(build ? { build } : {}), memory: 512, timeout: timeoutSecs });
+    const run = await Actor.call(actorId, { hotels: Object.keys(HOTELS), checkIn, nights: 1, currency: 'USD', useGooglePrices: true, useChainApi: false }, { ...(build ? { build } : {}), memory: 512, timeout: timeoutSecs });
     const { items } = await Actor.apifyClient.dataset(run.defaultDatasetId).listItems();
     verdict = { runId: run.id, ...judge(HOTELS, items, { runStatus: run.status, checkIn }) };
+    // one credit a day (about 30 of the 1,000 a month), only in the first check of the day
+    if (service || new Date().getUTCHours() === 22) {
+        const one = await Actor.call(actorId, { hotels: [SERVICE_HOTEL], checkIn, nights: 1, currency: 'GBP' }, { ...(build ? { build } : {}), memory: 512, timeout: timeoutSecs });
+        const problems = judgeService((await Actor.apifyClient.dataset(one.defaultDatasetId).listItems()).items, { runStatus: one.status, checkIn });
+        verdict.service = problems.length ? 'bad' : 'ok'; if (problems.length) { verdict.ok = false; verdict.problems.push(...problems); }
+    }
 } catch (e) { verdict = { ok: false, problems: [`the check itself failed: ${e.message}`] }; }
 const store = await Actor.openKeyValueStore('hotels-rates-canary');
 const key = `STATE-${actorId}`; const before = (await store.getValue(key)) || {};

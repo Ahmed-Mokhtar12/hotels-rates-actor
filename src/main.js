@@ -14,7 +14,7 @@ import { checkFields, readAges, readDate } from './input.js';
 import { isOwnerActor, runOwnerTool, recordUsage } from './owner.js';
 import { servicePolicy, stayEvent, CHAIN_STAY, PUBLIC_RATE } from './paid.js';
 import { fxRate, applyFx } from './fx.js';
-import { createDirectrate, chainCodeFromUrl, perNightRate, DR_CHAINS, DR_MEMBER_ONLY, DR_SHOP_CREDITS, DR_UNPROVEN, compsetCredits } from './directrate.js';
+import { createDirectrate, chainCodeFromUrl, perNightRate, DR_CHAINS, DR_MEMBER_ONLY, DR_SHOP_CREDITS, DR_UNPROVEN, drUnprovenAnswer, compsetCredits } from './directrate.js';
 import { withRetry, createDeadline, createBlockWatch, createAddressPool, askTwice, gated } from './reliability.js';
 import { findPlace, listedHotels, listDate } from './hotel-list.js';
 import { createShare, storeName } from './share.js';
@@ -663,6 +663,7 @@ async function drFill() {
         const drc = DR_CHAINS[it.sum.chain]; const lo = x.lowest || {}; const rates = [perNightRate(drc, lo, x.currency, nights)];
         if (lo.bar != null && lo.member != null && lo.member < lo.bar) rates.push(perNightRate(drc, { member: lo.member, member_after_tax: lo.member_after_tax }, x.currency, nights));
         if (x.status !== 'available' || !rates.some((r) => r.total || r.base)) { it.sum.chainApiStatus = x.status === 'available' ? 'not_found' : x.status || 'not_found'; continue; }
+        if (drUnprovenAnswer(drc, x.currency)) { it.sum.chainApiStatus = 'unproven'; it.sum.publicRateBought = false; continue; }
         if (!x.currency) { it.sum.chainApiStatus = 'error'; it.sum.publicRateBought = false; log.warning(`chain API: no currency for ${it.code}, its price is not used`); continue; } // a number without a currency is no price
         it.sum.chainApiStatus = 'ok';
         for (const { member, base: perNightBase, total: perNight } of rates) {
