@@ -318,7 +318,7 @@ async function processHotel(raw) {
     // Google's official price, when it was asked for, is a second figure beside it, not a reason to leave the chain's own out.
     const drChain = dr && !childrenAges.length && sum.lowestDirect == null && sum.googleStatus !== 'address_conflict' && !sum.notOnSale && !NOT_ON_SALE.test(sum.googleStatus)
         ? Object.keys(DR_CHAINS).find((c) => chainCodeFromUrl(c, sum.website)) : null;
-    if (drChain) { sum.chain = drChain; sum.googleEntityName = sum.googleEntityName || hotelName; deferred.push({ sum, out, base, finish }); return; }
+    if (drChain) { sum.chain = drChain; sum.googleEntityName = sum.googleEntityName || hotelName; deferred.push({ sum, out, base, finish, notes }); return; }
     await finish();
 }
 function googleRefusal(input, { status, options }) {
@@ -667,6 +667,7 @@ async function drFill() {
         if (drUnprovenAnswer(drc, x.currency)) { it.sum.chainApiStatus = 'unproven'; it.sum.publicRateBought = false; continue; }
         if (!x.currency) { it.sum.chainApiStatus = 'error'; it.sum.publicRateBought = false; log.warning(`chain API: no currency for ${it.code}, its price is not used`); continue; } // a number without a currency is no price
         it.sum.chainApiStatus = 'ok';
+        for (const note of it.notes || []) if (it.out.includes(note)) it.out.splice(it.out.indexOf(note), 1); // why the website gave nothing no longer matters
         for (const { member, base: perNightBase, total: perNight } of rates) {
             if (!(perNight || perNightBase)) continue;
             let row = makeRate({ ...it.base, hotelName: it.sum.googleEntityName, source: 'chain_api', engine: 'directrate', provider: `${chainName[it.sum.chain]} (brand-direct)`,

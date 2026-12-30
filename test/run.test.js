@@ -250,6 +250,8 @@ test('whole runs', T, async (t) => {
         t.test('chain price service: a hotel without an answer is asked once more', async () => {
             const r = await run(setup({ useChainApi: true, useGooglePrices: false, useHotelList: false }), { days: 'any', api: 'stumbles' });
             assert.equal(r.code, 0, r.log); assert.equal(r.sums.filter((s) => s.chainApiOfficial === 120).length, 20); assert.equal(r.req.filter((q) => /compset/.test(q.api || '')).length, 2);
+            const site = await run(setup({ useChainApi: true, useGooglePrices: false, chains: [], locations: [], hotels: ['https://www.hilton.com/en/hotels/dxb1003-hilton-test-city-3/'] }), { days: 'any' });
+            assert.equal(site.sums[0].status, 'priced', site.log); assert.equal(site.errors.length, 0, JSON.stringify(site.errors)); // the chain's website refused, but there is a price
             const one = await run(setup({ useChainApi: true, useGooglePrices: false, chains: [], locations: [], hotels: ['google:ChTestHotel0003'] }), { days: 'any', api: 'notSold' });
             assert.equal(one.sums[0].status, 'no_price', one.log); assert.equal(one.sums[0].chainApiStatus, 'closed'); assert.equal(one.sums[0].charged, false);
         }),
