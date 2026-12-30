@@ -13,7 +13,7 @@ import { googleStay, pageProblem, setLowestDirect, setGap } from './stay.js';
 import { checkFields, readAges, readDate } from './input.js';
 import { isOwnerActor, runOwnerTool, recordUsage } from './owner.js';
 import { fxRate, applyFx } from './fx.js';
-import { createDirectrate, chainCodeFromUrl, perNightRate, DR_CHAINS, DR_SHOP_CREDITS, compsetCredits } from './directrate.js';
+import { createDirectrate, chainCodeFromUrl, perNightRate, DR_CHAINS, DR_SHOP_CREDITS, DR_UNPROVEN, compsetCredits } from './directrate.js';
 import { withRetry, createDeadline, createBlockWatch, createAddressPool, askTwice, gated } from './reliability.js';
 import { findPlace, listedHotels, listDate } from './hotel-list.js';
 import { createShare, storeName } from './share.js';
@@ -569,6 +569,7 @@ async function drFill() {
     // Out of credits is not the hotel's fault: skip quietly (the usage call is free)
     const left = await dr.usage().then((r) => r.json?.credits_remaining ?? null).catch(() => null);
     if (left != null && left < 1) { log.info('chain API: no credits left'); groups.clear(); }
+    for (const drc of DR_UNPROVEN) { for (const it of groups.get(drc) || []) it.sum.chainApiStatus = 'unproven'; groups.delete(drc); }
     if (deadline.closing() || leaving) groups.clear();
     for (const [drc, arr] of groups) {
         for (let i = 0; i < arr.length; i += 25) {

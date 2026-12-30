@@ -56,7 +56,7 @@ const OWN_SITE = {
     unparseable: 'The hotel\'s own website did not give a readable answer. Try again later.',
     error: 'The hotel\'s own website did not give a readable answer. Try again later.',
 };
-const CHAIN_SAYS = { skipped: ' The price service for this chain could not be used for this hotel in this run.', restricted_los: ' The chain\'s own booking system does not accept a stay of this length on these dates.', error: ' The chain\'s own booking system did not answer for this hotel.', sold_out: ' The chain\'s own booking system says it is sold out.', closed: ' The chain\'s own booking system says it is not open for sale on these dates.' };
+const CHAIN_SAYS = { unproven: ' The prices we can get for this chain did not pass our check against the official price, so none is given.', skipped: ' The price service for this chain could not be used for this hotel in this run.', restricted_los: ' The chain\'s own booking system does not accept a stay of this length on these dates.', error: ' The chain\'s own booking system did not answer for this hotel.', sold_out: ' The chain\'s own booking system says it is sold out.', closed: ' The chain\'s own booking system says it is not open for sale on these dates.' };
 const CHAIN_NO_ROOM = /^(sold_out|closed|restricted_los)$/; // the chain answered: there is nothing to sell, which is not a reading problem
 export function noPriceReason(f) {
     if (f.googleOfficial != null || f.lowestDirect != null || f.lowestMember != null || f.chainApiOfficial != null) return null;

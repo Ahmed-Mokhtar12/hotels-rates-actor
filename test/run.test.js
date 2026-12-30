@@ -222,6 +222,11 @@ test('whole runs', T, async (t) => {
             assert.ok(quota.sums.every((s) => s.status !== 'priced' && !s.charged && s.chainApiStatus === 'skipped')); assert.equal(quota.rates.length, 0); assert.equal(calls(quota, '/compset'), 1);
             assert.equal(late.sums.filter((s) => s.lowestMember === 108).length, 20); assert.equal(late.sums.filter((s) => s.chainApiOfficial === 120).length, 3);
         }),
+        t.test('chain price service: a chain whose prices failed the check is not asked and costs nothing', async () => {
+            const r = await run(setup({ useGooglePrices: false, chains: ['wyndham'], locations: ['Dubai'] }), { days: 'any' });
+            assert.equal(r.code, 0, r.log); assert.ok(r.sums.length > 5); assert.ok(r.sums.every((s) => s.chainApiStatus === 'unproven' && s.status === 'not_read' && !s.charged && /did not pass our check/.test(s.noPriceReason)), JSON.stringify(r.sums[0]));
+            assert.equal(r.req.filter((q) => /compset|shop/.test(q.api || '')).length, 0);
+        }),
         t.test('chain price service: a hotel without an answer is asked once more', async () => {
             const r = await run(setup({ useGooglePrices: false, useHotelList: false }), { days: 'any', api: 'stumbles' });
             assert.equal(r.code, 0, r.log); assert.equal(r.sums.filter((s) => s.chainApiOfficial === 120).length, 20); assert.equal(r.req.filter((q) => /compset/.test(q.api || '')).length, 2);

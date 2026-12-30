@@ -9,6 +9,10 @@ export const DR_SHOP_CREDITS = { marriott: 1, hilton: 1, hyatt: 1, ihg: 1, choic
 export const compsetCredits = (chain, n) => Math.max(1, n * ({ radisson: 0.5, bestwestern: 0.5, wyndham: 0.5 }[chain] || 0.25));
 export const DR_CHAINS = { marriott: 'marriott', hilton: 'hilton', hyatt: 'hyatt', ihg: 'ihg', wyndham: 'wyndham', choice: 'choice', radisson: 'radisson', melia: 'melia', bestwestern: 'bestwestern', premierinn: 'premierinn', iprefer: 'iprefer' };
 
+// Their prices did not pass the check against the official price on two dates (30 Dec 2026, 31 and 24 hotel-stays): Radisson's figure has tax in it at some
+// hotels and not at others, and nothing in the answer tells which; Wyndham's is up to 40% under the official price. No price is better than a doubtful one.
+export const DR_UNPROVEN = new Set(['radisson', 'wyndham']);
+
 // The hotel's own page address carries the chain's hotel code. Reading it there is exact and saves the paid lookup.
 const CODE_IN_URL = {
     marriott: /\/hotels\/(?:travel\/)?([a-z0-9]{5})(?:-|\/|$)/i,

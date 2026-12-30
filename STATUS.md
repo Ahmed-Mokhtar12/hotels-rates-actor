@@ -1,7 +1,7 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2026-12-30
 
-## 30 Dec, morning — big chains through directrate, tested on dev (0.1.128, nothing published)
+## 30 Dec, morning — big chains through directrate, tested on dev (0.1.129, nothing published)
 - directrate answered in writing on 30 Dec: use inside our paid Actor is allowed when customers get our results only and the key stays secret. It does not confirm that no bot protection is bypassed. Owner, told this, 30 Dec 09:24 Dubai: "I agree" to go on testing on dev; publishing only with his OK.
 - Test: 10 March 2027, 2 nights, 2 adults, five cities, no price from Google in the output. Google's official price for the same stays was collected apart, only to check.
 
@@ -37,7 +37,9 @@ Updated: 2026-12-30
 - Out of credits or service down: no price, no charge, `chainApiStatus: skipped`, prices already received stay. The key is removed from every error text; tests look for it in rows and log.
 - WoodSpring (Choice) uses its own site without a hotel code: 4 hotels in Nashville without a price.
 - Tests: 148 pass. Credits: 108.75 of 1,000 used (refund limit 250). About 0.28 credits a hotel ($2.8 per 1,000 stays on Lite); Marriott with public rate up to 1.25 ($12.5). Project spend about $7.8 of the $10 cap (estimate).
-- Next: a second date and longer stay for Radisson and Wyndham before they are switched on; owner's decisions on Marriott's public rate cost and on publishing.
+- Radisson and Wyndham, second date (21 April 2027, 1 night, with Dubai): left OUT (`DR_UNPROVEN` in `src/directrate.js`, status `unproven`, nothing asked, nothing charged). Radisson over both dates, 31 hotel-stays: 17 equal Google's price before tax, 3 equal its total with tax, 11 neither, and the answer does not say which it is. Wyndham, 24 hotel-stays: 2 equal, others from 4% above to 39% under. Without them the five cities give 208 of 218 hotels (95%).
+- Credits after this: 128.25 of 1,000. Tests: 149; one 40 ms timing test (`no storage`) failed once under load, then passed 6 of 6 alone and 3 of 3 full runs.
+- Next: owner's decisions on Marriott's public rate cost and on publishing. Possible: ask directrate what Radisson's and Wyndham's figures contain.
 
 ## 29 Dec, night — hotel names from an open list, more independents, long lists and refused names fixed (dev 0.1.120, nothing published)
 - Owner, 20:45 Dubai, after hearing that Accor and DirectBooker need a contract: "Yes, continue without them. Don't send anything, and let's find a way." Neither is contacted or called.
