@@ -2,6 +2,7 @@
 Updated: 2026-12-30
 
 ## 30 Dec, 15:20 Dubai — big test of the chains and release candidate (dev 0.1.136, NOT published)
+- 16:25 Dubai: check-out date, number of nights and "each night" merged (39ec75c), dev 0.1.137. The form's example (Hilton + Mandarin Oriental, 3 nights one by one) works live: 5 of 6 priced, New Year's Eve sold out at the Hilton; 3 credits a run, so at most about 90 a month for Apify's daily test.
 **Owner's card answer, 30 Dec 16:11 Dubai: do not publish now.** The live version stays 0.1.28; nothing of this release (code, prices, listing, canary) goes out without a new OK. The letter is not sent.
 
 Owner, 30 Dec 14:10 Dubai, "yes go ahead": big test, then publishing only after he has seen the result; about $15 per 1,000 for chains of the service, $18 with Marriott's public rate; letter to the developer of `boncross` only after he has read it.
