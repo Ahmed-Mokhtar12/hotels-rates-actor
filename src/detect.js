@@ -1,4 +1,5 @@
 // Detect supported booking engine on a hotel website. Homepage + 1 same-site "book" hop.
+import { decode } from './html.js';
 import * as cloudbeds from './engines/cloudbeds.js';
 import * as siteminder from './engines/siteminder.js';
 import * as rotana from './engines/rotana.js';
@@ -22,13 +23,15 @@ export function scanHtml(html) {
 const GENERIC = /^(home|homepage|inicio|accueil|welcome|index|overview|hotels?|official site|book now|start|main)$/i;
 export function cleanTitle(t) {
     if (!t) return null;
-    let x = t.replace(/&amp;/g, '&').replace(/&#0?39;|&rsquo;/g, "'").replace(/\s+/g, ' ').trim();
-    x = x.split(/\s[|–—·•:-]\s/)[0].trim();
+    let x = withoutFrame(t);
+    x = x.split(/\s[|–—·•-]\s|\s?:\s/)[0].trim(); // "Claridge's: Luxury Hotel in Mayfair"
     x = x.replace(/,\s*(luxury |boutique |\d[- ]star )?(hotel|resort|apartment)s? (in|near) .*$/i, '').trim();
     x = x.replace(/^(overview of|welcome to|discover|book|book direct at|stay at|official site( of)?)\s+/i, '').replace(/\s+(official (web)?site|home ?page)$/i, '').trim();
     if (!x || GENERIC.test(x) || /^(luxury |boutique |best )?(\d[- ]star )?(hotels?|resorts?)( (in|near|at) .*)?$/i.test(x) || x.length < 3) return null;
     return x.slice(0, 120);
 }
+// Accor writes "Hotel in DUBAI - Sofitel Dubai The Palm Resort & Spa - ALL", also in the page's data
+const withoutFrame = (t) => decode(String(t).replace(/&rsquo;/g, "'")).replace(/\s+/g, ' ').trim().replace(/^hotels? in .+? - (.+?)(?: - ALL)?$/i, '$1');
 function ldName(html) {
     const re = /<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi; let m;
     while ((m = re.exec(html))) {
@@ -40,7 +43,7 @@ function ldName(html) {
             const t = [].concat(o['@type'] || []).join(' ');
             if (/Hotel|LodgingBusiness|Resort|Motel|Hostel|BedAndBreakfast/i.test(t) && typeof o.name === 'string') {
                 const city = o.address && typeof o.address === 'object' ? o.address.addressLocality : null;
-                return { name: o.name.trim(), city: typeof city === 'string' ? city.trim() : null };
+                return { name: withoutFrame(o.name), city: typeof city === 'string' ? city.trim() : null };
             }
             if (o['@graph']) stack.push(o['@graph']);
         }
@@ -102,9 +105,11 @@ export function nameFromUrl(url) {
             const own = slug.toLowerCase().replace(new RegExp(`${city || '-'}$`), ' ').replace(/hotel$/, ' hotel').replace(/by(?=rotana)/, ' by ').replace(/(rotana|arjaan|rayhaan|centro|edge|suites?|residences?|palace)/g, ' $1 ').replace(/^al(?=[a-z]{4})/, 'al ').trim();
             return `${own} ${city.replace(/^(abu)(dhabi)$/, '$1 $2')}`.replace(/\s+/g, ' ').trim();
         }
+        raw = raw.replace(/^fourseasons(?=-|$)/i, 'four-seasons');
+        if (/(^|\.)premierinn\.com$/i.test(u.hostname) && slug && !/premier-?inn/i.test(raw)) raw = `premier-inn-${raw}`; // /manchester/manchester-old-trafford.html
         // One brand on its own site: /the-langham/new-york, /new-york/5-star-luxury-hotel-midtown-nyc
         const own = u.hostname.match(/(langham|peninsula|mandarinoriental|shangri-la|fourseasons)/i)?.[1].toLowerCase();
-        if (own && !raw.toLowerCase().includes(own.slice(0, 6))) raw = `${({ mandarinoriental: 'mandarin-oriental', fourseasons: 'four-seasons' })[own] || own}-${/luxury-hotel|star/i.test(raw) && segs.length ? segs[segs.length - 1] : raw}`;
+        if (own && !raw.toLowerCase().replace(/-/g, '').includes(own.replace(/-/g, '').slice(0, 6))) raw = `${({ mandarinoriental: 'mandarin-oriental', fourseasons: 'four-seasons' })[own] || own}-${/luxury-hotel|star/i.test(raw) && segs.length ? segs[segs.length - 1] : raw}`;
         // IHG: /{brand}/hotels/{cc}/{lang}/{city}/{code}/hoteldetail -> "{brand} {city}"
         const ihg = u.pathname.match(/^\/([a-z]+)\/hotels\/[a-z]{2}\/[a-z]{2}\/([a-z-]+)\/[a-z0-9]{4,6}\/hoteldetail/i);
         if (ihg) raw = `${({ holidayinn: 'holiday-inn', holidayinnexpress: 'holiday-inn-express', holidayinnresorts: 'holiday-inn-resort', holidayinnclubvacations: 'holiday-inn-club-vacations', hotelindigo: 'hotel-indigo', hiexpress: 'holiday-inn-express', crowneplaza: 'crowne-plaza', staybridge: 'staybridge-suites', candlewood: 'candlewood-suites', vignettecollection: 'vignette-collection' })[ihg[1].toLowerCase()] || ihg[1]}-${ihg[2]}`;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nameConfidence, chainProof, chainOfSite, placeArea, distanceKm, dateProblem, countryCode, searchText, placePhrase } from '../src/match.js';
+import { nameConfidence, nameFit, chainProof, chainOfSite, placeArea, distanceKm, dateProblem, countryCode, searchText, placePhrase } from '../src/match.js';
 import { chainOf } from '../src/chains.js';
 import { officialLink, unwrapUrl, geoList, parseGooglePage } from '../src/google.js';
 import { nameFromUrl } from '../src/detect.js';
@@ -135,4 +135,19 @@ test('a US state is not a country', () => {
     assert.notEqual(fit('Hampton Inn & Suites Fairfield, New Jersey', 'Hampton Inn & Suites Fairfield', '118 US-46, Fairfield, NJ 07004, United States'), 'none');
     assert.notEqual(fit('Glenn Hotel Atlanta, Georgia', 'Glenn Hotel', '110 Marietta St, Atlanta, GA 30303, United States'), 'none');
     assert.equal(fit('Hilton Batumi, Georgia', 'Hilton Muscat', 'Muscat, Oman'), 'none');
+});
+
+test('the whole name before a comma is the hotel, also on a street of the same name or with the city in the local language', () => {
+    const fit = (...a) => nameFit(...a, chainOf);
+    assert.equal(fit('The Bowery Hotel, New York', 'The Bowery Hotel', '335 Bowery, New York, NY 10003, United States').confidence, 'high');
+    assert.equal(fit('Ham Yard Hotel, London', 'Ham Yard Hotel', 'One, Ham Yard, London W1D 7DT, United Kingdom').confidence, 'high');
+    for (const [input, name, address, place] of [['Hotel Artemide, Rome', 'Hotel Artemide', 'Via Nazionale, 22, 00184 Roma RM, Italy', 'rome'], ['Hotel Nazionale, Rome', 'Hotel Nazionale Roma', 'Piazza di Monte Citorio, 131, 00186 Roma RM, Italy', 'rome'],
+        ['Hotel de Russie, Rome', 'Hotel de Russie, a Rocco Forte hotel', 'Via del Babuino, 9, 00187 Roma RM, Italy', 'rome'], ['Hotel Mundial, Lisbon', 'Hotel Mundial', 'Praça Martim Moniz 2, 1100-341 Lisboa, Portugal', 'lisbon'], ['Pyramisa Suites Hotel, Cairo', 'Pyramisa Suites Hotel', '60 Giza St, Dokki, Giza, Egypt', 'cairo']]) {
+        const f = fit(input, name, address); assert.equal(f.confidence, 'medium', input); assert.deepEqual(f.unplaced, [place], input); // the caller checks where that place is
+    }
+    // still not the hotel, or not clear
+    assert.equal(fit('Hotel Artemide, Rome', 'Hotel Quirinale', 'Via Nazionale, 7, 00184 Roma RM, Italy').confidence, 'none');
+    assert.equal(fit('Al Rayyan Hotel, Doha', 'Retaj Al Rayyan Hotel', 'Al Rayyan, Doha, Qatar').confidence, 'none');
+    assert.equal(fit('London Hotel, London', 'The London Hotel', 'London SW1, United Kingdom').confidence, conf('London Hotel London', 'The London Hotel', 'London SW1, United Kingdom'));
+    assert.equal(fit('Hilton, Dubai', 'Hilton Dubai Creek', 'Dubai, United Arab Emirates').confidence, conf('Hilton Dubai', 'Hilton Dubai Creek', 'Dubai, United Arab Emirates'));
 });

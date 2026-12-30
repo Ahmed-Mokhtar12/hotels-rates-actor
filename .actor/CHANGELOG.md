@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.29 (not published yet)
+- New input page: hotel URLs first, then the check-in date with a calendar. Everything else is optional, in sections below. Field names did not change, so saved tasks, schedules and API calls keep working.
+- An address whose hotel code belongs to another hotel than the name in it gives a free row that says so, never a price.
+- More addresses are understood: Four Seasons, Premier Inn, Accor and page titles such as "Claridge's: Luxury Hotel".
+
 ## 0.1.27, 29 December 2026
 - FIVE and Central Hotels: every hotel of the group is found, not only those on Google's first list.
 

@@ -1,7 +1,7 @@
 // Which Google hotel does a typed name or a web address mean? Every listed hotel is compared before one is accepted,
 // and an answer is kept for the whole run, so a hotel never changes between dates.
 import { nameFit, similar, distanceKm, placeArea, chainOfSite, splitCountry, norm, placePhrase, searchText } from './match.js';
-import { siteKey } from './detect.js';
+import { siteKey, nameFromUrl } from './detect.js';
 import { chainCodeFromUrl } from './directrate.js';
 import { geoList } from './google.js';
 import { listFromSearch, chainOf } from './chains.js';
@@ -46,7 +46,7 @@ export function sameHotelSite(a, b) {
 /**
  * read(url) -> { p: parsed page, text }; urls: { search(query), hotel(key) }. BlockedError passes through.
  * -> { ok: true, key, name, confidence, page, url }
- *  | { ok: false, status: 'ambiguous_name' | 'not_identified' | 'not_read' | 'wrong_place' | 'consent', options, final }  final: asking again in this run gives the same answer
+ *  | { ok: false, status: 'ambiguous_name' | 'address_conflict' | 'not_identified' | 'not_read' | 'wrong_place' | 'consent', options, final }  final: asking again in this run gives the same answer
  */
 export function createResolver({ read, urls, maxPages = 3 }) {
     const listOf = ({ p, text }) => {
@@ -133,6 +133,12 @@ export function createResolver({ read, urls, maxPages = 3 }) {
         const oneWord = (c, n) => compact(c).length >= 6 && compact(n).includes(compact(c).replace(/^the/, '')) ? 0.6 : 0;
         const sim = (n) => Math.max(0, ...cands.map((c) => Math.max(similar(c, n), oneWord(c, n))));
         const seen = []; const tried = new Set(); let unread = 0; let noAnswer = 0;
+        // The code in the address belongs to one hotel and the name in it to another: which one is meant is a guess, so no price.
+        // Example: marriott.com/en-us/hotels/dxbsi-sheraton-mall-of-the-emirates-hotel-dubai, DXBSI is Sheraton Dubai Creek.
+        let named = null; // hotel of the name, with another code
+        const urlName = code ? nameFromUrl(url) : null;
+        const byItsName = (c) => (urlName && chainOf(urlName) ? nameFit(urlName, c.name, c.page?.address, chainOf) : { confidence: 'none', unplaced: [] });
+        const conflict = (...cs) => ({ ok: false, status: 'address_conflict', options: names(cs), final: true });
         for (const q of queries) {
             const found = await read(urls.search(q));
             if (found.p.status === 'consent') return { ok: false, status: 'consent', options: [], final: false };
@@ -148,8 +154,12 @@ export function createResolver({ read, urls, maxPages = 3 }) {
                 const c = await load(x);
                 if (!isHotelPage(c.page)) { unread++; continue; }
                 const site = sameHotelSite(url, c.page.website);
-                if (site === 'same') return done(c, 'high');
-                if (site === 'other') continue;
+                const mine = byItsName(c);
+                if (site === 'same') {
+                    const other = rank(mine) > 0 ? null : named || seen.find((x) => x.name !== c.name && rank(byItsName(x)) >= 2 && !byItsName(x).unplaced.length);
+                    return other ? conflict(other, c) : done(c, 'high');
+                }
+                if (site === 'other') { if (rank(mine) >= 2 && !mine.unplaced.length) named ||= c; continue; }
                 // No proof from the address: the name read from the site or typed next to it must fit, word for word
                 const f = cands.map((n) => nameFit(n, c.name, c.page.address, chainOf)).sort((a, b) => rank(b) - rank(a))[0];
                 if (f && rank(f) >= 2 && !f.unplaced.length) fits.push({ c, f });
@@ -158,6 +168,7 @@ export function createResolver({ read, urls, maxPages = 3 }) {
             if (fits.length > 1 && rank(fits[0].f) === rank(fits[1].f) && fits[0].f.untyped === fits[1].f.untyped) return { ok: false, status: 'ambiguous_name', options: names(fits.map((x) => x.c)), final: true };
             if (fits.length) return done(fits[0].c, fits[0].f.confidence === 'exact' ? 'high' : 'medium');
         }
+        if (named) return conflict(named);
         if (!queries.length) return { ok: false, status: 'no_hotel_name', options: [], final: true };
         if (unread || noAnswer || !seen.length) return { ok: false, status: 'not_read', options: names(seen), final: false };
         return { ok: false, status: 'not_identified', options: names(seen.filter((x) => sim(x.name) >= 0.34).sort((x, y) => sim(y.name) - sim(x.name))), final: true };

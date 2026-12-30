@@ -37,3 +37,12 @@ test('the form lists every chain the code knows, in the same order', () => {
 test('children ages in any usual form', () => {
     assert.deepEqual(readAges([8, '4', { age: 2 }, null, 'x', 30]), [8, 4, 2]); assert.deepEqual(readAges(null), []);
 });
+test('the input page starts with the hotel URLs and the date, the rest is in optional sections', () => {
+    const form = JSON.parse(readFileSync(new URL('../.actor/input_schema.json', import.meta.url))).properties; const keys = Object.keys(form);
+    assert.deepEqual(keys.slice(0, 2), ['hotels', 'checkIn']); assert.ok(form[keys[2]].sectionCaption);
+    assert.ok(form.hotels.prefill.every((x) => x.startsWith('https://')));
+    assert.equal(form.checkIn.prefill, undefined); // it would add a paid date to every list of dates
+    // What the calendar sends, and what saved inputs hold
+    for (const v of ['2027-02-10', '30 days', '1 day', '3 weeks', '2 months', '+30d', '+2w', 'today', 'tomorrow', '']) for (const k of ['checkIn', 'dateFrom', 'dateTo']) assert.match(v, new RegExp(form[k].pattern), `${k} ${v}`);
+    assert.equal(readDate('3 weeks', '2026-12-30'), '2027-01-20');
+});

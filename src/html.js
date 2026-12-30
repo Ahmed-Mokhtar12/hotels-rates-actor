@@ -5,3 +5,5 @@ export const visible = (html) => html.replace(/<script[\s\S]*?<\/script>|<style[
 export function htmlToTokens(html) {
     return decode(visible(html).replace(/<[^>]+>/g, '|')).split('|').map((x) => x.trim()).filter(Boolean);
 }
+// A short text cut out of a page keeps the whole page in memory (about 6 MB for Google's). What is kept per hotel must be a real copy.
+export const ownCopy = (x) => structuredClone(x);

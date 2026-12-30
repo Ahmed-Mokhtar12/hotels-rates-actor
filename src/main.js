@@ -274,6 +274,7 @@ async function processHotel(raw) {
 function googleRefusal(input, { status, options }) {
     const list = options.length ? options.join(' / ') : null;
     if (status === 'ambiguous_name') return `"${input}" can mean several hotels. Add the full name and city${list ? `, for example: ${list}` : ''}.`;
+    if (status === 'address_conflict') return `The hotel code in "${input}" does not belong to the hotel named in it${list ? ` (${list})` : ''}. Open the page of the hotel you want, copy its address again, or type the hotel name with its city.`;
     if (status === 'wrong_place') return `"${input}" was found only in another place${list ? `: ${list}` : ''}. Check the city.`;
     if (status === 'no_hotel_name') return 'No hotel name could be read from this address. Add it: "address | hotel name, city".';
     if (/[^\u0000-\u024f\s\d]/.test(input) && !list) return `"${input}" was not found. Names in other scripts are not read yet: use the English name with the city, or the hotel's website.`;
