@@ -30,3 +30,12 @@ test('the gap uses the hotel price in the currency asked for', () => {
     const sum = { otaMin: 118 }; setLowestDirect(sum, [{ priceTotalInclTax: 367, currencyReturned: 'AED', priceTotalConverted: 100 }, { priceTotalInclTax: 300, memberRate: true, currencyReturned: 'AED', priceTotalConverted: 82 }], 'USD'); setGap(sum);
     assert.equal(sum.lowestDirect, 367); assert.equal(sum.lowestMember, 300); assert.equal(sum.parityDiff, -18);
 });
+
+test('the gap uses the hotel\'s own price, then the chain\'s, then the one on Google', () => {
+    const gap = (x) => { const f = { otaMin: 100, googleOfficial: 110, officialCondition: 'public', ...x }; setGap(f); return f; };
+    assert.equal(gap({}).parityDiff, 10); assert.equal(gap({ chainApiOfficial: 120, chainInCurrency: 120 }).parityDiff, 20);
+    assert.equal(gap({ chainApiOfficial: 120, chainInCurrency: 120, directInCurrency: 90, lowestDirect: 90 }).parityDiff, -10);
+    assert.equal(gap({ chainApiOfficial: 440, chainInCurrency: 120 }).parityNote, 'hotel price converted with the daily reference rate');
+    assert.equal(gap({ chainApiOfficial: 100, chainInCurrency: null }).parityDiff, 10); // before tax only: not comparable
+    const f = gap({ chainInCurrency: 120, chainApiOfficial: 120 }); f.chainInCurrency = null; f.googleOfficial = null; setGap(f); assert.equal(f.parityDiff, undefined);
+});

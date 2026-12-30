@@ -74,11 +74,13 @@ export function setLowestDirect(sum, rates, currency) {
 // Hotel's public price minus the cheapest booking site, both with taxes and in the currency asked for. Below zero: the hotel is cheaper.
 export function setGap(sum) {
     const google = sum.officialCondition === 'condition_unknown' ? null : sum.googleOfficial;
-    const official = sum.directInCurrency ?? google;
+    for (const k of ['parityDiff', 'gapPct', 'gapMajorSites', 'gapMajorSitesPct']) delete sum[k];
+    // The hotel's own price first, then the chain's own, then the one the hotel gives to Google
+    const own = sum.directInCurrency ?? sum.chainInCurrency; const official = own ?? google;
     if (official != null && sum.otaMin != null) {
         sum.parityDiff = official - sum.otaMin; sum.gapPct = percent(sum.parityDiff, sum.otaMin);
         if (sum.majorSiteMin != null) { sum.gapMajorSites = official - sum.majorSiteMin; sum.gapMajorSitesPct = percent(sum.gapMajorSites, sum.majorSiteMin); }
-        sum.parityNote = sum.directInCurrency != null && sum.lowestDirect !== sum.directInCurrency ? 'hotel price converted with the daily reference rate' : null;
+        sum.parityNote = own != null && own !== (sum.directInCurrency != null ? sum.lowestDirect : sum.chainApiOfficial) ? 'hotel price converted with the daily reference rate' : null;
     } else if (sum.officialCondition === 'condition_unknown') sum.parityNote = 'the hotel price may have a condition (members, a country), so it is not compared';
     else sum.parityNote = 'needs official and OTA price in same currency incl. tax';
 }

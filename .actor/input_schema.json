@@ -272,6 +272,12 @@
       "default": false,
       "description": "Marriott hotels come with the member rate: the price for members of Marriott Bonvoy, which is free to join. It is always marked as a member price. On: you also get the public rate, the price everyone can book, for an extra charge per hotel-stay. You pay the extra only when the public rate was found."
     },
+    "useChainApi": {
+      "title": "Marriott, Hilton, Hyatt, IHG, Choice, Meliá, Premier Inn",
+      "type": "boolean",
+      "default": true,
+      "description": "The websites of these chains do not answer automatic reading. Their prices come through a paid price service that reads what the chain quotes online to guests who are not signed in, at a higher price per hotel-stay (see Pricing). Off: these chains are not asked, and you pay nothing for them."
+    },
     "includeGoogle": {
       "title": "Include Google official-site price",
       "type": "boolean",

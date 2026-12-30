@@ -12,6 +12,7 @@ import { createResolver, isHotelPage } from './resolve.js';
 import { googleStay, pageProblem, setLowestDirect, setGap } from './stay.js';
 import { checkFields, readAges, readDate } from './input.js';
 import { isOwnerActor, runOwnerTool, recordUsage } from './owner.js';
+import { servicePolicy, stayEvent, CHAIN_STAY, PUBLIC_RATE } from './paid.js';
 import { fxRate, applyFx } from './fx.js';
 import { createDirectrate, chainCodeFromUrl, perNightRate, DR_CHAINS, DR_MEMBER_ONLY, DR_SHOP_CREDITS, DR_UNPROVEN, compsetCredits } from './directrate.js';
 import { withRetry, createDeadline, createBlockWatch, createAddressPool, askTwice, gated } from './reliability.js';
@@ -23,7 +24,7 @@ await Actor.init();
 const input = Object.fromEntries(Object.entries((await Actor.getInput()) || {}).filter(([, v]) => v != null)); // null = not given
 const {
     hotels = [], chains = [], locations = [], maxHotelsPerChainLocation = 100, maxDistanceKm = null, brandsPerChain = 25, checkIn: checkIn0, checkInDates = [], dateFrom: dateFrom0, dateTo: dateTo0, maxDates = 60, includeAllOffers = false, includeRooms = false, nights = 1, adults = 2, childrenAges: childrenAges0 = [], currency = 'USD',
-    useGooglePrices = false, useHotelList = true, chainPublicRate = false, includeGoogle = true, googleMode = 'fallback', googleCountry: googleCountry0 = 'ae', googleCountryFallbacks = ['us', 'gb'], googleDevice = 'desktop', maxConcurrency = 8, useProxy = true, debugSaveHtml = false, useChainApi = false, chainApiMaxCredits = 10,
+    useGooglePrices = false, useHotelList = true, chainPublicRate = false, includeGoogle = true, googleMode = 'fallback', googleCountry: googleCountry0 = 'ae', googleCountryFallbacks = ['us', 'gb'], googleDevice = 'desktop', maxConcurrency = 8, useProxy = true, debugSaveHtml = false, useChainApi, chainApiMaxCredits,
 } = input;
 const googleCountry = /^[a-z]{2}$/i.test(String(googleCountry0).trim()) ? String(googleCountry0).trim().toLowerCase() : 'ae';
 if (googleCountry !== String(googleCountry0).trim().toLowerCase()) log.warning(`googleCountry "${googleCountry0}" is not a two-letter country code, using "ae".`);
@@ -313,8 +314,9 @@ async function processHotel(raw) {
     if (readAgain(raw, sum, out)) return;
     if (!out.some((r) => r.rowType === 'rate')) out.push(...notes);
     const finish = async () => { setGap(sum); await deliver(sum, out); };
-    // No official price anywhere, but the address carries the chain's own hotel code: ask the chain API (batched later)
-    const drChain = dr && !childrenAges.length && sum.googleOfficial == null && sum.lowestDirect == null && !sum.notOnSale && !NOT_ON_SALE.test(sum.googleStatus)
+    // Not read on the hotel's own website, and the address carries the chain's own hotel code: ask the chain API (batched later).
+    // Google's official price, when it was asked for, is a second figure beside it, not a reason to leave the chain's own out.
+    const drChain = dr && !childrenAges.length && sum.lowestDirect == null && !sum.notOnSale && !NOT_ON_SALE.test(sum.googleStatus)
         ? Object.keys(DR_CHAINS).find((c) => chainCodeFromUrl(c, sum.website)) : null;
     if (drChain) { sum.chain = drChain; sum.googleEntityName = sum.googleEntityName || hotelName; deferred.push({ sum, out, base, finish }); return; }
     await finish();
@@ -337,17 +339,19 @@ function readAgain(item, sum, out) { // called by a job, with its day
 
 // One event per real hotel and date with a price. Returns true (paid), 'free' (Apify refused the call), 'duplicate',
 // or false when the user's budget is used up: then the priced rows are not delivered.
-async function chargeStay(sum) {
+async function chargeStay(sum, out) {
     const ids = [sum.googleEntityKey ? `google:${sum.googleEntityKey}` : null, sum.engineId ? `${sum.engine}:${sum.engineId}` : null].filter(Boolean);
     const keys = (ids.length ? ids : [sum.hotelKey]).map((id) => `${id}|${sum.checkIn}|${nights}|${adults}|${childrenAges.join('-')}`);
     const payer = keys.map((k) => charged[k]).find(Boolean);
     if (payer === sum.hotelKey) { await saveState(); return true; }
     if (payer) { sum.duplicateOf = payer; return 'duplicate'; }
     if (stopAll) return false;
+    const eventName = stayEvent(out);
+    if (eventName === CHAIN_STAY && eventsLeft(CHAIN_STAY) < 1) { stopAll = true; log.info('Charge limit reached, stopping.'); return false; }
     for (const k of keys) charged[k] = sum.hotelKey; // before the call, so a second spelling of the hotel cannot pay at the same moment
     const undo = () => { for (const k of keys) delete charged[k]; };
     const id = `${Actor.getEnv().actorRunId || 'local'}|${keys[0]}`; // the same key after a restart is not charged again by Apify
-    let res; try { res = await Actor.charge({ eventName: 'hotel-stay', idempotencyKey: createHash('sha256').update(id).digest('hex').slice(0, 40) }); } catch (e) { undo(); log.warning(`charge failed, row delivered free: ${e.message}`); return 'free'; }
+    let res; try { res = await Actor.charge({ eventName, idempotencyKey: createHash('sha256').update(id).digest('hex').slice(0, 40) }); } catch (e) { undo(); log.warning(`charge failed, row delivered free: ${e.message}`); return 'free'; }
     if (res?.eventChargeLimitReached) { stopAll = true; log.info('Charge limit reached, stopping.'); if (!res.chargedCount) { undo(); return false; } }
     await saveState();
     return true;
@@ -355,17 +359,18 @@ async function chargeStay(sum) {
 // The public rate of a chain that otherwise gives its member rate only is an extra the customer asked for (chainPublicRate), paid once per hotel-stay.
 // false = the budget is used up: the public rate is not delivered, the member rate is.
 let noPublicRate = false;
-const publicEvent = 'chain-public-rate';
-function publicLeft() { // how many more public rates the budget allows. The SDK itself would charge one event over the budget to end the run, too much for an extra.
+// How many more of these events the budget allows. The SDK itself would charge one event over the budget to end the run, too much for the dearer ones.
+function eventsLeft(eventName) {
     const m = Actor.getChargingManager(); const info = m.getPricingInfo();
     if (!info.isPayPerEvent) return Infinity; // not a paid Actor (our own test version)
-    if (process.env.APIFY_IS_AT_HOME && !info.perEventPrices[publicEvent]) return 0; // no price set for it: never buy at our own cost
-    return m.calculateMaxEventChargeCountWithinLimit(publicEvent);
+    if (process.env.APIFY_IS_AT_HOME && !info.perEventPrices[eventName]) return 0; // no price set for it: never buy at our own cost
+    return m.calculateMaxEventChargeCountWithinLimit(eventName);
 }
+const publicLeft = () => eventsLeft(PUBLIC_RATE);
 async function chargePublicRate(sum) {
     if (publicLeft() < 1) { noPublicRate = true; return false; }
     const id = `${Actor.getEnv().actorRunId || 'local'}|public|${sum.hotelKey}|${sum.checkIn}`;
-    let res; try { res = await Actor.charge({ eventName: publicEvent, idempotencyKey: createHash('sha256').update(id).digest('hex').slice(0, 40) }); } catch (e) { log.warning(`charge failed, public rate delivered free: ${e.message}`); return 'free'; }
+    let res; try { res = await Actor.charge({ eventName: PUBLIC_RATE, idempotencyKey: createHash('sha256').update(id).digest('hex').slice(0, 40) }); } catch (e) { log.warning(`charge failed, public rate delivered free: ${e.message}`); return 'free'; }
     if (res?.eventChargeLimitReached) { noPublicRate = true; if (!res.chargedCount) return false; }
     return true;
 }
@@ -379,12 +384,12 @@ async function deliverNow(sum, out) {
     inHand.add(stayId);
     const priced = out.some((r) => r.rowType === 'rate' && (r.priceTotalInclTax ?? r.priceBeforeTax) > 0);
     state.saving[stayId] = priced ? 1 : 0; // known before the charge and the rows, so a restart knows which hotels to look up
-    const paid = priced ? await chargeStay(sum) : false;
+    const paid = priced ? await chargeStay(sum, out) : false;
     if (priced && !paid) { delete state.saving[stayId]; return; }
     if (paid !== true) await saveState(); // a charge has saved it already
     if (paid === true && sum.publicRateBought) {
         const extra = await chargePublicRate(sum); sum.publicRateCharged = extra === true;
-        if (!extra && sum.lowestMember != null) { out = out.filter((r) => r.source !== 'chain_api' || r.memberRate); sum.chainApiOfficial = null; }
+        if (!extra && sum.lowestMember != null) { out = out.filter((r) => r.source !== 'chain_api' || r.memberRate); sum.chainApiOfficial = null; sum.chainInCurrency = null; setGap(sum); }
     }
     sum.charged = paid === true; gstats.stays++; if (priced) gstats.priced++;
     // The prices of a hotel given twice are in the rows of the first one
@@ -568,16 +573,17 @@ async function processChainHotel(h) {
     // The hotel's own website: always when Google's prices are off, else only when Google has no brand.com price
     if (useGooglePrices ? sum.googleOfficial == null && targetFromUrl(sum.website) : sum.googleStatus === 'not_used') out.push(...await ownSite(sum, { ...base, chain: sum.chain }, sum.googleEntityName, []));
     const finish = async () => { setGap(sum); await deliver(sum, out); };
-    // Hybrid: no brand.com price on Google -> brand-direct rate from the chain-rate API (batched later per chain+location)
-    if (dr && sum.googleOfficial == null && DR_CHAINS[sum.chain] && sum.lowestDirect == null && !sum.notOnSale && sum.googleStatus !== 'blocked' && !NOT_ON_SALE.test(sum.googleStatus) && (sum.chainCode || chainCodeFromUrl(sum.chain, sum.website))) { deferred.push({ sum, out, base, finish }); return; }
+    // The chain's own price through the chain-rate API (batched later per chain+location)
+    if (dr && DR_CHAINS[sum.chain] && sum.lowestDirect == null && !sum.notOnSale && sum.googleStatus !== 'blocked' && !NOT_ON_SALE.test(sum.googleStatus) && (sum.chainCode || chainCodeFromUrl(sum.chain, sum.website))) { deferred.push({ sum, out, base, finish }); return; }
     await finish();
 }
 
-// Chain-rate API fill for Google misses: comp sets of up to 25 hotels, asked by the hotel code in the web address.
-const dr = useChainApi && isOwnerActor() && process.env.DIRECTRATE_API_KEY ? createDirectrate(process.env.DIRECTRATE_API_KEY, { log }) : null;
-if (useChainApi && !dr) log.debug('chain API: not configured, Google only');
+// Chain-rate API: comp sets of up to 25 hotels, asked by the hotel code in the web address.
+const service = servicePolicy({ hasKey: !!process.env.DIRECTRATE_API_KEY, owner: isOwnerActor(), paying: process.env.APIFY_USER_IS_PAYING === '1', wanted: useChainApi, credits: chainApiMaxCredits,
+    prices: Actor.getChargingManager().getPricingInfo().isPayPerEvent ? Actor.getChargingManager().getPricingInfo().perEventPrices : null });
+const dr = service.on ? createDirectrate(process.env.DIRECTRATE_API_KEY, { log }) : null;
 let deferred = [];
-const creditCap = Math.min(Number(chainApiMaxCredits) || 0, 25); // per run
+const creditCap = service.cap; // per run
 const NOT_SOLD = /does not sell this hotel/i; // the service's words for a hotel its chain does not offer on the dates
 const wantPublic = () => chainPublicRate && !noPublicRate && publicLeft() > 0;
 async function shopEach(list) { // public and member rate of one hotel per call; a call that gives nothing leaves the answer as it was
@@ -601,13 +607,19 @@ async function drFill() {
     const { checkIn } = day(); const items = deferred.filter((x) => x.sum.checkIn === checkIn); deferred = deferred.filter((x) => x.sum.checkIn !== checkIn);
     if (!items.length) return;
     const groups = new Map();
+    // Never ask for a hotel the customer's own maximum cost cannot pay for: the answer would cost credits and could not be delivered
+    let affordable = eventsLeft(CHAIN_STAY);
     for (const it of items) {
+        if (affordable-- < 1 && !DR_UNPROVEN.has(DR_CHAINS[it.sum.chain])) { it.sum.chainApiStatus = 'over_budget'; continue; }
         const drc = DR_CHAINS[it.sum.chain]; it.code = it.sum.chainCode || chainCodeFromUrl(it.sum.chain, it.sum.website);
         groups.set(drc, [...(groups.get(drc) || []), it]);
     }
     // Out of credits is not the hotel's fault: skip quietly (the usage call is free)
     const left = await dr.usage().then((r) => r.json?.credits_remaining ?? null).catch(() => null);
-    if (left != null && left < 1) { log.info('chain API: no credits left'); groups.clear(); }
+    const leftOut = (status) => { for (const [drc, arr] of groups) if (!DR_UNPROVEN.has(drc)) { for (const it of arr) it.sum.chainApiStatus = status; groups.delete(drc); } };
+    if (left != null && left < 1) { log.warning('chain API: no credits left this month'); leftOut('month_used_up'); }
+    else if (service.reserve && !(left > service.reserve)) leftOut('free_plan'); // unknown counts as not enough
+    else if (creditCap < 1) leftOut(service.trial ? 'free_plan' : 'skipped');
     for (const drc of DR_UNPROVEN) { for (const it of groups.get(drc) || []) it.sum.chainApiStatus = 'unproven'; groups.delete(drc); }
     if (deadline.closing() || leaving) groups.clear();
     // The public rate was asked for: one call per hotel gives both rates, so the group call before it is left out when the credits allow it
@@ -619,7 +631,7 @@ async function drFill() {
     for (const [drc, arr] of groups) {
         for (let i = 0; i < arr.length; i += 25) {
             const batch = arr.slice(i, i + 25); const codes0 = [...new Set(batch.map((b) => b.code))];
-            if (dr.credits + compsetCredits(drc, codes0.length) > creditCap) { log.warning(`chain API: limit of ${creditCap} credits per run reached`); break; }
+            if (dr.credits + compsetCredits(drc, codes0.length) > creditCap) { log.warning(`chain API: limit of ${creditCap} credits per run reached`); if (service.trial) for (const it of arr.slice(i)) it.sum.chainApiStatus = 'free_plan'; break; }
             if (dr.dead || deadline.closing()) break;
             try {
                 // one bad code makes the chain's site refuse the whole batch: split it until the bad one is alone
@@ -665,7 +677,7 @@ async function drFill() {
             it.out.push(row); it.sum.chainApiCurrency = row.currencyReturned;
             const value = row.priceTotalInclTax ?? row.priceBeforeTax; const basis = row.priceTotalInclTax != null ? 'inclTax' : 'beforeTax';
             // What members pay is never shown as the hotel's public price
-            if (member) { it.sum.lowestMember = value; it.sum.chainApiBasis ||= basis; } else { it.sum.chainApiOfficial = value; it.sum.chainApiBasis = basis; }
+            if (member) { it.sum.lowestMember = value; it.sum.chainApiBasis ||= basis; } else { it.sum.chainApiOfficial = value; it.sum.chainApiBasis = basis; it.sum.chainInCurrency = basis !== 'inclTax' ? null : row.currencyReturned.toUpperCase() === currency.toUpperCase() ? value : row.priceTotalConverted ?? null; }
         }
     }
     if (dr.dead) log.warning(`chain API: left out for the rest of the run (${dr.dead})`);

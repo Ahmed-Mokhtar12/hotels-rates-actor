@@ -1,8 +1,8 @@
 {
   "actorSpecification": 1,
   "name": "hotels-direct-rates",
-  "title": "Hotel Direct Rates Scraper & Rate Parity Checker",
-  "description": "Compare a hotel's official-site price with the cheapest OTA (Booking.com, Expedia, Agoda) and get the rate parity gap. One hotel, a comp set, or every Marriott, Hilton, IHG, Hyatt, Accor, Rotana or Jumeirah hotel in a city. Uses Google Hotels. Many dates, 16 currencies. Pay only for priced stays.",
+  "title": "Hotel Direct Rates Scraper: Prices from Hotel Websites",
+  "description": "Get the price hotels ask on their own websites: Marriott, Hilton, Hyatt, IHG, Four Seasons, Mandarin Oriental, Best Western and more. One hotel, a comp set, or every hotel of a chain in a city, for many dates. Optional: Booking.com, Expedia and Agoda prices with the rate parity gap. Pay only for priced stays.",
   "version": "0.1",
   "buildTag": "latest",
   "input": "./input_schema.json",

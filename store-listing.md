@@ -1,21 +1,30 @@
-# Apify Store listing – Hotel Direct Rates (28 Dec 2026)
+# Apify Store listing – Hotel Direct Rates (30 Dec 2026, NOT published yet)
 
 **Publisher:** DigitLab
 
 ## Title
-Hotel Direct Rates Scraper & Rate Parity Checker
+Hotel Direct Rates Scraper: Prices from Hotel Websites
 
 ## Description
-Compare a hotel's official-site price with the cheapest OTA (Booking.com, Expedia, Agoda) and get the rate parity gap. One hotel, a comp set, or every Marriott, Hilton, IHG, Hyatt, Accor, Rotana or Jumeirah hotel in a city. Uses Google Hotels. Many dates, 16 currencies. Pay only for priced stays.
+Get the price hotels ask on their own websites: Marriott, Hilton, Hyatt, IHG, Four Seasons, Mandarin Oriental, Best Western and more. One hotel, a comp set, or every hotel of a chain in a city, for many dates. Optional: Booking.com, Expedia and Agoda prices with the rate parity gap. Pay only for priced stays.
 
 ## SEO title
-Hotel Rate Parity API: Official Site vs OTA Prices
+Hotel Rates API: Prices from Hotels' Own Websites
 
 ## SEO description
-Get hotel direct rates and OTA prices for any dates. Check rate parity for one hotel, a comp set or a whole chain in a city. $4 per 1,000 priced stays.
+Hotel direct rates for any dates: Marriott, Hilton, Hyatt, IHG and more, public and member prices, with an optional rate parity check against OTAs.
+
+## Prices (events, per 1,000)
+| Event | Title | Price |
+|---|---|---|
+| `hotel-stay` | Hotel-stay with a price | $4 |
+| `chain-stay` | Hotel-stay of Marriott, Hilton, Hyatt, IHG, Choice, Meliá or Premier Inn, price of the chain itself | $15 |
+| `chain-public-rate` | Marriott: public rate beside the member rate | $3 |
+
+All three in ONE change: Apify allows one significant price change a month.
 
 ## Example input
-`{"hotels": ["Atlantis The Palm Dubai", "Pulitzer Amsterdam"], "nights": 1, "currency": "USD"}`
+`{"hotels": ["Hilton London Hyde Park", "Mandarin Oriental Hyde Park London"], "nights": 1, "currency": "GBP"}`
 
 ## Categories
 Travel, E-commerce, Automation

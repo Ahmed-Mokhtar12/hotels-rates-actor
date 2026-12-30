@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const BASE = { useGooglePrices: true, useChainApi: true, checkIn: '2030-01-10', useProxy: false, chains: ['hilton'], locations: ['Test City'], minGoogleDelayMs: 5 };
+const BASE = { useGooglePrices: true, useChainApi: false, checkIn: '2030-01-10', useProxy: false, chains: ['hilton'], locations: ['Test City'], minGoogleDelayMs: 5 };
 function setup(input) {
     const dir = mkdtempSync(path.join(tmpdir(), 'run-')); const kv = path.join(dir, 'key_value_stores/default');
     mkdirSync(kv, { recursive: true }); writeFileSync(path.join(kv, 'INPUT.json'), JSON.stringify({ ...BASE, ...input }));
@@ -88,13 +88,19 @@ test('whole runs', T, async (t) => {
             const r = await run(setup({ hotels: Array.from({ length: 150 }, (_, i) => `google:ChTestHotel${String(i).padStart(4, '0')}`), chains: [], locations: [] }), { blockEvery: 25, hotels: 150 }, { TEST_PAUSE_SCALE: '0.001' });
             assert.equal(r.code, 0, r.log); assert.equal(uniq(r), 150); assert.equal(r.rates.length, 150); assert.equal(r.req.length, 156);
         }),
-        t.test('chain API fills hotels without an official price', async () => {
-            const r = await run(setup({}), { apiHotels: 5 });
-            assert.equal(r.code, 0, r.log); assert.equal(r.rates.filter((x) => x.source === 'chain_api').length, 5); assert.equal(uniq(r), 20);
+        t.test('chain price service beside Google prices: the chain\'s own price for every hotel, and the gap uses it', async () => {
+            const r = await run(setup({ useChainApi: true }), { apiHotels: 5 });
+            assert.equal(r.code, 0, r.log); assert.equal(uniq(r), 20); assert.equal(r.rates.filter((x) => x.source === 'chain_api').length, 20); assert.equal(r.sums.filter((x) => x.googleOfficial != null).length, 15);
+            assert.ok(r.sums.every((x) => x.chainApiOfficial === 120 && x.charged && x.priceFor === 'everyone'));
+            assert.ok(r.sums.every((x) => x.otaMin == null || x.parityDiff === 120 - x.otaMin), JSON.stringify(r.sums[0]));
+        }),
+        t.test('chain price service: killed in the middle, then restarted, no hotel twice', async () => {
+            const dir = setup({ useChainApi: true, checkInDates: ['2030-01-11'] }); const a = await run(dir, { crashAfter: 30 }); assert.equal(a.signal, 'SIGKILL');
+            const b = await run(dir, {}); assert.equal(b.code, 0, b.log); assert.equal(b.sums.length, 40); assert.equal(uniq(b), 40); assert.match(b.log, /40 of 40 hotel-stays priced/);
         }),
         t.test('chain API down or out of credits: Google prices still come, few calls are made', async () => {
             for (const api of ['down', 'quota']) {
-                const r = await run(setup({}), { apiHotels: 5, api });
+                const r = await run(setup({ useChainApi: true }), { apiHotels: 5, api });
                 assert.equal(r.code, 0, r.log); assert.equal(uniq(r), 20); assert.equal(r.rates.length, 15);
                 assert.ok(r.req.filter((x) => /compset|shop/.test(x.api || '')).length <= 8);
             }
@@ -206,7 +212,7 @@ test('whole runs', T, async (t) => {
             assert.equal(r.code, 0, r.log.slice(-1500)); assert.equal(uniq(r), 120); assert.equal(r.rates.length, 120);
         }),
         t.test('chain price service, without Google prices: public rate, member rate, sold out, and out of credits', async () => {
-            const own = { useGooglePrices: false, useHotelList: false, chainApiMaxCredits: 25 }; const at = { days: 'any' }; const calls = (r, x) => r.req.filter((q) => (q.api || '').endsWith(x)).length;
+            const own = { useChainApi: true, useGooglePrices: false, useHotelList: false, chainApiMaxCredits: 25 }; const at = { days: 'any' }; const calls = (r, x) => r.req.filter((q) => (q.api || '').endsWith(x)).length;
             const secret = (r) => { assert.ok(!r.log.includes('dr-secret-key'), 'key in the log'); assert.ok(!JSON.stringify(r.rows).includes('dr-secret-key'), 'key in the rows'); };
             const mar = { ...own, chains: ['marriott'] }; const m = { ...at, api: 'member', marriott: true };
             const [pub, member, both, tight, sold, quota, late, budget, bare, full] = await Promise.all([run(setup(own), at), run(setup(mar), m), run(setup({ ...mar, chainPublicRate: true }), m),
@@ -228,7 +234,8 @@ test('whole runs', T, async (t) => {
             assert.equal(tight.sums.filter((s) => s.lowestMember === 108).length, 20); assert.equal(tight.sums.filter((s) => s.chainApiOfficial === 120).length, 4); assert.equal(tight.sums.filter((s) => s.publicRateCharged).length, 4);
             // the user's budget ends: no public rate is delivered that was not paid for
             assert.equal(budget.code, 0, budget.log); assert.ok(budget.sums.length > 0 && budget.sums.length < 20, `${budget.sums.length}`);
-            assert.equal(budget.sums.filter((s) => s.publicRateCharged).length, 3); assert.equal(budget.sums.filter((s) => s.charged).length, 4); // the SDK ends a run with one event over the budget
+            assert.equal(budget.sums.filter((s) => s.publicRateCharged).length, 3); assert.equal(budget.sums.filter((s) => s.charged).length, 3); // never one event over the budget
+            assert.equal(budget.sums.filter((s) => s.chainApiStatus === 'over_budget' && !s.charged && /maximum cost/.test(s.message)).length, 14); assert.equal(calls(budget, '/shop'), 6); // not asked for what cannot be paid
             assert.ok(budget.sums.every((s) => (s.chainApiOfficial != null) === s.publicRateCharged)); assert.equal(budget.rates.filter((r) => !r.memberRate).length, budget.sums.filter((s) => s.publicRateCharged).length);
             assert.ok(sold.sums.every((s) => s.status === 'no_price' && !s.charged && /sold out/.test(s.noPriceReason)), sold.sums[0].noPriceReason);
             // credits used up: no price, no charge, one refused call; prices already received stay
@@ -236,14 +243,14 @@ test('whole runs', T, async (t) => {
             assert.equal(late.sums.filter((s) => s.lowestMember === 108).length, 20); assert.equal(late.sums.filter((s) => s.chainApiOfficial === 120).length, 3);
         }),
         t.test('chain price service: a chain whose prices failed the check is not asked and costs nothing', async () => {
-            const r = await run(setup({ useGooglePrices: false, chains: ['wyndham'], locations: ['Dubai'] }), { days: 'any' });
+            const r = await run(setup({ useChainApi: true, useGooglePrices: false, chains: ['wyndham'], locations: ['Dubai'] }), { days: 'any' });
             assert.equal(r.code, 0, r.log); assert.ok(r.sums.length > 5); assert.ok(r.sums.every((s) => s.chainApiStatus === 'unproven' && s.status === 'not_read' && !s.charged && /did not pass our check/.test(s.noPriceReason)), JSON.stringify(r.sums[0]));
             assert.equal(r.req.filter((q) => /compset|shop/.test(q.api || '')).length, 0);
         }),
         t.test('chain price service: a hotel without an answer is asked once more', async () => {
-            const r = await run(setup({ useGooglePrices: false, useHotelList: false }), { days: 'any', api: 'stumbles' });
+            const r = await run(setup({ useChainApi: true, useGooglePrices: false, useHotelList: false }), { days: 'any', api: 'stumbles' });
             assert.equal(r.code, 0, r.log); assert.equal(r.sums.filter((s) => s.chainApiOfficial === 120).length, 20); assert.equal(r.req.filter((q) => /compset/.test(q.api || '')).length, 2);
-            const one = await run(setup({ useGooglePrices: false, chains: [], locations: [], hotels: ['google:ChTestHotel0003'] }), { days: 'any', api: 'notSold' });
+            const one = await run(setup({ useChainApi: true, useGooglePrices: false, chains: [], locations: [], hotels: ['google:ChTestHotel0003'] }), { days: 'any', api: 'notSold' });
             assert.equal(one.sums[0].status, 'no_price', one.log); assert.equal(one.sums[0].chainApiStatus, 'closed'); assert.equal(one.sums[0].charged, false);
         }),
         t.test('a booking site address is refused, free', async () => {
