@@ -8,11 +8,12 @@ Updated: 2026-12-30
   - Clean lists: the Hyatt, IHG and Radisson lists of All the Places are out; those hotels are found on Google (names only). Back: `git revert` of that part. City centres in the list were still worked out with them. Berlin: 27 of 30 IHG and Hyatt hotels priced in 161 s.
   - Dubai 0 of 43: directrate answers 401 "invalid or inactive key" since 16:46 Dubai. The rows are free and say the service could not be used. The owner has to put the new key on the dev and the public Actor.
 - 17:00 Dubai: the owner added the key to the public Actor and a build started in the web Console made public 0.1.30. Checked: all 32 files equal `b7841a0` (0.1.29); a live run that asked for the price service on purpose got Google prices only and never called it (`isOwnerActor()` lets only the dev Actor use the key). The next public build is 0.1.31 or later.
+- 17:00 Dubai: the owner put the new key on dev too; dev 0.1.139 (same code, new key) works. Dubai with clean lists: 38 of 43 IHG and Hyatt hotels priced in 152 s, 9.75 credits, the others closed or without a chain code. Nothing technical is left before publishing; his OK for the prices and the lists is.
 **Owner's card answer, 30 Dec 16:11 Dubai: do not publish now.** The live version is 0.1.29 (the input page alone, his separate OK at 16:32); nothing of this release (code, prices, listing, canary) goes out without a new OK. The letter is not sent.
 
 Owner, 30 Dec 14:10 Dubai, "yes go ahead": big test, then publishing only after he has seen the result; about $15 per 1,000 for chains of the service, $18 with Marriott's public rate; letter to the developer of `boncross` only after he has read it.
 
-**Test.** 12 cities (London, Dubai, Orlando, New York, Jeddah, Paris, Toronto, Barcelona, Berlin, Istanbul, Singapore, Bangkok), two dates each between January and July 2027, two nights, seven chains, no price from Google in the output.
+**Test.** 12 cities (London, Dubai, Orlando, New York, Jeddah, Paris, Toronto, Barcelona, Berlin, Istanbul, Singapore, Bangkok), two dates each between January and July 2027, one to three nights, seven chains, no price from Google in the output.
 
 | Chain | Priced | Public price with tax against Google's official one |
 |---|---|---|
