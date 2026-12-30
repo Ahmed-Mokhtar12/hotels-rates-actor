@@ -2,7 +2,7 @@
 30 Dec 2026. Source: the suppliers' own public pages. No supplier API was called, nothing paid.
 Coverage and price accuracy are therefore the suppliers' claims, not our measurements.
 
-Decision, 30 Dec: the owner dropped StayAPI as too expensive. Only VistaLink stays open; its letter was sent on 30 Dec with the owner's OK, waiting for the answer.
+Decision, 30 Dec: the owner dropped StayAPI as too expensive. Only VistaLink stays open; its letter was sent on 30 Dec with the owner's OK, waiting for the answer. ScraperCompany found the same evening as a second candidate for independents.
 
 ## Result
 | | 1. VistaLink (London) | 2. StayAPI (Singapore) |
@@ -28,6 +28,25 @@ VistaLink first: the only one found that covers both gaps with the hotel's own p
 - VistaLink's own study has only 3,609 of 716,974 comparisons in the Middle East. Gulf coverage must be tested. Hotel lookup is free and tells whether a hotel can be priced.
 - VistaLink is young (its v2 live prices opened 15 Oct 2026). No independent review found for either.
 
+## Second look, 30 Dec evening: Bluedoor, ScraperCompany, HotelPricesAPI
+Read from public pages only. No account, no key, nothing sent.
+
+| | VistaLink | ScraperCompany (Canada) | Bluedoor (Seattle) |
+|---|---|---|---|
+| Offered today | Yes | Yes | No: all hotel, pricing and terms pages answer 404; the site now sells a public-records tool |
+| Independent hotels | 129 booking systems, SynXis named | "Over 50" booking systems, list not published | Archive of 10 Aug 2026: 250k+, SynXis, SiteMinder, Cloudbeds, US listings |
+| Accor | Yes | Not mentioned on the pages read | Not listed |
+| Price per 1,000 stays | $20 live, $15 in batches, $2 stored | $8 pack ($20 one time), $4.90 / $3.17 / $2.39 on the $49 / $99 / $299 plans; "few" hotels cost 19 credits instead of 4 (about 5 times more) | Paid price never shown |
+| Tax | Total with tax, split | Each rate says if tax is included; can be empty when the hotel's system does not say | Not stated |
+| Public or member rate | Flagged | Flagged, kept apart | Not stated |
+| Use in our paid actor | Written agreement needed (5.3) | Allowed "in your own products" (8), but not reselling access or a competing API service without written permission. It sells the same kind of Actor on Apify at $6, so ask in writing | Terms page gone |
+| How prices are collected | Blocked sites: not said | Public booking page, no login; retries; a refusal gives an error, free. Says nothing on bot protection. Not a licence from hotels | Not stated |
+| Free trial | $5 a month | 50 credits (about 12 stays), 500 more with a card | Gone |
+
+- Bluedoor: closed, drop it.
+- ScraperCompany: second candidate for independents, cheaper than VistaLink. It does not replace VistaLink for Accor. Real coverage unknown until tested; its terms do not forbid testing.
+- HotelPricesAPI: $0.08 to $0.20 per 1,000, but its prices look like booking sites' prices, not the hotel's own. Does not fit.
+
 ## Checked and not chosen
 - Aggregate Intelligence: brand sites included, sold to travel technology firms; price and terms by quote only. Backup.
 - Lighthouse: brand-site prices, but its terms forbid sharing without written consent; price by quote.
@@ -44,3 +63,5 @@ VistaLink first: the only one found that covers both gaps with the hotel's own p
 ## Sources
 vistalink.com: /developers/pricing, /terms-of-use, /developers/docs/hotels, /developers/docs/changelog, /research/where-to-book
 stayapi.com: /apis/accor, /apis/radisson, /apis/wyndham, /terms
+scrapercompany.com: /hotel-direct-rates-api, /pricing, /terms (10 Dec 2026), /docs/reference/official, /docs/guides/official-site-rates
+bluedoor.sh: / and the archived /apis/hotels of 10 Aug 2026 on web.archive.org

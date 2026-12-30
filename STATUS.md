@@ -4,6 +4,7 @@ Updated: 2026-12-30
 ## 30 Dec — suppliers for Accor and independent hotels (research, nothing bought)
 - Best two: VistaLink (Accor and independents, live $20 per 1,000, needs a written agreement) and StayAPI (Accor, Radisson, Wyndham, from $149 a month). Details: docs/SUPPLIERS.md.
 - Coverage and accuracy are the suppliers' claims, not tested by us. StayAPI dropped by the owner on 30 Dec (too expensive). The VistaLink letter was sent on 30 Dec with his OK. Next: their written yes, then a small test.
+- Evening of 30 Dec: Bluedoor no longer offers its hotel service. ScraperCompany (over 50 booking systems, $2.39 to $8 per 1,000, Accor not mentioned) is a second candidate for independents; not tested, no account opened. It also sells a competing Actor, so written permission is needed.
 
 ## 29 Dec — groups with an everyday name (PUBLISHED as public build 0.1.27 on 29 Dec, 09:46 Dubai, owner's OK; dev 0.1.84)
 - FIVE in Dubai: chain mode found 3 hotels one evening and 1 of 3 the next morning, on builds 0.1.25 and 0.1.26 alike. Google's list for "FIVE hotel" changes from one search to the next. Now each hotel of FIVE and of Central Hotels is also searched by its own name. FIVE Dubai 3 of 3 on two dates, Zurich 1 of 1, Central 3 of 3, all priced. On the live build: FIVE 3 of 3, Central 3 of 3, 6 charged once each, canary 6 of 6.
