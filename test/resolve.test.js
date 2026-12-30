@@ -42,9 +42,27 @@ test('the right name with the wrong city is refused, with the right one accepted
 test('an empty search page is not "no such hotel"', async () => {
     const r = await google({}).byName('Fairmont Dubai'); assert.equal(r.status, 'not_read'); assert.equal(r.final, false);
 });
+test('a spelling Google never answers is asked once more without the word "hotel"', async () => {
+    HOTELS.ChJWRiyadh00001 = { name: 'JW Marriott Hotel Riyadh', address: 'King Fahd Road, Riyadh, Saudi Arabia', website: 'https://www.marriott.com/en-us/hotels/ruhjb-jw-marriott-hotel-riyadh/overview/', geo: [24.7, 46.7] };
+    assert.equal((await google({ 'jw marriott riyadh': ['ChJWRiyadh00001'] }).byName('JW Marriott Hotel Riyadh')).key, 'ChJWRiyadh00001');
+    assert.equal((await google({ 'jw marriott riyadh': ['ChJWRiyadh00001'] }).byUrl(HOTELS.ChJWRiyadh00001.website, ['jw marriott hotel riyadh'])).key, 'ChJWRiyadh00001');
+});
 test('a web address: same site wins, one-word domains are understood', async () => {
     assert.equal((await google({ goring: ['ChGoring0000001', 'ChFairmontDubai'] }).byUrl('https://www.thegoring.com/rooms', ['thegoring'])).key, 'ChGoring0000001');
     const r = await google({ crowne: ['ChCrownePlaza01'] }).byUrl('https://www.ihg.com/crowneplaza/hotels/us/en/dubai/dxbdc/hoteldetail', ['Crowne Plaza Dubai']); assert.equal(r.ok, false);
+});
+test('an address with the code of one hotel and the name of another gives no price', async () => {
+    const m = (x) => `https://www.marriott.com/en-us/hotels/${x}/overview/`; const mixed = m('dxbsi-sheraton-mall-of-the-emirates-hotel-dubai'); const name = ['sheraton mall of the emirates hotel dubai'];
+    HOTELS.ChSheratonMall1 = { name: 'Sheraton Mall of the Emirates Hotel, Dubai', address: 'Sheikh Zayed Rd, Al Barsha, Dubai, United Arab Emirates', website: m('dxbml-sheraton-mall-of-the-emirates-hotel-dubai'), geo: [25.11, 55.2] };
+    HOTELS.ChSheratonCreek = { name: 'Sheraton Dubai Creek Hotel & Towers', address: 'Baniyas Rd, Dubai, United Arab Emirates', website: m('dxbsi-sheraton-dubai-creek-hotel-and-towers'), geo: [25.26, 55.31] };
+    for (const list of [['ChSheratonMall1', 'ChSheratonCreek'], ['ChSheratonCreek', 'ChSheratonMall1'], ['ChSheratonMall1']]) {
+        const r = await google({ sheraton: list }).byUrl(mixed, name); assert.equal(r.ok, false, list.join()); assert.equal(r.status, 'address_conflict'); assert.ok(r.options.includes('Sheraton Mall of the Emirates Hotel, Dubai'));
+    }
+    assert.equal((await google({ sheraton: ['ChSheratonMall1', 'ChSheratonCreek'] }).byUrl(m('dxbml-sheraton-mall-of-the-emirates-hotel-dubai'), name)).key, 'ChSheratonMall1');
+    // The site itself answered with the hotel of the code, so only that one is on the list: the name in the address is searched once
+    const r = await google({ creek: ['ChSheratonCreek'], mall: ['ChSheratonMall1'] }).byUrl(mixed, ['Sheraton Dubai Creek Hotel & Towers', name[0]]); assert.equal(r.status, 'address_conflict');
+    // A hotel that changed its name keeps its code: no other hotel has the old name, so the code decides
+    assert.equal((await google({ sheraton: ['ChSheratonCreek'] }).byUrl(m('dxbsi-sheraton-deira-old-name'), ['sheraton deira old name'])).key, 'ChSheratonCreek');
 });
 test('addresses of one chain: the hotel code decides', () => {
     const h = (c, n) => `https://www.hilton.com/en/hotels/${c}-${n}/`;

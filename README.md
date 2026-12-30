@@ -1,6 +1,6 @@
 # Hotel Direct Rates Scraper: Prices from Hotel Websites
 
-**Hotel Direct Rates** gives you the price a hotel asks on **its own website** for your dates: Marriott, Hilton, Hyatt, IHG, Choice, Meliá, Premier Inn, Four Seasons, Mandarin Oriental, Best Western, Travelodge and more. Enter hotel names or website addresses, or pick a chain and a city to get every hotel of that chain there. If you want, the booking sites (Booking.com, Expedia, Agoda) come beside it with the **rate parity gap**.
+**Hotel Direct Rates** gives you the price a hotel asks on **its own website** for your dates: Marriott, Hilton, Hyatt, IHG, Choice, Meliá, Premier Inn, Four Seasons, Mandarin Oriental, Best Western, Travelodge and more. Paste the web address of each hotel and choose the date, or pick a chain and a city to get every hotel of that chain there. If you want, the booking sites (Booking.com, Expedia, Agoda) come beside it with the **rate parity gap**.
 
 No hotel codes, no login. Hotels without a price are free and come with the reason. Use it as a hotel rates API, on a schedule, or from an AI agent.
 
@@ -59,11 +59,13 @@ About 1 in 10 independent hotels uses a booking system this Actor can read. We s
 
 ## Two ways to use it
 
-**1. Your own list of hotels** (one hotel or a comp set):
+**1. Your own list of hotel addresses** (one hotel or a comp set):
 
 ```json
-{ "hotels": ["Hilton London Hyde Park", "Mandarin Oriental Hyde Park London", "https://www.marriott.com/LONXP"], "checkIn": "2027-02-12", "nights": 2, "currency": "GBP" }
+{ "hotels": ["https://www.hilton.com/en/hotels/lonhitw-london-hilton-on-park-lane/", "https://www.mandarinoriental.com/en/london/hyde-park"], "checkIn": "2027-02-12", "nights": 2, "currency": "GBP" }
 ```
+
+Copy the address of the hotel's page from your browser, on the hotel's own website or its chain's. Hotel names with the city work too: `"Rove Downtown Dubai"`.
 
 **2. Every hotel of a chain in a city:**
 
@@ -123,7 +125,7 @@ Prices are for the whole stay in one room.
 - **Compared with the official price.** @@BIGTEST@@
 - **Chains that fail the check are left out.** Radisson and Wyndham did not pass it, so the Actor gives no price for them instead of a doubtful one.
 - **A member price is never shown as the public price.** Marriott comes with the member rate, marked as such, unless you ask for the public one.
-- **Right hotel or no price.** A name that fits several hotels gets a free row that asks which one. 54 names with a wrong city: none got a price.
+- **Right hotel or no price.** A name that fits several hotels gets a free row that asks which one. 54 names with a wrong city: none got a price. When the hotel code in an address belongs to one hotel and the name in it to another, you get a free row that says so.
 - **A price without a currency is not given.**
 - **One charge per real hotel and date.** The same hotel written in two ways is charged once.
 
@@ -131,9 +133,9 @@ Prices are for the whole stay in one room.
 
 | Field | Description |
 |---|---|
-| `hotels` | Hotel name with city, the hotel's own website, or `google:KEY`. Surest: `"https://www.hotel.com \| Hotel Name City"`. Links to booking sites and maps are refused |
+| `hotels` | The hotel's page on its own website or its chain's, a hotel name with its city, or `google:KEY`. Surest: `"https://www.hotel.com \| Hotel Name City"`. Links to booking sites and maps are refused |
 | `chains`, `locations` | Chain mode, at most 5 locations per run |
-| `checkIn`, `nights`, `adults` | `YYYY-MM-DD`, or a moving date such as `+30d` (counted in UTC); empty means 30 days from today. Default 1 night, 2 adults |
+| `checkIn`, `nights`, `adults` | `YYYY-MM-DD`, or a moving date such as `30 days` or `+30d` (counted in UTC); empty means 30 days from today. Default 1 night, 2 adults |
 | `checkInDates`, `dateFrom`, `dateTo`, `maxDates` | Many dates |
 | `currency` | The currency for converted prices and for Google: USD, EUR, GBP, AED, SAR, KWD, QAR, BHD, OMR, EGP, JOD, TRY, INR, CHF, JPY, CNY |
 | `useChainApi` | The seven chains at $15 per 1,000. On by default |

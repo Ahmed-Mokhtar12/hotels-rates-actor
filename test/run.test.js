@@ -253,6 +253,10 @@ test('whole runs', T, async (t) => {
             const one = await run(setup({ useChainApi: true, useGooglePrices: false, chains: [], locations: [], hotels: ['google:ChTestHotel0003'] }), { days: 'any', api: 'notSold' });
             assert.equal(one.sums[0].status, 'no_price', one.log); assert.equal(one.sums[0].chainApiStatus, 'closed'); assert.equal(one.sums[0].charged, false);
         }),
+        t.test('chain price service: an address with the code of one hotel and the name of another is never priced', async () => {
+            const r = await run(setup({ useChainApi: true, useGooglePrices: false, chains: [], locations: [], hotels: ['https://www.hilton.com/en/hotels/dxb1003-hilton-riverside-palace-dubai/'] }), { days: 'any', names: { 5: 'Hilton Riverside Palace Dubai' } });
+            assert.equal(r.code, 0, r.log); assert.equal(r.sums[0].googleStatus, 'address_conflict', JSON.stringify(r.sums[0])); assert.equal(r.rates.length, 0); assert.equal(r.sums[0].charged, false); assert.equal(r.req.filter((q) => /compset|shop/.test(q.api || '')).length, 0);
+        }),
         t.test('a booking site address is refused, free', async () => {
             const r = await run(setup({ hotels: ['https://www.booking.com/hotel/ae/x.html'], chains: [], locations: [] }), {});
             assert.equal(r.code, 0, r.log); assert.equal(r.req.length, 0); assert.equal(r.sums[0].status, 'check_name'); assert.equal(r.sums[0].charged, false);

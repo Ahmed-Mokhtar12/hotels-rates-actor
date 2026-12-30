@@ -10,7 +10,7 @@ const N = F.hotels ?? 20;
 let n = 0; let pages = 0; let apiCalls = 0; const apiSeen = new Set(); const seen = new Map();
 const note = (x) => appendFileSync(process.env.FAKE_LOG, `${JSON.stringify(x)}\n`);
 const key = (i) => `ChTestHotel${String(i).padStart(4, '0')}`;
-const nameOf = (i) => `${F.marriott ? 'Marriott' : 'Hilton'} Test City ${i}`;
+const nameOf = (i) => F.names?.[i] || `${F.marriott ? 'Marriott' : 'Hilton'} Test City ${i}`;
 const list = () => `<html><title>hotels</title>${Array.from({ length: N }, (_, i) => `<div>[null,"${nameOf(i)}",[[25.${String(1000 + i)},55.${String(1000 + i)}]]${'<i></i>'.repeat(300)}<span aria-label="${nameOf(i)}"></span><a href="/travel/hotels/entity/${key(i)}">x</a></div>`).join('')}</html>`;
 const item = (i) => `<div>${'<i></i>'.repeat(300)}<span aria-label="${nameOf(i)}"></span><a href="/travel/hotels/entity/${key(i)}">x</a></div>`;
 const head = (i) => `<html><title>${nameOf(i)} - Google hotels</title><span>Open ${nameOf(i)} in a new tab.</span>`;

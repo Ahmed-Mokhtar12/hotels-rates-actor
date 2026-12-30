@@ -182,6 +182,16 @@ Updated: 2026-12-30
 - Next: build the first site readers on dev, starting with those four.
 - Cost of these tests about $0.41, project about $5.4 of the $10 cap.
 
+## 30 Dec, 14:50 Dubai: new input page, URLs and date first (NOT published, private preview Actor `hotels-direct-rates-preview`, build 0.1.2)
+- Owner, 30 Dec: input page like his screenshot of a Marriott scraper, "the user inserts the URL of the hotel", then "The URL and date".
+- Form: `hotels` (title "Hotel URLs", two example addresses), `checkIn` with a calendar (date, or "30 days"), then five closed sections: stay and currency, more dates, more prices, whole chain in a city, advanced. No field was renamed or removed. `checkIn` has no example value on purpose: it would add a paid date to every list of dates.
+- Code = live code (default branch + docs of 0.1.28 patch, now part of this branch) + the fixes below. No directrate, no brand-site prices: prices come from the same place as in 0.1.28.
+- The address in his screenshot (`dxbsi-sheraton-mall-of-the-emirates...`) is mixed: marriott.com opens Sheraton Dubai Creek for it (seen in Chrome), Mall of the Emirates has the code `dxbml`. Build 0.1.28 refused it with `/overview`, and with `/rooms/` gave the Creek price. Now such an address gives a free row (`googleStatus: address_conflict`) with both names.
+- Same 55 addresses, stay 10 Feb 2027: live build 39 priced; first preview build 41 priced (Four Seasons, Accor and Claridge's gained; Atlantis and Grand Hyatt Nashville lost to an unread page that time, Atlantis priced in 4 of 4 runs after it). No address with a known hotel gave another hotel. The second preview build read JW Marriott Riyadh, never answered before.
+- Google was slow and blocked more than usual, because the large chain test ran at the same time.
+- Saved inputs with `+30d`, `tomorrow` and names run as before. Not seen: how the Console form shows an old `+30d` in the calendar field (Chrome stopped answering). Look at it before publishing.
+- Next: owner's OK, then publish as its own release or together with the brand-price release (branch claude/project-thread-8hkfcu merges this form).
+
 ## 29 Dec — groups with an everyday name (PUBLISHED as public build 0.1.27 on 29 Dec, 09:46 Dubai, owner's OK; dev 0.1.84)
 - FIVE in Dubai: chain mode found 3 hotels one evening and 1 of 3 the next morning, on builds 0.1.25 and 0.1.26 alike. Google's list for "FIVE hotel" changes from one search to the next. Now each hotel of FIVE and of Central Hotels is also searched by its own name. FIVE Dubai 3 of 3 on two dates, Zurich 1 of 1, Central 3 of 3, all priced. On the live build: FIVE 3 of 3, Central 3 of 3, 6 charged once each, canary 6 of 6.
 

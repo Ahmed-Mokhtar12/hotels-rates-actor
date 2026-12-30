@@ -24,7 +24,7 @@ Hotel direct rates for any dates: Marriott, Hilton, Hyatt, IHG and more, public 
 All three in ONE change: Apify allows one significant price change a month.
 
 ## Example input
-`{"hotels": ["Hilton London Hyde Park", "Mandarin Oriental Hyde Park London"], "nights": 1, "currency": "GBP"}`
+`{"hotels": ["https://www.hilton.com/en/hotels/lonhitw-london-hilton-on-park-lane/", "https://www.mandarinoriental.com/en/london/hyde-park"], "nights": 1, "currency": "GBP"}`
 
 ## Categories
 Travel, E-commerce, Automation
