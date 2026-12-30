@@ -1,7 +1,9 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2026-12-30
 
-## 30 Dec, 15:20 Dubai — big test of the chains and release candidate (dev 0.1.136, NOT published; waits for the owner's OK)
+## 30 Dec, 15:20 Dubai — big test of the chains and release candidate (dev 0.1.136, NOT published)
+**Owner's card answer, 30 Dec 16:11 Dubai: do not publish now.** The live version stays 0.1.28; nothing of this release (code, prices, listing, canary) goes out without a new OK. The letter is not sent.
+
 Owner, 30 Dec 14:10 Dubai, "yes go ahead": big test, then publishing only after he has seen the result; about $15 per 1,000 for chains of the service, $18 with Marriott's public rate; letter to the developer of `boncross` only after he has read it.
 
 **Test.** 12 cities (London, Dubai, Orlando, New York, Jeddah, Paris, Toronto, Barcelona, Berlin, Istanbul, Singapore, Bangkok), two dates each between January and July 2027, two nights, seven chains, no price from Google in the output.
