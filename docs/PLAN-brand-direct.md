@@ -1,7 +1,7 @@
 # Prices from the hotels' own websites, not Google (plan v0.2 after critic review, 29 Dec 2026)
 
 Ahmed, 29 Dec: "I need you to get the prices of the hotels from their brand websites. Not from Google. Do you understand me?"
-Nothing here is built into the dev or public actor. Nothing is paid or published. Public build stays 0.1.27.
+Nothing here is built into the dev or public actor. Nothing is paid or published. Public build is 0.1.28 since 30 Dec (0.1.27 + names fix only).
 
 ## What was tested
 Five rounds from Apify's own servers with the private probe, one ordinary Chrome visit per page: no proxy, no changed identity, no CAPTCHA solving. A refusal ends the attempt. Each site's robots.txt was read first and closed pages were skipped from round 2 on.

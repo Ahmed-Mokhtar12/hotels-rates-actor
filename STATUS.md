@@ -1,6 +1,12 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2026-12-30
 
+## 30 Dec, 10:27 Dubai — names fix PUBLISHED as public build 0.1.28 (owner's OK on the card)
+- Live code = default branch commit `bd613b8` + `docs/releases/0.1.28.patch`. Nothing else changed: prices still from Google's official offer, same $0.004, same listing, no directrate, no brand-site readers of this branch. The default branch itself does NOT hold the fix yet.
+- What it does: accepts correct names it used to refuse ("Hotel Montalembert, Paris", "Hotel de Russie, Rome") and uses far less memory on long lists.
+- Checked live: canary 6 of 6; 8 of 8 hotels that 0.1.27 refused now have an official price and were charged once each (10 March 2027, 2 nights); "Hotel Artemide, Dubai" and "The Bowery Hotel, London" are still refused as wrong city and not charged.
+- Way back: publish the default branch (`publish.py code`), that is 0.1.27.
+
 ## 30 Dec, morning — big chains through directrate, tested on dev (0.1.129, nothing published)
 - directrate answered in writing on 30 Dec: use inside our paid Actor is allowed when customers get our results only and the key stays secret. It does not confirm that no bot protection is bypassed. Owner, told this, 30 Dec 09:24 Dubai: "I agree" to go on testing on dev; publishing only with his OK.
 - Test: 10 March 2027, 2 nights, 2 adults, five cities, no price from Google in the output. Google's official price for the same stays was collected apart, only to check.
@@ -63,7 +69,7 @@ Updated: 2026-12-30
 - This second defect is in the live version too. Its code with only these two fixes, on dev, prices of Google as today: 88 of 146 priced instead of 81, no hotel changed identity, 1 hotel lost its own price because Google showed only booking sites that time. Patch: `/mnt/project-files/brand-direct/names-fix/names-fix.patch` (base: default branch = live 0.1.27). Publishing waits for the owner.
 - A booking link on a group's website can belong to a sister hotel (Majestic City Retreat links to Majestic Premier). When the booking page names another hotel no price is given (`other_hotel`). Covered by tests, not yet seen live.
 - Tests: 145 pass. Project spend about $7.4 of the $10 cap (estimate).
-- Next: owner's answer on the names fix; directrate after its written answer; licensed supplier or hotels' own consent for the rest of the independents. Before publishing: README rewrite, memory default, owner's OK.
+- Next (names fix since published, see 30 Dec): directrate after its written answer; licensed supplier or hotels' own consent for the rest of the independents. Before publishing: README rewrite, memory default, owner's OK.
 
 ## 29 Dec, evening — independent hotels: WebHotelier added; Shangri-La and Mirai refuse (dev 0.1.110, nothing published)
 - Sample: 146 independent hotels in 12 cities, 80 have an official booking link on Google. That link names the booking system.

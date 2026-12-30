@@ -1,0 +1,173 @@
+diff --git a/src/google.js b/src/google.js
+index f40f069..405a5ab 100644
+--- a/src/google.js
++++ b/src/google.js
+@@ -1,7 +1,7 @@
+ // Google Hotels "official site" price. Plain HTTP GET, 1 attempt, no retries/rotation loops.
+ import { buildTs } from './gts.js';
+ import { roomLists } from './rooms.js';
+-import { decode, htmlToTokens, visible } from './html.js';
++import { decode, htmlToTokens, ownCopy, visible } from './html.js';
+ export { htmlToTokens };
+ 
+ export function googleUrl({ query, checkIn, checkOut, adults = 2, currency = 'USD', gl = 'ae' }) {
+@@ -162,7 +162,7 @@ export function parseGooglePage(html) {
+     const emptyState = tk.some((x) => /^Check availability$|^This hotel has availability for a \d+-night stay/i.test(x));
+     const otherStay = Number((tk.find((x) => /^This hotel has availability for a \d+-night stay/i.test(x)) || '').match(/\d+/)?.[0]) || null;
+     const status = offers.length ? 'ok' : closed ? `${closed}_closed` : noRates ? 'no_rates_on_google' : listed ? 'not_opened' : !opened ? 'not_read' : emptyState || titleKind === 'Hotel Search' ? 'no_prices' : 'layout_unknown';
+-    return { status, opened, closed, unfinished: unfinished && !opened, dates: dd ? dd.split(',') : null, entityName, website, address, geo: geoList(html).find((g) => !entityName || g.name === entityName)?.geo || null, officialUrl, ...link, availableForNights: otherStay, nearby: nearbyHotels(html), offers };
++    return ownCopy({ status, opened, closed, unfinished: unfinished && !opened, dates: dd ? dd.split(',') : null, entityName, website, address, geo: geoList(html).find((g) => !entityName || g.name === entityName)?.geo || null, officialUrl, ...link, availableForNights: otherStay, nearby: nearbyHotels(html), offers });
+ }
+ 
+ // "Similar hotels" / "Nearby hotels" links on a hotel page: [{ key, name }]
+diff --git a/src/html.js b/src/html.js
+index 925cd7d..971bcb2 100644
+--- a/src/html.js
++++ b/src/html.js
+@@ -5,3 +5,5 @@ export const visible = (html) => html.replace(/<script[\s\S]*?<\/script>|<style[
+ export function htmlToTokens(html) {
+     return decode(visible(html).replace(/<[^>]+>/g, '|')).split('|').map((x) => x.trim()).filter(Boolean);
+ }
++// A short text cut out of a page keeps the whole page in memory (about 6 MB for Google's). What is kept per hotel must be a real copy.
++export const ownCopy = (x) => structuredClone(x);
+diff --git a/src/match.js b/src/match.js
+index e216118..1304b12 100644
+--- a/src/match.js
++++ b/src/match.js
+@@ -113,6 +113,16 @@ export function nameFit(input, entityName, address, chainOf = () => null) {
+     const untyped = mainName.filter((w) => !typed(w) && !city.has(w) && !FILLER.has(w)).length;
+     const unplaced = I.filter((w) => !inHotel(w) && !aSet.has(w) && !FILLER.has(w));
+     const more = { unplaced, untyped };
++    // "The Bowery Hotel, New York" on Bowery street, "Hotel Artemide, Rome" with an address in Roma: the whole name stands before the comma, a place after it.
++    // A place that is not on the hotel stays in `unplaced`, so the caller checks where it is.
++    const typedName = String(input).includes(',') && !chainOf(input) ? norm(String(input).split(',')[0]) : [];
++    const core = (xs) => xs.filter((w) => !city.has(w) && !FILLER.has(w)); const [mineCore, ownCore] = [core(typedName), core(mainName)];
++    const equal = (a, b) => a.length > 0 && new Set(a).size === new Set(b).size && a.every((w) => b.includes(w));
++    if (unplaced.every((w) => !typedName.includes(w)) && mineCore.some((w) => !GENERIC.has(w))) {
++        if (equal(mineCore, ownCore)) return fit(unplaced.length ? 'medium' : 'high', { unplaced, untyped: 0 });
++        // "Hotel de Russie, a Rocco Forte hotel", "Hotel Raphaël – Relais & Châteaux"
++        if (equal(mineCore, core(norm(entityName.split(/,|\s[–|-]\s/)[0])))) return fit('medium', more);
++    }
+     if (chainOf(input) && brandWords(entityName).some((b) => !plain(input).includes(b))) return fit('none', more);
+     const named = norm(String(input).split(/[,،]/)[0]); // after a comma it is a place: Fairfield, New Jersey
+     if (unplaced.some((w) => chainOf(w) && named.includes(w) && w !== 'fairfield')) return fit('none', more); // another brand: "Aloft Henderson" is not Las Vegas Marriott
+diff --git a/test/fake/network.mjs b/test/fake/network.mjs
+index 2a1b79a..e41e4dc 100644
+--- a/test/fake/network.mjs
++++ b/test/fake/network.mjs
+@@ -1,5 +1,6 @@
+ // Replaces the network for whole-run tests: a small fake Google Hotels and chain API that can be told to misbehave.
+ // FAKE is JSON: { hotels, slowMs, netFailEvery, blockAll, blockEvery, emptyFirst, api: 'down'|'quota', apiHotels, crashAfter, migrateAfter,
++//   ownSite: 'sells' | 'refuses' (every second hotel has a website this Actor reads),
+ //   prices: 'none' (no seller) | 'unknown' (a page form nobody knows), days ('any' = the dates asked for), soldOut (a date without sellers), symbol }
+ import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
+ import path from 'node:path';
+@@ -14,9 +15,11 @@ const list = () => `<html><title>hotels</title>${Array.from({ length: N }, (_, i
+ const item = (i) => `<div>${'<i></i>'.repeat(300)}<span aria-label="${nameOf(i)}"></span><a href="/travel/hotels/entity/${key(i)}">x</a></div>`;
+ const head = (i) => `<html><title>${nameOf(i)} - Google hotels</title><span>Open ${nameOf(i)} in a new tab.</span>`;
+ const page = (i, days, official) => F.prices === 'none' ? `${head(i)}<div>Check availability</div></html>` : F.prices === 'unknown' ? `${head(i)}<div>something new</div></html>` : `<html><title>${nameOf(i)} - Google hotels</title><div data-default-days="${days}"></div>
+-<span>Open ${nameOf(i)} in a new tab.</span><span>Website</span><a href="https://www.hilton.com/en/hotels/dxb${String(1000 + i)}-test/">w</a>
++<span>Open ${nameOf(i)} in a new tab.</span><span>Website</span><a href="${F.ownSite && i % 2 === 0 ? `https://www.rosewoodhotels.com/en/${['doha', 'london', 'munich', 'vienna', 'bangkok', 'phuket', 'beijing', 'bermuda', 'sanya', 'jeddah'][i / 2 % 10]}` : `https://www.hilton.com/en/hotels/dxb${String(1000 + i)}-test/`}">w</a>
+ <div>${official ? nameOf(i) : 'Booking.com'}</div>${official ? '<div>Official Site</div>' : ''}<div>Nightly base price</div><div>Nightly price with taxes + fees</div><div>Stay total with taxes + fees</div><div>$100</div><div>$100</div><div>$120</div><div>$${120 + i}</div></html>`;
+-const html = (t, status = 200) => new Response(t, { status, headers: { 'content-type': 'text/html' } });
++// Real pages are about 3 million characters long, and most name the hotel in the title only
++const PAD = F.pageChars ? `<div>ع${'x'.repeat(F.pageChars)}</div>` : '';
++const html = (t, status = 200) => new Response(status === 200 ? (PAD ? t.replace(/<span>Open [^<]+<\/span>/, '').replace('</html>', `${PAD}</html>`) : t) : t, { status, headers: { 'content-type': 'text/html' } });
+ const asked = (u) => { // the two dates inside the ts parameter: year, month, day
+     const b = [...Buffer.from(u.searchParams.get('ts') || '', 'base64url')]; const out = [];
+     for (let i = 0; i + 6 < b.length; i++) if (b[i] === 8 && b[i + 2] === 15 && b[i + 3] === 16 && b[i + 5] === 24) out.push(`${(b[i + 1] & 127) + 15 * 128}-${String(b[i + 4]).padStart(2, '0')}-${String(b[i + 6]).padStart(2, '0')}`);
+@@ -24,6 +27,14 @@ const asked = (u) => { // the two dates inside the ts parameter: year, month, da
+ };
+ const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+ 
++async function killWhenWhole() {
++    // The local storage writes plain files. The platform saves a record whole or not at all, so the kill waits for a moment without a half-written one.
++    const kv = path.join(process.env.CRAWLEE_STORAGE_DIR, 'key_value_stores/default');
++    const whole = () => { try { for (const f of readdirSync(kv)) if (f.endsWith('.json')) JSON.parse(readFileSync(path.join(kv, f), 'utf8')); return true; } catch { return false; } };
++    while (!whole()) await new Promise((r) => setTimeout(r, 2));
++    process.kill(process.pid, 'SIGKILL');
++}
++
+ const real = globalThis.fetch;
+ globalThis.fetch = async (url, opt = {}) => {
+     const u = new URL(String(url));
+@@ -35,17 +46,24 @@ globalThis.fetch = async (url, opt = {}) => {
+         const { hotel_codes: codes } = JSON.parse(opt.body);
+         return json({ hotels: codes.map((code) => ({ code, status: 'available', currency: 'USD', lowest: { bar: 100, bar_after_tax: 120 } })) });
+     }
++    if (u.hostname === 'www.rosewoodhotels.com') {
++        note({ own: u.searchParams.get('hotelId') });
++        if (F.ownSite === 'refuses') return html('no', 403);
++        const usd = (amount) => ({ currency: 'USD', amount }); const q = (k) => u.searchParams.get(k);
++        return json({ rooms: [{ name: 'King', availability: { available: true, startDate: q('checkInDate'), endDate: q('checkOutDate') }, roomRates: [{ name: 'Flexible Rate', policies: [], prices: { total: { taxes: { total: usd(10) }, fees: { total: usd(5) }, total: { amountWithTaxesFees: usd(77) } } } }] }] });
++    }
++    if (u.hostname === 'www.travelodge.co.uk') {
++        note({ travelodge: u.pathname });
++        if (F.crashAfter && ++pages > F.crashAfter) await killWhenWhole();
++        const iso = (k) => u.searchParams.get(k).split('/').reverse().join('-');
++        return html(`<script>rebaseObj.cardRates = ${JSON.stringify({ hotel: { hotelInfo: { title: 'Travelodge' }, arrivalDate: iso('checkIn'), departureDate: iso('checkOut'), currency: 'GBP', rooms: [{ roomGuests: '2 adults', roomType: [{ name: 'Double', rates: [{ name: 'Flexible', price: { value: 55 }, availability: 3 }] }] }] } })};</script>`);
++    }
++    if (/hilton\.com$/.test(u.hostname)) { note({ hilton: u.pathname }); return html('no', 403); }
+     if (u.hostname !== 'www.google.com') return real(url, opt);
+     n++; const m = u.pathname.match(/entity\/ChTestHotel(\d+)/); const id = m ? Number(m[1]) : null;
+     note({ google: id ?? u.searchParams.get('q'), t: Date.now() });
+     if (id != null) pages++; // crashAfter and migrateAfter count hotel pages
+-    if (F.crashAfter && pages > F.crashAfter) {
+-        // The local storage writes plain files. The platform saves a record whole or not at all, so the kill waits for a moment without a half-written one.
+-        const kv = path.join(process.env.CRAWLEE_STORAGE_DIR, 'key_value_stores/default');
+-        const whole = () => { try { for (const f of readdirSync(kv)) if (f.endsWith('.json')) JSON.parse(readFileSync(path.join(kv, f), 'utf8')); return true; } catch { return false; } };
+-        while (!whole()) await new Promise((r) => setTimeout(r, 2));
+-        process.kill(process.pid, 'SIGKILL');
+-    }
++    if (F.crashAfter && pages > F.crashAfter) await killWhenWhole();
+     if (F.migrateAfter && id != null && pages === F.migrateAfter) { const { Actor } = await import('apify'); Actor.config.getEventManager().emit('migrating', {}); }
+     if (F.slowMs) await new Promise((r) => setTimeout(r, F.slowMs));
+     if (F.netFailEvery && n % F.netFailEvery === 0) throw new TypeError('fetch failed');
+diff --git a/test/match.test.js b/test/match.test.js
+index ce55ff6..e302058 100644
+--- a/test/match.test.js
++++ b/test/match.test.js
+@@ -1,6 +1,6 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+-import { nameConfidence, chainProof, chainOfSite, placeArea, distanceKm, dateProblem, countryCode, searchText, placePhrase } from '../src/match.js';
++import { nameConfidence, nameFit, chainProof, chainOfSite, placeArea, distanceKm, dateProblem, countryCode, searchText, placePhrase } from '../src/match.js';
+ import { chainOf } from '../src/chains.js';
+ import { officialLink, unwrapUrl, geoList, parseGooglePage } from '../src/google.js';
+ import { nameFromUrl } from '../src/detect.js';
+@@ -136,3 +136,18 @@ test('a US state is not a country', () => {
+     assert.notEqual(fit('Glenn Hotel Atlanta, Georgia', 'Glenn Hotel', '110 Marietta St, Atlanta, GA 30303, United States'), 'none');
+     assert.equal(fit('Hilton Batumi, Georgia', 'Hilton Muscat', 'Muscat, Oman'), 'none');
+ });
++
++test('the whole name before a comma is the hotel, also on a street of the same name or with the city in the local language', () => {
++    const fit = (...a) => nameFit(...a, chainOf);
++    assert.equal(fit('The Bowery Hotel, New York', 'The Bowery Hotel', '335 Bowery, New York, NY 10003, United States').confidence, 'high');
++    assert.equal(fit('Ham Yard Hotel, London', 'Ham Yard Hotel', 'One, Ham Yard, London W1D 7DT, United Kingdom').confidence, 'high');
++    for (const [input, name, address, place] of [['Hotel Artemide, Rome', 'Hotel Artemide', 'Via Nazionale, 22, 00184 Roma RM, Italy', 'rome'], ['Hotel Nazionale, Rome', 'Hotel Nazionale Roma', 'Piazza di Monte Citorio, 131, 00186 Roma RM, Italy', 'rome'],
++        ['Hotel de Russie, Rome', 'Hotel de Russie, a Rocco Forte hotel', 'Via del Babuino, 9, 00187 Roma RM, Italy', 'rome'], ['Hotel Mundial, Lisbon', 'Hotel Mundial', 'Praça Martim Moniz 2, 1100-341 Lisboa, Portugal', 'lisbon'], ['Pyramisa Suites Hotel, Cairo', 'Pyramisa Suites Hotel', '60 Giza St, Dokki, Giza, Egypt', 'cairo']]) {
++        const f = fit(input, name, address); assert.equal(f.confidence, 'medium', input); assert.deepEqual(f.unplaced, [place], input); // the caller checks where that place is
++    }
++    // still not the hotel, or not clear
++    assert.equal(fit('Hotel Artemide, Rome', 'Hotel Quirinale', 'Via Nazionale, 7, 00184 Roma RM, Italy').confidence, 'none');
++    assert.equal(fit('Al Rayyan Hotel, Doha', 'Retaj Al Rayyan Hotel', 'Al Rayyan, Doha, Qatar').confidence, 'none');
++    assert.equal(fit('London Hotel, London', 'The London Hotel', 'London SW1, United Kingdom').confidence, conf('London Hotel London', 'The London Hotel', 'London SW1, United Kingdom'));
++    assert.equal(fit('Hilton, Dubai', 'Hilton Dubai Creek', 'Dubai, United Arab Emirates').confidence, conf('Hilton Dubai', 'Hilton Dubai Creek', 'Dubai, United Arab Emirates'));
++});
+diff --git a/test/run.test.js b/test/run.test.js
+index 488cf81..53615cd 100644
+--- a/test/run.test.js
++++ b/test/run.test.js
+@@ -160,6 +160,12 @@ test('whole runs', T, async (t) => {
+             const r = await run(setup({ chains: ['all'] }), {});
+             assert.equal(r.code, 0, r.log); assert.equal(uniq(r), 20); assert.equal(r.errors.length, 1, JSON.stringify(r.errors)); assert.match(r.errors[0].message, /Marriott International.*Toyoko INN/); assert.doesNotMatch(r.errors[0].message, /: Hilton|, Hilton/);
+         }),
++        t.test('a long list of typed names does not fill the memory', async () => {
++            // The memory limit of the Dockerfile, and pages as long as the real ones
++            const limits = readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8').match(/--max-[a-z-]+=\d+/g).join(' ');
++            const r = await run(setup({ useChainApi: false, hotels: Array.from({ length: 120 }, (_, i) => `Hilton Test City ${i + 1}`), chains: [], locations: [], minGoogleDelayMs: 1 }), { pageChars: 3e6, hotels: 130 }, { NODE_OPTIONS: limits });
++            assert.equal(r.code, 0, r.log.slice(-1500)); assert.equal(uniq(r), 120); assert.equal(r.rates.length, 120);
++        }),
+         t.test('a booking site address is refused, free', async () => {
+             const r = await run(setup({ hotels: ['https://www.booking.com/hotel/ae/x.html'], chains: [], locations: [] }), {});
+             assert.equal(r.code, 0, r.log); assert.equal(r.req.length, 0); assert.equal(r.sums[0].status, 'check_name'); assert.equal(r.sums[0].charged, false);
