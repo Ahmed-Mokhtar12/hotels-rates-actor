@@ -83,7 +83,8 @@ Owner's rule, 29 Dec: try the lighter ways first, Chrome is the last option.
 ## What can still widen coverage (29 Dec, night)
 | Hotels | Way | State |
 |---|---|---|
-| Marriott, Hilton, Hyatt, IHG, Wyndham and others (about 64% of the chain sample) | directrate | subscribed; waits for its written answer; tests stay under 250 credits until then |
+| Marriott, Hilton, Hyatt, IHG, Wyndham and others (about 64% of the chain sample) | directrate | allowed in writing 30 Dec; tested on dev: 226 of 237 hotels priced in 5 cities. Radisson and Wyndham need another check. Publishing needs the owner's OK |
 | Accor (10%) | contract with Accor, or a licensed supplier that has its direct prices | owner: not contacted. No supplier with proven Accor direct prices found yet |
 | Independents on SynXis, D-EDGE, Mirai, GuestCentric (43 of 110) | the hotel's own consent, or a licensed supplier | needs the owner's OK before anybody is contacted |
 | Independents on small systems | one reader per system | 1 to 4 hotels of 110 each; only when a customer needs it |
+- 30 Dec: directrate on dev 0.1.128, five cities, 226 of 237 priced (95%); 109 of 113 comparable public prices with tax equal Google's official price. Details in STATUS.md.

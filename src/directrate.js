@@ -35,7 +35,9 @@ export function chainCodeFromUrl(chain, url) {
 // Per-night figures of one comp-set answer, with the tax meaning checked against Google's brand.com prices (Dec 2026):
 // Radisson's "after tax" figure has no tax in it; Best Western has one figure, tax included where the law asks for it (UK, EU);
 // Hyatt and IHG give one figure, tax included, so there is no before-tax price.
-export function perNightRate(chain, lo, currency) {
+// Meliá's figure is for the whole stay (239 for one night, 641 for three, 30 Dec 2026); all others are per night.
+export function perNightRate(chain, lo, currency, nights = 1) {
+    if (chain === 'melia' && nights > 1) lo = Object.fromEntries(Object.entries(lo).map(([k, v]) => [k, typeof v === 'number' ? v / nights : v]));
     const member = lo.bar == null && lo.member != null;
     const base = (member ? lo.member : lo.bar) ?? null; const after = (member ? lo.member_after_tax : lo.bar_after_tax) ?? null;
     if (chain === 'radisson') return { member, base: base ?? after, total: null };

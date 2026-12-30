@@ -7,7 +7,7 @@ import path from 'node:path';
 
 const F = JSON.parse(process.env.FAKE || '{}');
 const N = F.hotels ?? 20;
-let n = 0; let pages = 0; let apiCalls = 0; const seen = new Map();
+let n = 0; let pages = 0; let apiCalls = 0; const apiSeen = new Set(); const seen = new Map();
 const note = (x) => appendFileSync(process.env.FAKE_LOG, `${JSON.stringify(x)}\n`);
 const key = (i) => `ChTestHotel${String(i).padStart(4, '0')}`;
 const nameOf = (i) => `Hilton Test City ${i}`;
@@ -46,9 +46,10 @@ globalThis.fetch = async (url, opt = {}) => {
         const keySent = opt.headers['x-api-key'];
         if (F.api === 'quota' || (F.quotaAfter != null && apiCalls++ >= F.quotaAfter)) return json({ error: { message: `quota_exceeded for key ${keySent}` } }, 429); // a service that repeats the key in its answer
         const body = JSON.parse(opt.body); const both = { bar: 100, bar_after_tax: 120, member: 90, member_after_tax: 108 };
+        if (F.api === 'notSold') return json({ error: { message: 'hilton does not sell this hotel on these dates' } }, 400);
         if (u.pathname.endsWith('/shop')) return paid({ currency: 'USD', lowest: both }, 1);
         const { member, member_after_tax } = both; const lowest = F.api === 'member' ? { bar: null, member, member_after_tax } : { bar: 100, bar_after_tax: 120 };
-        return paid({ hotels: body.hotel_codes.map((code) => (F.api === 'soldOut' ? { code, status: 'sold_out' } : { code, status: 'available', currency: 'USD', lowest })) }, Math.max(1, body.hotel_codes.length * 0.25));
+        return paid({ hotels: body.hotel_codes.map((code) => (F.api === 'soldOut' ? { code, status: 'sold_out' } : F.api === 'stumbles' && apiSeen.size < 3 && apiSeen.add(code) ? { code, status: 'error' } : { code, status: 'available', currency: 'USD', lowest })) }, Math.max(1, body.hotel_codes.length * 0.25));
     }
     if (u.hostname === 'www.rosewoodhotels.com') {
         note({ own: u.searchParams.get('hotelId') });

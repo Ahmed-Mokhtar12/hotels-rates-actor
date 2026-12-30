@@ -1,5 +1,43 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
-Updated: 2026-12-29
+Updated: 2026-12-30
+
+## 30 Dec, morning — big chains through directrate, tested on dev (0.1.128, nothing published)
+- directrate answered in writing on 30 Dec: use inside our paid Actor is allowed when customers get our results only and the key stays secret. It does not confirm that no bot protection is bypassed. Owner, told this, 30 Dec 09:24 Dubai: "I agree" to go on testing on dev; publishing only with his OK.
+- Test: 10 March 2027, 2 nights, 2 adults, five cities, no price from Google in the output. Google's official price for the same stays was collected apart, only to check.
+
+| City | Chains | Hotels | Priced |
+|---|---|---|---|
+| Riyadh | Marriott, Hilton, Hyatt, IHG, Wyndham, Radisson | 51 | 49 |
+| Doha | the same | 45 | 43 |
+| Manchester | Premier Inn, Marriott, Hilton, Melia | 42 | 42 |
+| Madrid | Marriott, Hilton, Melia | 43 | 41 |
+| Nashville | Choice, Hyatt | 56 | 51 |
+| All | 9 chains | 237 | 226 (95%) |
+
+### Are the prices right? (within 1.5% = equal)
+| Chain | Result against Google's official price |
+|---|---|
+| IHG 19, Premier Inn 27, Marriott public rate 14, Hyatt 6, Hilton Manchester 4 | all equal |
+| Melia | 12 of 13 equal, 1 within 5%, after the fix below |
+| Choice | 27 of 30 equal; in 2 Google shows the member price; The Capitol Hotel is $40 lower for 2 nights, probably a hotel fee (guess) |
+| Hilton Madrid | public rate is about 6% above Google in all 10: Google shows the member price there, ours equals it in the member row |
+| Hilton Riyadh and Doha, Radisson | the service gives no total with tax; the row says `beforeTax`. Doha: 11 of 13 Hilton equal to Google (2 are member prices). Riyadh Hilton: always 20 to 21% under Google's total with tax. Radisson: 8 of 11 are 19 to 20% under it, 3 are 28 to 34% under it, not explained |
+| Marriott without the single lookup | member rate only, usually 2 to 3% under the public price |
+| Wyndham | member rate only; 5 of 7 are 3 to 4% ABOVE Google's official price, 2 are 15 to 19% under it, not explained. Its public rate would cost 6 credits a hotel |
+
+- "Sold out / not for sale" answers: 5 of 6 with a comparison agree with Google; Holiday Inn Riyadh Rose Yard is "not sold on these dates" for the service while Google shows an official price.
+- Small sample: one stay, one date.
+
+### Changed in the code
+- Melia prices were doubled for 2 nights: its figure is for the whole stay (239 for 1 night, 641 for 3), the others are per night. Found only by the comparison. Never published: Melia had no hotel codes before today.
+- A member rate goes to `lowestMember` and a row with `memberRate: true`, never to `chainApiOfficial`. When both rates are known both rows are given.
+- Marriott's public rate (one call per hotel) is asked after all groups have an answer, within the run's limit. Input `chainPublicRate` (default true) switches it off.
+- Hotel codes of Premier Inn and Melia are read from the hotel's address on Google; 45 of 45 equal the service's own list.
+- With Google prices off, "no seller on Google" no longer stops the question to the chain. A sold-out answer of the chain now gives `no_price` with that reason instead of "cannot be read".
+- Out of credits or service down: no price, no charge, `chainApiStatus: skipped`, prices already received stay. The key is removed from every error text; tests look for it in rows and log.
+- WoodSpring (Choice) uses its own site without a hotel code: 4 hotels in Nashville without a price.
+- Tests: 148 pass. Credits: 108.75 of 1,000 used (refund limit 250). About 0.28 credits a hotel ($2.8 per 1,000 stays on Lite); Marriott with public rate up to 1.25 ($12.5). Project spend about $7.8 of the $10 cap (estimate).
+- Next: a second date and longer stay for Radisson and Wyndham before they are switched on; owner's decisions on Marriott's public rate cost and on publishing.
 
 ## 29 Dec, night — hotel names from an open list, more independents, long lists and refused names fixed (dev 0.1.120, nothing published)
 - Owner, 20:45 Dubai, after hearing that Accor and DirectBooker need a contract: "Yes, continue without them. Don't send anything, and let's find a way." Neither is contacted or called.

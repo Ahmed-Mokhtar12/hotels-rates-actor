@@ -222,7 +222,7 @@ function currencyClue(p) {
     return { link: p.officialUrl, total: o[0].stayTotalInclTax, base: o[0].nightlyBase ? o[0].nightlyBase * nights : null, currency: currency.toUpperCase(), country: countryCode(p.address) };
 }
 // Google finds the hotel; its prices are left out
-function identityOnly(sum, p) { sum.googleStatus = /_closed$/.test(p.status) || !isHotelPage(p) ? p.status : 'not_used'; sum.notOnSale = NOT_ON_SALE.test(p.status); }
+function identityOnly(sum, p) { sum.googleStatus = /_closed$/.test(p.status) || !isHotelPage(p) ? p.status : 'not_used'; sum.notOnSale = /_closed$/.test(p.status); }
 
 // input: "name" | "url" | "url | name hint" | {url, name}
 function readHotelInput(raw) {
@@ -557,6 +557,7 @@ const dr = useChainApi && isOwnerActor() && process.env.DIRECTRATE_API_KEY ? cre
 if (useChainApi && !dr) log.debug('chain API: not configured, Google only');
 let deferred = [];
 const creditCap = Math.min(Number(chainApiMaxCredits) || 0, 25); // per run
+const NOT_SOLD = /does not sell this hotel/i; // the service's words for a hotel its chain does not offer on the dates
 async function drFill() {
     const { checkIn } = day(); const items = deferred.filter((x) => x.sum.checkIn === checkIn); deferred = deferred.filter((x) => x.sum.checkIn !== checkIn);
     if (!items.length) return;
@@ -580,6 +581,7 @@ async function drFill() {
                     try { return (await dr.compset({ chain: drc, codes, checkIn, nights, adults })).json?.hotels || []; } catch (e) {
                         log.warning(e.message);
                         if (dr.dead) return []; // not asked is not the same as no answer
+                        if (codes.length === 1 && NOT_SOLD.test(e.message)) return [{ code: codes[0], status: 'closed' }];
                         if (codes.length < 2 || !(e.status >= 500) || dr.credits >= creditCap) return codes.map((code) => ({ code, status: 'error' }));
                         const mid = Math.ceil(codes.length / 2); return [...await ask(codes.slice(0, mid)), ...await ask(codes.slice(mid))];
                     }
@@ -588,6 +590,12 @@ async function drFill() {
                 for (const it of batch) { it.asked = !dr.dead; it.answer = byCode.get(it.code); if (!it.answer && dr.dead) it.sum.chainApiStatus = 'skipped'; }
             } catch (e) { log.warning(e.message); for (const it of batch) it.sum.chainApiStatus = dr.dead ? 'skipped' : 'error'; }
         }
+    }
+    // A hotel the chain did not answer for is asked once more, a failed answer costs nothing
+    for (const drc of groups.keys()) {
+        const failed = items.filter((it) => DR_CHAINS[it.sum.chain] === drc && it.answer?.status === 'error').slice(0, 25); const codes = [...new Set(failed.map((it) => it.code))];
+        if (!codes.length || dr.dead || deadline.closing() || dr.credits + compsetCredits(drc, codes.length) > creditCap) continue;
+        try { const again = new Map(((await dr.compset({ chain: drc, codes, checkIn, nights, adults })).json?.hotels || []).map((x) => [x.code, x])); for (const it of failed) it.answer = again.get(it.code) || it.answer; } catch (e) { log.debug(e.message); if (codes.length === 1 && NOT_SOLD.test(e.message)) for (const it of failed) it.answer = { status: 'closed' }; }
     }
     // A group answer with the member rate only (Marriott): one call per hotel gives the public rate. After all groups, so it never takes the credits of hotels without any price.
     const memberOnly = items.filter(({ answer: x, sum }) => x?.status === 'available' && x.lowest?.bar == null && x.lowest?.member != null && DR_SHOP_CREDITS[DR_CHAINS[sum.chain]] === 1).slice(0, Math.max(0, Math.floor(creditCap - dr.credits)));
@@ -601,8 +609,8 @@ async function drFill() {
     for (const it of items) {
         const x = it.answer; if (it.sum.chainApiStatus) continue;
         if (!x) { it.sum.chainApiStatus = it.asked ? 'not_found' : 'skipped'; continue; }
-        const drc = DR_CHAINS[it.sum.chain]; const lo = x.lowest || {}; const rates = [perNightRate(drc, lo, x.currency)];
-        if (lo.bar != null && lo.member != null && lo.member < lo.bar) rates.push(perNightRate(drc, { member: lo.member, member_after_tax: lo.member_after_tax }, x.currency));
+        const drc = DR_CHAINS[it.sum.chain]; const lo = x.lowest || {}; const rates = [perNightRate(drc, lo, x.currency, nights)];
+        if (lo.bar != null && lo.member != null && lo.member < lo.bar) rates.push(perNightRate(drc, { member: lo.member, member_after_tax: lo.member_after_tax }, x.currency, nights));
         if (x.status !== 'available' || !rates.some((r) => r.total || r.base)) { it.sum.chainApiStatus = x.status === 'available' ? 'not_found' : x.status || 'not_found'; continue; }
         it.sum.chainApiStatus = 'ok';
         for (const { member, base: perNightBase, total: perNight } of rates) {

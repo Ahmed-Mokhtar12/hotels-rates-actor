@@ -38,3 +38,9 @@ test('tax meaning of chain figures', () => {
     assert.deepEqual(perNightRate('bestwestern', { bar: 168 }, 'USD'), { member: false, base: 168, total: null });
     assert.deepEqual(perNightRate('wyndham', { member: 62.89, member_after_tax: 71.07 }, 'USD'), { member: true, base: 62.89, total: 71.07 });
 });
+
+test('Melia gives the whole stay, the others one night', () => {
+    const lo = { bar: 641, member: 490, bar_after_tax: 641, member_after_tax: 490 };
+    assert.equal(perNightRate('melia', lo, 'USD', 3).total * 3, 641); assert.equal(perNightRate('melia', { member: 490, member_after_tax: 490 }, 'USD', 3).total * 3, 490); assert.equal(perNightRate('melia', lo, 'USD', 1).total, 641);
+    assert.equal(perNightRate('hilton', lo, 'USD', 3).total, 641);
+});
