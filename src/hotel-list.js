@@ -1,5 +1,5 @@
 // Where the hotels of some big chains are, from the open lists of All the Places (CC0): name, position and the hotel's own page.
-// No prices. Built by tools/build-hotel-list.py; only chains whose list is complete enough are in it, the others are found on Google.
+// No prices. Built by tools/build-hotel-list.py; only chains whose list is complete enough and was collected within the site's rules are in it, the others are found on Google.
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { distanceKm, plain, splitCountry } from './match.js';

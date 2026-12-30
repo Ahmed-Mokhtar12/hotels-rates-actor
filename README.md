@@ -32,18 +32,20 @@ One hotel-stay is one hotel, one check-in date and one occupancy. You pay only f
 | What | Per 1,000 hotel-stays |
 |---|---|
 | Hotels whose website this Actor reads itself, and prices from Google | **$4** |
-| Marriott, Hilton, Hyatt, IHG, Choice, Premier Inn (UK, Germany) | **$15** |
-| Marriott's public rate beside the member rate (`chainPublicRate`) | $3 more, $18 together |
+| Marriott, Hilton, Hyatt, IHG, Choice, Premier Inn (UK, Germany): 4 or more hotels of one chain for the same date in one run | **$8** |
+| The same chains: 1 to 3 hotels of the chain | **$15** |
+| Marriott's public rate beside the member rate (`chainPublicRate`), any number of hotels | $18 |
 
 | Example | Most you pay |
 |---|---|
 | 1 Mandarin Oriental, 30 dates | $0.12 |
 | 1 Hilton hotel, the next 7 nights one by one | $0.11 |
 | 1 Hilton hotel, one stay of 7 nights | $0.02 |
-| 6 Hilton hotels, 14 dates | $1.26 |
+| 6 Hilton hotels, 14 dates | $0.68 |
+| 50 Marriott hotels, 1 date, member rate | $0.40 |
 | 50 Marriott hotels, 1 date, public and member rate | $0.90 |
 
-The websites of the six chains at $15 do not answer automatic reading. Their prices come through a paid service that reads what the chain quotes online to guests who are not signed in. Turn them off with `"useChainApi": false`. Sold out, closed, not readable, not found and duplicate hotels are free. Set a maximum cost per run in Apify: the Actor does not ask for hotels it does not cover.
+The websites of these six chains do not answer automatic reading. Their prices come through a paid service that reads what the chain quotes online to guests who are not signed in. Turn them off with `"useChainApi": false`. Sold out, closed, not readable, not found and duplicate hotels are free. Set a maximum cost per run in Apify: the Actor does not ask for hotels it does not cover.
 
 Accounts on Apify's free plan get a few hotels of the six chains per run as a trial. The service has a monthly limit shared by all users: when it is used up, these hotels come back as a free row that says so.
 
@@ -151,7 +153,7 @@ Prices are for the whole stay in one room.
 | `adults` | Default 2 |
 | `checkInDates`, `dateFrom`, `dateTo`, `maxDates` | Many dates |
 | `currency` | The currency for converted prices and for Google: USD, EUR, GBP, AED, SAR, KWD, QAR, BHD, OMR, EGP, JOD, TRY, INR, CHF, JPY, CNY |
-| `useChainApi` | The six chains at $15 per 1,000. On by default |
+| `useChainApi` | The six chains at $8 or $15 per 1,000. On by default |
 | `chainPublicRate` | Marriott: also the public rate, $3 more per 1,000 |
 | `useGooglePrices` | Also booking sites and the price the hotel gives to Google. Off by default |
 | `includeRooms`, `includeAllOffers` | One row for each room rate, one for each booking site |

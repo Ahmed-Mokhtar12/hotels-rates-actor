@@ -2,13 +2,18 @@
 // Pure rules, so they can be tested without the platform.
 export const STAY = 'hotel-stay'; // a price this Actor read itself
 export const CHAIN_STAY = 'chain-stay'; // a price that came through the service, instead of `hotel-stay`
+export const CHAIN_GROUP = 'chain-group-stay'; // the same, cheaper: the customer asked for GROUP_FROM or more hotels of the chain for the same date
+export const GROUP_FROM = 4; // the service takes a full credit for 1 to 4 hotels, so from here on a hotel costs us a quarter of it
 export const PUBLIC_RATE = 'chain-public-rate'; // Marriott's public rate, on top of `chain-stay`
 
 const DEV_CAP = 25; const PAYING_CAP = 250; const FREE_CAP = 3; // service credits per run (0.25 for a hotel in a group, 1 at least per call)
 export const FREE_RESERVE = 500; // the last credits of a month are kept for customers who pay
 
 // One stay is one event: which one depends on where its hotel price came from
-export const stayEvent = (rows) => (rows.some((r) => r.rowType === 'rate' && r.source === 'chain_api') ? CHAIN_STAY : STAY);
+export const stayEvent = (rows, group = false) => (!rows.some((r) => r.rowType === 'rate' && r.source === 'chain_api') ? STAY : group ? CHAIN_GROUP : CHAIN_STAY);
+
+// Chains that get the group price for one date. codes: chain -> the hotel codes asked for. perHotel: chains asked hotel by hotel, where a group saves nothing.
+export const groupChains = (codes, { priced, perHotel = [] }) => new Set(!priced ? [] : [...codes].filter(([c, set]) => set.size >= GROUP_FROM && !perHotel.includes(c)).map(([c]) => c));
 
 // owner: our private version. prices: the Actor's event prices, null when it is not pay-per-event.
 // The service costs us money per hotel, so without a price for it the Actor never asks it at our own cost.

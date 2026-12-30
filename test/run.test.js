@@ -248,6 +248,12 @@ test('whole runs', T, async (t) => {
             assert.ok(quota.sums.every((s) => s.status !== 'priced' && !s.charged && s.chainApiStatus === 'skipped')); assert.equal(quota.rates.length, 0); assert.equal(calls(quota, '/compset'), 1);
             assert.equal(late.sums.filter((s) => s.lowestMember === 108).length, 20); assert.equal(late.sums.filter((s) => s.chainApiOfficial === 120).length, 3);
         }),
+        t.test('chain price service: the group price from four hotels of a chain, the normal one below and where every hotel is asked by itself', async () => {
+            const own = { useChainApi: true, useGooglePrices: false, useHotelList: false, chainApiMaxCredits: 25 }; const pay = { ACTOR_TEST_PAY_PER_EVENT: 'true' }; const events = (r) => [...new Set(r.sums.map((s) => s.chargedEvent))];
+            const [group, three, pub] = await Promise.all([run(setup({ ...own, maxHotelsPerChainLocation: 4 }), { days: 'any' }, pay), run(setup({ ...own, maxHotelsPerChainLocation: 3 }), { days: 'any' }, pay),
+                run(setup({ ...own, chains: ['marriott'], chainPublicRate: true, maxHotelsPerChainLocation: 5 }), { days: 'any', api: 'member', marriott: true }, pay)]);
+            for (const [r, n, event] of [[group, 4, 'chain-group-stay'], [three, 3, 'chain-stay'], [pub, 5, 'chain-stay']]) { assert.equal(r.code, 0, r.log); assert.equal(r.sums.filter((s) => s.charged).length, n, r.log); assert.deepEqual(events(r), [event]); }
+        }),
         t.test('chain price service: a chain whose prices failed the check is not asked and costs nothing', async () => {
             const r = await run(setup({ useChainApi: true, useGooglePrices: false, chains: ['wyndham'], locations: ['Dubai'] }), { days: 'any' });
             assert.equal(r.code, 0, r.log); assert.ok(r.sums.length > 5); assert.ok(r.sums.every((s) => s.chainApiStatus === 'unproven' && s.status === 'not_read' && !s.charged && /did not pass our check/.test(s.noPriceReason)), JSON.stringify(r.sums[0]));

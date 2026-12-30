@@ -5,7 +5,7 @@ import { targetFromUrl } from '../src/detect.js';
 import { chainCodeFromUrl } from '../src/directrate.js';
 import { CHAIN_IDS } from '../src/chains.js';
 
-const LISTED = ['marriott', 'ihg', 'hyatt', 'wyndham', 'radisson', 'travelodge'];
+const LISTED = ['marriott', 'wyndham', 'travelodge'];
 const near = (p, lat, lon) => assert.ok(p && Math.abs(p.center[0] - lat) < 0.1 && Math.abs(p.center[1] - lon) < 0.1, JSON.stringify(p));
 test('places: the big city of a name, a country decides, and an unclear name is left to Google', () => {
     near(findPlace('London'), 51.51, -0.13); near(findPlace('Dubai, UAE'), 25.19, 55.27); near(findPlace('riyadh, Saudi Arabia'), 24.69, 46.69); near(findPlace('São Paulo'), -23.57, -46.66);
@@ -25,5 +25,6 @@ test('listed hotels: in the area, nearest first, with an address and code the re
     const m = listedHotels('travelodge', findPlace('Manchester')).map((h) => h.name); assert.ok(m.includes('Travelodge Manchester Piccadilly') && !m.some((n) => /Liverpool|Leeds|Chester\b|Sheffield/.test(n)), m.join());
     const du = listedHotels('wyndham', findPlace('Dubai')).map((h) => h.name); assert.ok(du.length >= 8 && !du.some((n) => /Ajman|Sharjah/.test(n)), du.join());
     assert.ok(listedHotels('travelodge', findPlace('London')).some((h) => h.name === 'Travelodge London Romford'));
-    const d = listedHotels('hyatt', findPlace('Dubai')); assert.ok(d.length >= 5 && d.every((h, i) => h.km <= 40 && (!i || h.km >= d[i - 1].km)));
+    for (const c of ['hyatt', 'ihg', 'radisson']) assert.equal(hasList(c), false, c); // collected against the site's rules
+    const d = listedHotels('marriott', findPlace('Dubai')); assert.ok(d.length >= 5 && d.every((h, i) => h.km <= 40 && (!i || h.km >= d[i - 1].km)));
 });

@@ -4,8 +4,10 @@ Usage: python3 -I tools/build-hotel-list.py <folder with {spider}.geojson files>
 Only chains whose list held at least 90% of the hotels in our own sample are kept (checked 29 Dec 2026); the others only help to locate cities."""
 import base64, collections, gzip, json, math, os, re, statistics, sys, unicodedata
 
-SPIDERS = {'ihg_hotels': 'ihg', 'marriott_hotels': 'marriott', 'hyatt': 'hyatt', 'wyndham': 'wyndham', 'radisson_hotels': 'radisson', 'travelodge_gb': 'travelodge'}
-CODE = {'wyndham', 'radisson_hotels'} # the hotel's code is not part of these page addresses
+# Left out on purpose: hyatt and radisson_hotels (collected against the site's robots.txt), ihg_hotels (through a proxy). Those hotels are found on Google.
+# The city centres in the list of 29 Dec 2026 were still worked out with them.
+SPIDERS = {'marriott_hotels': 'marriott', 'wyndham': 'wyndham', 'travelodge_gb': 'travelodge'}
+CODE = {'wyndham'} # the hotel's code is not part of these page addresses
 PLACES_ONLY = ['hilton', 'best_western', 'accor', 'louvre_hotels', 'barcelo', 'jumeirah', 'motel_one', 'choice_hotels']
 NOT_OPEN = re.compile(r'\bopening\b|coming soon|\bnow closed\b|permanently closed', re.I)
 

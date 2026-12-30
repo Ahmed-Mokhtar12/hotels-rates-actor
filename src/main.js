@@ -12,7 +12,7 @@ import { createResolver, isHotelPage } from './resolve.js';
 import { googleStay, pageProblem, setLowestDirect, setGap } from './stay.js';
 import { checkFields, readAges, readDate, planStays } from './input.js';
 import { isOwnerActor, runOwnerTool, recordUsage } from './owner.js';
-import { servicePolicy, stayEvent, CHAIN_STAY, PUBLIC_RATE } from './paid.js';
+import { servicePolicy, stayEvent, groupChains, STAY, CHAIN_STAY, CHAIN_GROUP, PUBLIC_RATE } from './paid.js';
 import { fxRate, applyFx } from './fx.js';
 import { createDirectrate, chainCodeFromUrl, perNightRate, DR_CHAINS, DR_MEMBER_ONLY, DR_SHOP_CREDITS, DR_UNPROVEN, NOT_SOLD, compsetCredits } from './directrate.js';
 import { withRetry, createDeadline, createBlockWatch, createAddressPool, askTwice, gated } from './reliability.js';
@@ -42,7 +42,7 @@ if (fields.wrong.length) {
 }
 const childrenAges = readAges(childrenAges0);
 const saved = (key) => withRetry(() => Actor.getValue(key), { retryIf: () => true });
-const state = { charged: {}, pins: {}, done: {}, saving: {}, ...((await saved('STATE')) || {}) };
+const state = { charged: {}, groups: {}, pins: {}, done: {}, saving: {}, ...((await saved('STATE')) || {}) };
 const addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 // The day the run started, kept over a restart: "+30d" and the default date do not move after midnight
 state.today ||= new Date().toISOString().slice(0, 10);
@@ -350,14 +350,14 @@ async function chargeStay(sum, out) {
     if (payer === sum.hotelKey) { await saveState(); return true; }
     if (payer) { sum.duplicateOf = payer; return 'duplicate'; }
     if (stopAll) return false;
-    const eventName = stayEvent(out);
-    if (eventName === CHAIN_STAY && eventsLeft(CHAIN_STAY) < 1) { stopAll = true; log.info('Charge limit reached, stopping.'); return false; }
+    const eventName = stayEvent(out, sum.chainGroup);
+    if (eventName !== STAY && eventsLeft(eventName) < 1) { stopAll = true; log.info('Charge limit reached, stopping.'); return false; }
     for (const k of keys) charged[k] = sum.hotelKey; // before the call, so a second spelling of the hotel cannot pay at the same moment
     const undo = () => { for (const k of keys) delete charged[k]; };
     const id = `${Actor.getEnv().actorRunId || 'local'}|${keys[0]}`; // the same key after a restart is not charged again by Apify
     let res; try { res = await Actor.charge({ eventName, idempotencyKey: createHash('sha256').update(id).digest('hex').slice(0, 40) }); } catch (e) { undo(); log.warning(`charge failed, row delivered free: ${e.message}`); return 'free'; }
     if (res?.eventChargeLimitReached) { stopAll = true; log.info('Charge limit reached, stopping.'); if (!res.chargedCount) { undo(); return false; } }
-    await saveState();
+    sum.chargedEvent = eventName; await saveState();
     return true;
 }
 // The public rate of a chain that otherwise gives its member rate only is an extra the customer asked for (chainPublicRate), paid once per hotel-stay.
@@ -373,7 +373,7 @@ function eventsLeft(eventName) {
 const publicLeft = () => eventsLeft(PUBLIC_RATE);
 const eventPrice = (eventName) => { const info = Actor.getChargingManager().getPricingInfo(); return info.isPayPerEvent ? info.perEventPrices[eventName] ?? 1 : 0; };
 // Counted in the smaller event too, so what is left over below one hotel-stay is not lost
-const moneyLeft = () => Math.max(...[CHAIN_STAY, PUBLIC_RATE].map((e) => (eventsLeft(e) === Infinity ? Infinity : eventsLeft(e) * eventPrice(e))));
+const moneyLeft = () => Math.max(...[CHAIN_STAY, CHAIN_GROUP, PUBLIC_RATE].map((e) => (eventsLeft(e) === Infinity ? Infinity : eventsLeft(e) * eventPrice(e))));
 async function chargePublicRate(sum) {
     if (publicLeft() < 1) { noPublicRate = true; return false; }
     const id = `${Actor.getEnv().actorRunId || 'local'}|public|${sum.hotelKey}|${sum.checkIn}`;
@@ -614,11 +614,14 @@ async function drFill() {
     if (!items.length) return;
     const groups = new Map();
     // Never ask for a hotel the customer's own maximum cost cannot pay for: the answer would cost credits and could not be delivered
-    let money = moneyLeft();
+    let money = moneyLeft(); const codes = new Map();
+    for (const it of items) { const c = it.sum.chain; it.code = it.sum.chainCode ||= chainCodeFromUrl(c, it.sum.website); codes.set(c, (codes.get(c) || new Set()).add(it.code)); }
+    // Kept in the state: after a restart the hotels still to come may be fewer than a group
+    for (const c of groupChains(codes, { priced: eventsLeft(CHAIN_GROUP) > 0, perHotel: chainPublicRate ? [...DR_MEMBER_ONLY] : [] })) state.groups[`${c}|${checkIn}`] = 1;
     for (const it of items) {
-        const drc = DR_CHAINS[it.sum.chain]; it.code = it.sum.chainCode ||= chainCodeFromUrl(it.sum.chain, it.sum.website);
+        const drc = DR_CHAINS[it.sum.chain]; it.sum.chainGroup = !!state.groups[`${it.sum.chain}|${checkIn}`];
         if (!DR_UNPROVEN.has(drc)) {
-            const cost = eventPrice(CHAIN_STAY) + (wantPublic() && DR_MEMBER_ONLY.has(drc) ? eventPrice(PUBLIC_RATE) : 0);
+            const cost = eventPrice(it.sum.chainGroup ? CHAIN_GROUP : CHAIN_STAY) + (wantPublic() && DR_MEMBER_ONLY.has(drc) ? eventPrice(PUBLIC_RATE) : 0);
             if (cost > money + 1e-9) { it.sum.chainApiStatus = 'over_budget'; continue; }
             money -= cost;
         }

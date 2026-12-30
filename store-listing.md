@@ -19,9 +19,10 @@ Hotel direct rates for any dates: Marriott, Hilton, Hyatt, IHG and more, public 
 |---|---|---|
 | `hotel-stay` | Hotel-stay with a price | $4 |
 | `chain-stay` | Hotel-stay of Marriott, Hilton, Hyatt, IHG, Choice or Premier Inn, price of the chain itself | $15 |
+| `chain-group-stay` | The same, 4 or more hotels of the chain for the same date | $8 |
 | `chain-public-rate` | Marriott: public rate beside the member rate | $3 |
 
-All three in ONE change: Apify allows one significant price change a month.
+All four in ONE change: Apify allows one significant price change a month.
 
 ## Example input
 `{"hotels": ["https://www.hilton.com/en/hotels/lonhitw-london-hilton-on-park-lane/", "https://www.mandarinoriental.com/en/london/hyde-park"], "nights": 3, "stayMode": "each_night", "currency": "GBP"}`

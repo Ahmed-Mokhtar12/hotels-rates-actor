@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { servicePolicy, stayEvent, FREE_RESERVE } from '../src/paid.js';
+import { servicePolicy, stayEvent, groupChains, FREE_RESERVE } from '../src/paid.js';
 
 const prices = { 'hotel-stay': 0.004, 'chain-stay': 0.015, 'chain-public-rate': 0.003 };
 const pol = (x) => servicePolicy({ hasKey: true, owner: false, prices, paying: true, ...x });
@@ -9,6 +9,13 @@ test('one stay is one event, named after where its price came from', () => {
     assert.equal(stayEvent([{ rowType: 'rate', source: 'google_official' }]), 'hotel-stay');
     assert.equal(stayEvent([{ rowType: 'rate', source: 'direct' }, { rowType: 'error' }]), 'hotel-stay');
     assert.equal(stayEvent([{ rowType: 'rate', source: 'google_ota' }, { rowType: 'rate', source: 'chain_api' }]), 'chain-stay');
+});
+
+test('four or more hotels of one chain on one date have the group price, not where every hotel is asked by itself', () => {
+    const rows = [{ rowType: 'rate', source: 'chain_api' }]; assert.equal(stayEvent(rows, true), 'chain-group-stay'); assert.equal(stayEvent([{ rowType: 'rate', source: 'direct' }], true), 'hotel-stay');
+    const codes = new Map([['hilton', new Set('abcd')], ['ihg', new Set('abc')], ['marriott', new Set('abcde')]]);
+    assert.deepEqual([...groupChains(codes, { priced: true })], ['hilton', 'marriott']); assert.deepEqual([...groupChains(codes, { priced: true, perHotel: ['marriott'] })], ['hilton']);
+    assert.equal(groupChains(codes, { priced: false }).size, 0); // no price set for it in Apify: the normal one counts
 });
 
 test('the published Actor asks the price service only when it has a key and a price for it', () => {
