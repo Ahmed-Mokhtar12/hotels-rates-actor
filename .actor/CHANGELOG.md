@@ -1,13 +1,14 @@
 # Changelog
 
 ## Next: prices from hotel websites (not published yet)
+- **Saved tasks and schedules give other results from this version on.** Without `useGooglePrices: true` there is no Google price and no gap; hotels of the six chains below cost $15 instead of $4 per 1,000, and `useChainApi: false` leaves them out.
 - The price now comes from the hotel's own website, not from Google. Google's prices, the booking sites and the parity gap are an option: `useGooglePrices`. **If you use the gap, turn it on in your saved input.**
 - Marriott, Hilton, Hyatt, IHG, Choice and Premier Inn come through a paid price service: $15 per 1,000 hotel-stays, off with `useChainApi: false`. Marriott's public rate beside the member rate: `chainPublicRate`, $3 more.
 - Read directly: Four Seasons, Mandarin Oriental, Rosewood, Aman, Langham, Steigenberger, IntercityHotel, Best Western, Travelodge (UK), Rove, FIVE, and hotels on WebHotelier and iHotelier.
 - `priceFor` says who can book the price: everyone, or members of the group's free programme.
 
 ## 0.1.29 (not published yet)
-- New input page: hotel URLs first, then the check-in date with a calendar. Everything else is optional, in sections below. Field names did not change, so saved tasks, schedules and API calls keep working.
+- New input page: hotel URLs first, then the check-in date with a calendar. Everything else is optional, in sections below. Field names did not change.
 - An address whose hotel code belongs to another hotel than the name in it gives a free row that says so, never a price.
 - More addresses are understood: Four Seasons, Premier Inn, Accor and page titles such as "Claridge's: Luxury Hotel".
 - A name Google does not answer ("JW Marriott Hotel Riyadh") is asked once more without the word "hotel".

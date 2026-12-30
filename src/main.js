@@ -14,7 +14,7 @@ import { checkFields, readAges, readDate } from './input.js';
 import { isOwnerActor, runOwnerTool, recordUsage } from './owner.js';
 import { servicePolicy, stayEvent, CHAIN_STAY, PUBLIC_RATE } from './paid.js';
 import { fxRate, applyFx } from './fx.js';
-import { createDirectrate, chainCodeFromUrl, perNightRate, DR_CHAINS, DR_MEMBER_ONLY, DR_SHOP_CREDITS, DR_UNPROVEN, compsetCredits } from './directrate.js';
+import { createDirectrate, chainCodeFromUrl, perNightRate, DR_CHAINS, DR_MEMBER_ONLY, DR_SHOP_CREDITS, DR_UNPROVEN, NOT_SOLD, compsetCredits } from './directrate.js';
 import { withRetry, createDeadline, createBlockWatch, createAddressPool, askTwice, gated } from './reliability.js';
 import { findPlace, listedHotels, listDate } from './hotel-list.js';
 import { createShare, storeName } from './share.js';
@@ -341,7 +341,7 @@ function readAgain(item, sum, out) { // called by a job, with its day
 // One event per real hotel and date with a price. Returns true (paid), 'free' (Apify refused the call), 'duplicate',
 // or false when the user's budget is used up: then the priced rows are not delivered.
 async function chargeStay(sum, out) {
-    const ids = [sum.googleEntityKey ? `google:${sum.googleEntityKey}` : null, sum.engineId ? `${sum.engine}:${sum.engineId}` : null].filter(Boolean);
+    const ids = [sum.googleEntityKey ? `google:${sum.googleEntityKey}` : null, sum.engineId ? `${sum.engine}:${sum.engineId}` : null, sum.chainCode ? `${sum.chain}:${sum.chainCode}`.toLowerCase() : null].filter(Boolean);
     const keys = (ids.length ? ids : [sum.hotelKey]).map((id) => `${id}|${sum.checkIn}|${nights}|${adults}|${childrenAges.join('-')}`);
     const payer = keys.map((k) => charged[k]).find(Boolean);
     if (payer === sum.hotelKey) { await saveState(); return true; }
@@ -368,6 +368,9 @@ function eventsLeft(eventName) {
     return m.calculateMaxEventChargeCountWithinLimit(eventName);
 }
 const publicLeft = () => eventsLeft(PUBLIC_RATE);
+const eventPrice = (eventName) => { const info = Actor.getChargingManager().getPricingInfo(); return info.isPayPerEvent ? info.perEventPrices[eventName] ?? 1 : 0; };
+// Counted in the smaller event too, so what is left over below one hotel-stay is not lost
+const moneyLeft = () => Math.max(...[CHAIN_STAY, PUBLIC_RATE].map((e) => (eventsLeft(e) === Infinity ? Infinity : eventsLeft(e) * eventPrice(e))));
 async function chargePublicRate(sum) {
     if (publicLeft() < 1) { noPublicRate = true; return false; }
     const id = `${Actor.getEnv().actorRunId || 'local'}|public|${sum.hotelKey}|${sum.checkIn}`;
@@ -582,15 +585,14 @@ async function processChainHotel(h) {
 // Chain-rate API: comp sets of up to 25 hotels, asked by the hotel code in the web address.
 const service = servicePolicy({ hasKey: !!process.env.DIRECTRATE_API_KEY, owner: isOwnerActor(), paying: process.env.APIFY_USER_IS_PAYING === '1', wanted: useChainApi, credits: chainApiMaxCredits,
     prices: Actor.getChargingManager().getPricingInfo().isPayPerEvent ? Actor.getChargingManager().getPricingInfo().perEventPrices : null });
-const dr = service.on ? createDirectrate(process.env.DIRECTRATE_API_KEY, { log }) : null;
+const dr = service.on ? createDirectrate(process.env.DIRECTRATE_API_KEY, { log, spent: state.credits || 0, onCredits: (n) => { state.credits = n; saveState(); } }) : null;
 let deferred = [];
 const creditCap = service.cap; // per run
-const NOT_SOLD = /does not sell this hotel/i; // the service's words for a hotel its chain does not offer on the dates
 const wantPublic = () => chainPublicRate && !noPublicRate && publicLeft() > 0;
 async function shopEach(list) { // public and member rate of one hotel per call; a call that gives nothing leaves the answer as it was
     const { checkIn } = day(); let next = 0;
     await Promise.all(Array.from({ length: 3 }, async () => {
-        while (next < list.length && !dr.dead && !deadline.closing()) {
+        while (next < list.length && !dr.dead && !deadline.closing() && !leaving) {
             const it = list[next++]; it.shopped = true;
             try {
                 const { json } = await dr.shop({ chain: DR_CHAINS[it.sum.chain], code: it.code, checkIn, nights, adults });
@@ -609,10 +611,14 @@ async function drFill() {
     if (!items.length) return;
     const groups = new Map();
     // Never ask for a hotel the customer's own maximum cost cannot pay for: the answer would cost credits and could not be delivered
-    let affordable = eventsLeft(CHAIN_STAY);
+    let money = moneyLeft();
     for (const it of items) {
-        if (affordable-- < 1 && !DR_UNPROVEN.has(DR_CHAINS[it.sum.chain])) { it.sum.chainApiStatus = 'over_budget'; continue; }
-        const drc = DR_CHAINS[it.sum.chain]; it.code = it.sum.chainCode || chainCodeFromUrl(it.sum.chain, it.sum.website);
+        const drc = DR_CHAINS[it.sum.chain]; it.code = it.sum.chainCode ||= chainCodeFromUrl(it.sum.chain, it.sum.website);
+        if (!DR_UNPROVEN.has(drc)) {
+            const cost = eventPrice(CHAIN_STAY) + (wantPublic() && DR_MEMBER_ONLY.has(drc) ? eventPrice(PUBLIC_RATE) : 0);
+            if (cost > money + 1e-9) { it.sum.chainApiStatus = 'over_budget'; continue; }
+            money -= cost;
+        }
         groups.set(drc, [...(groups.get(drc) || []), it]);
     }
     // Out of credits is not the hotel's fault: skip quietly (the usage call is free)
@@ -633,7 +639,7 @@ async function drFill() {
         for (let i = 0; i < arr.length; i += 25) {
             const batch = arr.slice(i, i + 25); const codes0 = [...new Set(batch.map((b) => b.code))];
             if (dr.credits + compsetCredits(drc, codes0.length) > creditCap) { log.warning(`chain API: limit of ${creditCap} credits per run reached`); if (service.trial) for (const it of arr.slice(i)) it.sum.chainApiStatus = 'free_plan'; break; }
-            if (dr.dead || deadline.closing()) break;
+            if (dr.dead || deadline.closing() || leaving) break;
             try {
                 // one bad code makes the chain's site refuse the whole batch: split it until the bad one is alone
                 const ask = async (codes) => {

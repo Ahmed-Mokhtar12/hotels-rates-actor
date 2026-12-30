@@ -22,6 +22,11 @@ test('a dead service is left alone', async () => {
     const g = createGuard({ maxFailures: 3 }); let calls = 0; const bad = () => g.run(async () => { calls++; throw new Error('down'); });
     for (let i = 0; i < 10; i++) await assert.rejects(bad()); assert.equal(calls, 3);
     const q = createGuard(); await assert.rejects(q.run(async () => { throw Object.assign(new Error('x'), { quota: true }); })); assert.ok(q.dead);
+    // "not sold" is an answer, and a good answer starts the count again
+    const n = createGuard({ maxFailures: 3, counts: (e) => e.message !== 'not sold' }); const fail = (m) => assert.rejects(n.run(async () => { throw new Error(m); }));
+    for (let i = 0; i < 9; i++) await fail('not sold'); assert.ok(!n.dead);
+    for (let i = 0; i < 4; i++) { await fail('down'); await fail('down'); await n.run(async () => 1); } assert.ok(!n.dead);
+    for (let i = 0; i < 3; i++) await fail('down'); assert.match(n.dead, /3 failed calls in a row/);
 });
 test('blocks: longer waits, stop only when widespread', () => {
     const w = createBlockWatch(); assert.deepEqual([w.blocked(), w.blocked(), w.blocked(), w.blocked(), w.blocked()], [10000, 20000, 30000, 60000, 60000]); assert.equal(w.tripped, false);

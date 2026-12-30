@@ -53,8 +53,11 @@ export function perNightRate(chain, lo, currency, nights = 1) {
     return { member, base, total: after };
 }
 
-export function createDirectrate(key, { log, guard = createGuard() } = {}) {
-    let credits = 0;
+export const NOT_SOLD = /does not sell this hotel/i; // the service's words for a hotel its chain does not offer on the dates
+
+// `spent`: credits this run used before a restart. `onCredits`: told after every call that cost something.
+export function createDirectrate(key, { log, guard = createGuard({ counts: (e) => !NOT_SOLD.test(e.message) }), spent = 0, onCredits } = {}) {
+    let credits = spent;
     const clean = (t) => String(t).split(key).join('***').slice(0, 200); // the key never reaches a log or a row, whatever the service answers
     // /usage is free and tells whether there are credits left, so it is always allowed
     const call = (method, path, body) => (path === '/usage' ? send(method, path, body) : guard.run(() => send(method, path, body)));
@@ -62,7 +65,7 @@ export function createDirectrate(key, { log, guard = createGuard() } = {}) {
         for (let attempt = 0; attempt < 3; attempt++) {
             const res = await fetch(BASE + path, { method, signal: AbortSignal.timeout(path === '/usage' ? 15000 : 60000),
                 headers: { 'x-api-key': key, 'content-type': 'application/json', accept: 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-            const c = Number(res.headers.get('x-credits-charged') || 0); credits += c;
+            const c = Number(res.headers.get('x-credits-charged') || 0); if (c) { credits += c; onCredits?.(credits); }
             const text = await res.text();
             const quota = res.status === 429 && /quota/i.test(text); // free credits used up: waiting does not help
             if (res.status === 429 && !quota && attempt < 2) { const ra = Number(res.headers.get('retry-after') || 5); log?.warning(`directrate 429, retry in ${ra}s`); await new Promise((r) => setTimeout(r, Math.min(ra, 60) * 1000)); continue; }

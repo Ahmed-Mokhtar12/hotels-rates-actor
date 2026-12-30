@@ -206,6 +206,11 @@ test('whole runs', T, async (t) => {
             const off = await run(setup({ ...own, useHotelList: false }), { days: 'any' }); assert.ok(off.req.some((x) => /marriott/i.test(x.google)), off.log);
             const g = await run(setup({ ...own, useGooglePrices: true }), { days: 'any' }); assert.ok(g.req.some((x) => /marriott/i.test(x.google)), g.log);
         }),
+        t.test('two addresses of one chain hotel are paid once', async () => {
+            const two = ['', 'rooms/'].map((x) => `https://www.hilton.com/en/hotels/lonhitw-london-hilton-on-park-lane/${x}`);
+            const r = await run(setup({ useGooglePrices: false, useChainApi: true, chains: [], locations: [], hotels: two }), { days: 'any' }, { DIRECTRATE_API_KEY: 'dr-secret-key', ACTOR_TEST_PAY_PER_EVENT: 'true' });
+            assert.equal(r.code, 0, r.log); assert.equal(r.sums.filter((s) => s.charged).length, 1, JSON.stringify(r.sums.map((s) => [s.hotelKey, s.status, s.charged, s.chainApiStatus, s.googleEntityKey])));
+        }),
         t.test('a long list of typed names does not fill the memory', async () => {
             // The memory limit of the Dockerfile, and pages as long as the real ones
             const limits = readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8').match(/--max-[a-z-]+=\d+/g).join(' ');
@@ -234,9 +239,9 @@ test('whole runs', T, async (t) => {
             // a small limit: every hotel has its member rate first, the rest of the credits buys public rates (5 for the group, 4 more)
             assert.equal(tight.sums.filter((s) => s.lowestMember === 108).length, 20); assert.equal(tight.sums.filter((s) => s.chainApiOfficial === 120).length, 4); assert.equal(tight.sums.filter((s) => s.publicRateCharged).length, 4);
             // the user's budget ends: no public rate is delivered that was not paid for
-            assert.equal(budget.code, 0, budget.log); assert.ok(budget.sums.length > 0 && budget.sums.length < 20, `${budget.sums.length}`);
+            assert.equal(budget.code, 0, budget.log); assert.equal(budget.sums.length, 20); // every hotel has a row, also those the budget does not cover
             assert.equal(budget.sums.filter((s) => s.publicRateCharged).length, 3); assert.equal(budget.sums.filter((s) => s.charged).length, 3); // never one event over the budget
-            assert.equal(budget.sums.filter((s) => s.chainApiStatus === 'over_budget' && !s.charged && /maximum cost/.test(s.message)).length, 14); assert.equal(calls(budget, '/shop'), 6); // not asked for what cannot be paid
+            assert.equal(budget.sums.filter((s) => s.chainApiStatus === 'over_budget' && !s.charged && /maximum cost/.test(s.message)).length, budget.sums.length - 3); assert.equal(calls(budget, '/shop'), 3); // not asked for what cannot be paid
             assert.ok(budget.sums.every((s) => (s.chainApiOfficial != null) === s.publicRateCharged)); assert.equal(budget.rates.filter((r) => !r.memberRate).length, budget.sums.filter((s) => s.publicRateCharged).length);
             assert.ok(sold.sums.every((s) => s.status === 'no_price' && !s.charged && /sold out/.test(s.noPriceReason)), sold.sums[0].noPriceReason);
             // credits used up: no price, no charge, one refused call; prices already received stay

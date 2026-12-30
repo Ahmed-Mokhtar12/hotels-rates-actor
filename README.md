@@ -43,7 +43,7 @@ One hotel-stay is one hotel, one check-in date and one occupancy. You pay only f
 
 The websites of the six chains at $15 do not answer automatic reading. Their prices come through a paid service that reads what the chain quotes online to guests who are not signed in. Turn them off with `"useChainApi": false`. Sold out, closed, not readable, not found and duplicate hotels are free. Set a maximum cost per run in Apify: the Actor does not ask for hotels it does not cover.
 
-Accounts on Apify's free plan get a few hotels of the six chains per run as a trial.
+Accounts on Apify's free plan get a few hotels of the six chains per run as a trial. The service has a monthly limit shared by all users: when it is used up, these hotels come back as a free row that says so.
 
 ## Which hotels work
 
