@@ -3,7 +3,7 @@ Updated: 2026-12-30
 
 ## 30 Dec, 15:20 Dubai — big test of the chains and release candidate (dev 0.1.136, NOT published)
 - 16:25 Dubai: check-out date, number of nights and "each night" merged (39ec75c), dev 0.1.137. The form's example (Hilton + Mandarin Oriental, 3 nights one by one) works live: 5 of 6 priced, New Year's Eve sold out at the Hilton; 3 credits a run, so at most about 90 a month for Apify's daily test.
-**Owner's card answer, 30 Dec 16:11 Dubai: do not publish now.** The live version stays 0.1.28; nothing of this release (code, prices, listing, canary) goes out without a new OK. The letter is not sent.
+**Owner's card answer, 30 Dec 16:11 Dubai: do not publish now.** The live version is 0.1.29 (the input page alone, his separate OK at 16:32); nothing of this release (code, prices, listing, canary) goes out without a new OK. The letter is not sent.
 
 Owner, 30 Dec 14:10 Dubai, "yes go ahead": big test, then publishing only after he has seen the result; about $15 per 1,000 for chains of the service, $18 with Marriott's public rate; letter to the developer of `boncross` only after he has read it.
 
@@ -29,7 +29,7 @@ Owner, 30 Dec 14:10 Dubai, "yes go ahead": big test, then publishing only after 
 - An independent critic read the candidate: no case of a charge without a price. Fixed after it: two addresses of one chain hotel were charged twice; one unsold hotel could stop the service for the whole run; public rates were bought beyond the budget; the credit cap started again after a restart; the service alarm could never fire; the release script now refuses to publish code before the new prices are in force.
 - Not fixed, known: answers of a date that were bought but not yet delivered are asked again after a crash.
 
-**To publish** (each step only after the owner's OK): he adds the secret `DIRECTRATE_API_KEY` to the public Actor, then `brand-direct/release/publish-brand.py` check, pricing, code, listing, canary, then a smoke test. Apify may ask for 14 days' notice for the new events when there are paying users; the script waits for that. Saved tasks change: no Google price or gap without `useGooglePrices: true`, and $15 instead of $4 for the six chains. Way back: publish the default branch with `docs/releases/0.1.28.patch`; it charges only `hotel-stay`.
+**To publish** (each step only after the owner's OK): he adds the secret `DIRECTRATE_API_KEY` to the public Actor, then `brand-direct/release/publish-brand.py` check, pricing, code, listing, canary, then a smoke test. Apify may ask for 14 days' notice for the new events when there are paying users; the script waits for that. Saved tasks change: no Google price or gap without `useGooglePrices: true`, and $15 instead of $4 for the six chains. The next public build is 0.1.30 or later. Way back: publish commit `b7841a0` (the live code of 0.1.29); it charges only `hotel-stay`.
 **To tell him first:** All the Places collected some of our hotel lists against robots.txt (Hyatt, Radisson) or through a proxy (IHG, Radisson); directrate does not confirm that no bot protection is bypassed.
 **Not covered:** Accor, Radisson, Wyndham, Melia, Kempinski, Jumeirah and about 9 of 10 independent hotels.
 
@@ -214,7 +214,14 @@ Owner, 30 Dec 14:10 Dubai, "yes go ahead": big test, then publishing only after 
 - Next: build the first site readers on dev, starting with those four.
 - Cost of these tests about $0.41, project about $5.4 of the $10 cap.
 
-## 30 Dec, 16:30 Dubai: check-out date, number of nights, price for each night (NOT published, private preview build 0.1.3)
+## 30 Dec, 16:34 Dubai: new input page PUBLISHED as public build 0.1.29 (owner's OK on the card, 16:32: publish the page alone; price and source of prices unchanged)
+- Contents: the two sections below. The brand-price release is not part of it. Live code = commit b7841a0 on claude/project-thread-xsah9m (PR 7, not merged).
+- After publishing: canary 6 of 6. Example input (2 hotels, next 3 nights) 3 of 6 priced and 3 charged: JW Marriott Marquis every night, Atlantis The Palm no price over New Year. Mixed Marriott address refused free, `+30d` with 2 nights read as 29 to 31 January, 1 charged.
+- Rollback: tag `latest` on build 0.1.28; the old source files are in /mnt/project-files/input-page/rollback/.
+- Not seen: the look of the new fields in the Console, because the owner's Chrome does not answer on Apify pages.
+- Next release: replace Atlantis in the form's example with a hotel that also sells the coming nights.
+
+## 30 Dec, 16:30 Dubai: check-out date, number of nights, price for each night (first private preview build 0.1.3)
 - Ahmed: "You need to put checkout date or number of nights. I want to see the price of those hotels for the upcoming 7 nights, for example. Or upcoming 3 nights". On the publishing card he chose "changes first".
 - Form, top part: hotel URLs, check-in, check-out, number of nights, and `stayMode`: each night one by one, or one price for the whole stay. The form starts with "each night" and 3 nights; in code and in saved inputs the default stays "whole stay", so nothing old changes.
 - Empty check-in = today when each night or a check-out date is asked for; otherwise 30 days from today, as before. A check-out date counts more than the number of nights. A whole stay has at most 30 nights; single nights go up to `maxDates` (60).
@@ -222,7 +229,7 @@ Owner, 30 Dec 14:10 Dubai, "yes go ahead": big test, then publishing only after 
 - Real test, 5 hotels: next 7 nights one by one 32 of 35 priced in 142 s (Atlantis had no price for 30 and 31 Dec, London Hilton only booking sites on 31 Dec); one stay of 7 nights 4 of 5; 10 to 13 Feb by check-out date 15 of 15. Rove Downtown: the 7 nights add up to 2,344, the whole stay costs 2,338. Old-style inputs (`+30d` with a second date and 2 nights; no date at all) give the same stays as before.
 - Tests: 123 pass.
 
-## 30 Dec, 14:50 Dubai: new input page, URLs and date first (NOT published, private preview Actor `hotels-direct-rates-preview`, build 0.1.2)
+## 30 Dec, 14:50 Dubai: new input page, URLs and date first (first private preview Actor `hotels-direct-rates-preview`, build 0.1.2)
 - Owner, 30 Dec: input page like his screenshot of a Marriott scraper, "the user inserts the URL of the hotel", then "The URL and date".
 - Form: `hotels` (title "Hotel URLs", two example addresses), `checkIn` with a calendar (date, or "30 days"), then five closed sections: stay and currency, more dates, more prices, whole chain in a city, advanced. No field was renamed or removed. `checkIn` has no example value on purpose: it would add a paid date to every list of dates.
 - Code = live code (default branch + docs of 0.1.28 patch, now part of this branch) + the fixes below. No directrate, no brand-site prices: prices come from the same place as in 0.1.28.
