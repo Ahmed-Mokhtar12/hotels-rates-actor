@@ -2,6 +2,8 @@
 30 Dec 2026. Source: the suppliers' own public pages. No supplier API was called, no message sent, nothing paid.
 Coverage and price accuracy are therefore the suppliers' claims, not our measurements.
 
+Decision, 30 Dec: the owner dropped StayAPI as too expensive. Only VistaLink stays open; its letter is not approved yet.
+
 ## Result
 | | 1. VistaLink (London) | 2. StayAPI (Singapore) |
 |---|---|---|
