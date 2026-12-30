@@ -1,8 +1,8 @@
 # Rate suppliers for Accor and independent hotels
-30 Dec 2026. Source: the suppliers' own public pages. No supplier API was called, no message sent, nothing paid.
+30 Dec 2026. Source: the suppliers' own public pages. No supplier API was called, nothing paid.
 Coverage and price accuracy are therefore the suppliers' claims, not our measurements.
 
-Decision, 30 Dec: the owner dropped StayAPI as too expensive. Only VistaLink stays open; its letter is not approved yet.
+Decision, 30 Dec: the owner dropped StayAPI as too expensive. Only VistaLink stays open; its letter was sent on 30 Dec with the owner's OK, waiting for the answer.
 
 ## Result
 | | 1. VistaLink (London) | 2. StayAPI (Singapore) |
