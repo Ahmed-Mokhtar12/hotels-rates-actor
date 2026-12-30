@@ -266,6 +266,12 @@
       "default": true,
       "description": "On: hotels of Marriott, IHG, Hyatt, Wyndham, Radisson and Travelodge (UK) are found in an open list of hotels (All the Places), without Google. Other chains, and places the list does not know, are searched on Google. Off: all chains are searched on Google. Has no effect when prices from Google are on."
     },
+    "chainPublicRate": {
+      "title": "Marriott: also the public rate (costs extra)",
+      "type": "boolean",
+      "default": false,
+      "description": "Marriott hotels come with the member rate: the price for members of Marriott Bonvoy, which is free to join. It is always marked as a member price. On: you also get the public rate, the price everyone can book, for an extra charge per hotel-stay. You pay the extra only when the public rate was found."
+    },
     "includeGoogle": {
       "title": "Include Google official-site price",
       "type": "boolean",

@@ -5,6 +5,8 @@ import { createGuard } from './reliability.js';
 const BASE = 'https://api.directrate.dev/v1';
 // shop weight per chain (credits); a 1-credit shop is used to get the public rate when a comp set returns only the member rate
 export const DR_SHOP_CREDITS = { marriott: 1, hilton: 1, hyatt: 1, ihg: 1, choice: 1, melia: 1, premierinn: 1, iprefer: 1, radisson: 3, bestwestern: 5, wyndham: 6 };
+// Chains whose group answer holds the member rate only (seen 30 Dec 2026). One call per hotel gives the public and the member rate together.
+export const DR_MEMBER_ONLY = new Set(['marriott']);
 // one hotel in a comp set (credits, at least 1 per call)
 export const compsetCredits = (chain, n) => Math.max(1, n * ({ radisson: 0.5, bestwestern: 0.5, wyndham: 0.5 }[chain] || 0.25));
 export const DR_CHAINS = { marriott: 'marriott', hilton: 'hilton', hyatt: 'hyatt', ihg: 'ihg', wyndham: 'wyndham', choice: 'choice', radisson: 'radisson', melia: 'melia', bestwestern: 'bestwestern', premierinn: 'premierinn', iprefer: 'iprefer' };

@@ -10,12 +10,12 @@ const N = F.hotels ?? 20;
 let n = 0; let pages = 0; let apiCalls = 0; const apiSeen = new Set(); const seen = new Map();
 const note = (x) => appendFileSync(process.env.FAKE_LOG, `${JSON.stringify(x)}\n`);
 const key = (i) => `ChTestHotel${String(i).padStart(4, '0')}`;
-const nameOf = (i) => `Hilton Test City ${i}`;
+const nameOf = (i) => `${F.marriott ? 'Marriott' : 'Hilton'} Test City ${i}`;
 const list = () => `<html><title>hotels</title>${Array.from({ length: N }, (_, i) => `<div>[null,"${nameOf(i)}",[[25.${String(1000 + i)},55.${String(1000 + i)}]]${'<i></i>'.repeat(300)}<span aria-label="${nameOf(i)}"></span><a href="/travel/hotels/entity/${key(i)}">x</a></div>`).join('')}</html>`;
 const item = (i) => `<div>${'<i></i>'.repeat(300)}<span aria-label="${nameOf(i)}"></span><a href="/travel/hotels/entity/${key(i)}">x</a></div>`;
 const head = (i) => `<html><title>${nameOf(i)} - Google hotels</title><span>Open ${nameOf(i)} in a new tab.</span>`;
 const page = (i, days, official) => F.prices === 'none' ? `${head(i)}<div>Check availability</div></html>` : F.prices === 'unknown' ? `${head(i)}<div>something new</div></html>` : `<html><title>${nameOf(i)} - Google hotels</title><div data-default-days="${days}"></div>
-<span>Open ${nameOf(i)} in a new tab.</span><span>Website</span><a href="${F.ownSite && i % 2 === 0 ? `https://www.rosewoodhotels.com/en/${['doha', 'london', 'munich', 'vienna', 'bangkok', 'phuket', 'beijing', 'bermuda', 'sanya', 'jeddah'][i / 2 % 10]}` : `https://www.hilton.com/en/hotels/dxb${String(1000 + i)}-test/`}">w</a>
+<span>Open ${nameOf(i)} in a new tab.</span><span>Website</span><a href="${F.ownSite && i % 2 === 0 ? `https://www.rosewoodhotels.com/en/${['doha', 'london', 'munich', 'vienna', 'bangkok', 'phuket', 'beijing', 'bermuda', 'sanya', 'jeddah'][i / 2 % 10]}` : F.marriott ? `https://www.marriott.com/hotels/travel/d${1000 + i}-test/` : `https://www.hilton.com/en/hotels/dxb${String(1000 + i)}-test/`}">w</a>
 <div>${official ? nameOf(i) : 'Booking.com'}</div>${official ? '<div>Official Site</div>' : ''}<div>Nightly base price</div><div>Nightly price with taxes + fees</div><div>Stay total with taxes + fees</div><div>$100</div><div>$100</div><div>$120</div><div>$${120 + i}</div></html>`;
 // Real pages are about 3 million characters long, and most name the hotel in the title only
 const PAD = F.pageChars ? `<div>ع${'x'.repeat(F.pageChars)}</div>` : '';
@@ -47,7 +47,7 @@ globalThis.fetch = async (url, opt = {}) => {
         if (F.api === 'quota' || (F.quotaAfter != null && apiCalls++ >= F.quotaAfter)) return json({ error: { message: `quota_exceeded for key ${keySent}` } }, 429); // a service that repeats the key in its answer
         const body = JSON.parse(opt.body); const both = { bar: 100, bar_after_tax: 120, member: 90, member_after_tax: 108 };
         if (F.api === 'notSold') return json({ error: { message: 'hilton does not sell this hotel on these dates' } }, 400);
-        if (u.pathname.endsWith('/shop')) return paid({ currency: 'USD', lowest: both }, 1);
+        if (u.pathname.endsWith('/shop')) return F.api === 'soldOut' ? paid({ hotel: { code: body.hotel_code, currency: 'QAR' }, status: 'sold_out', lowest: null, rates: [] }, 1) : paid({ hotel: { code: body.hotel_code, currency: F.noCurrency ? undefined : 'USD' }, status: 'available', rates: [], lowest: both }, 1); // the real form, seen 30 Dec 2026
         const { member, member_after_tax } = both; const lowest = F.api === 'member' ? { bar: null, member, member_after_tax } : { bar: 100, bar_after_tax: 120 };
         return paid({ hotels: body.hotel_codes.map((code) => (F.api === 'soldOut' ? { code, status: 'sold_out' } : F.api === 'stumbles' && apiSeen.size < 3 && apiSeen.add(code) ? { code, status: 'error' } : { code, status: 'available', currency: 'USD', lowest })) }, Math.max(1, body.hotel_codes.length * 0.25));
     }

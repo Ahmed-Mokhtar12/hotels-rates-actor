@@ -208,15 +208,28 @@ test('whole runs', T, async (t) => {
         t.test('chain price service, without Google prices: public rate, member rate, sold out, and out of credits', async () => {
             const own = { useGooglePrices: false, useHotelList: false, chainApiMaxCredits: 25 }; const at = { days: 'any' }; const calls = (r, x) => r.req.filter((q) => (q.api || '').endsWith(x)).length;
             const secret = (r) => { assert.ok(!r.log.includes('dr-secret-key'), 'key in the log'); assert.ok(!JSON.stringify(r.rows).includes('dr-secret-key'), 'key in the rows'); };
-            const [pub, member, both, tight, sold, quota, late] = await Promise.all([run(setup(own), at), run(setup({ ...own, chainPublicRate: false }), { ...at, api: 'member' }), run(setup(own), { ...at, api: 'member' }),
-                run(setup({ ...own, chainApiMaxCredits: 9 }), { ...at, api: 'member' }), run(setup(own), { ...at, api: 'soldOut' }), run(setup(own), { ...at, api: 'quota' }), run(setup(own), { ...at, api: 'member', quotaAfter: 4 })]);
+            const mar = { ...own, chains: ['marriott'] }; const m = { ...at, api: 'member', marriott: true };
+            const [pub, member, both, tight, sold, quota, late, budget, bare, full] = await Promise.all([run(setup(own), at), run(setup(mar), m), run(setup({ ...mar, chainPublicRate: true }), m),
+                run(setup({ ...mar, chainPublicRate: true, chainApiMaxCredits: 9 }), m), run(setup(own), { ...at, api: 'soldOut' }), run(setup(own), { ...at, api: 'quota' }), run(setup({ ...mar, chainPublicRate: true, chainApiMaxCredits: 12 }), { ...m, quotaAfter: 4 }),
+                run(setup({ ...mar, chainPublicRate: true }), m, { ACTOR_TEST_PAY_PER_EVENT: 'true', ACTOR_MAX_TOTAL_CHARGE_USD: '6' }),
+                run(setup({ ...mar, chainPublicRate: true }), { ...m, noCurrency: true }), run(setup({ ...mar, chainPublicRate: true }), { ...m, api: 'soldOut' })]);
+            assert.ok(both.rates.every((x) => x.currencyReturned === 'USD')); // a price always says its currency
+            assert.equal(bare.rates.length, 0, bare.log); assert.ok(bare.sums.every((s) => !s.charged && !s.publicRateCharged && s.chainApiStatus === 'error'));
+            assert.ok(full.sums.every((s) => s.chainApiStatus === 'sold_out' && !s.charged && s.status === 'no_price'), JSON.stringify(full.sums[0])); assert.equal(calls(full, '/compset'), 0);
             for (const r of [pub, member, both, tight, sold, quota, late]) { assert.equal(r.code, 0, r.log); assert.equal(uniq(r), 20, r.log); secret(r); }
-            assert.ok(pub.sums.every((s) => s.chainApiOfficial === 120 * 1 && s.lowestMember == null && s.status === 'priced'), JSON.stringify(pub.sums[0])); assert.equal(calls(pub, '/shop'), 0);
-            // the member rate alone is never the hotel's public price
-            assert.ok(member.sums.every((s) => s.chainApiOfficial == null && s.lowestMember === 108 && s.status === 'priced')); assert.ok(member.rates.every((x) => x.memberRate === true)); assert.equal(calls(member, '/shop'), 0);
-            assert.ok(both.sums.every((s) => s.chainApiOfficial === 120 && s.lowestMember === 108), JSON.stringify([both.sums.map((s) => [s.chainApiOfficial, s.lowestMember]), both.log.slice(-900)])); assert.equal(both.rates.length, 40);
+            assert.ok(pub.sums.every((s) => s.chainApiOfficial === 120 && s.lowestMember == null && s.status === 'priced' && s.priceFor === 'everyone' && !s.publicRateCharged && s.message == null), JSON.stringify(pub.sums[0])); assert.equal(calls(pub, '/shop'), 0);
+            // the member rate alone is never the hotel's public price, and the row says whose price it is
+            assert.ok(member.sums.every((s) => s.chainApiOfficial == null && s.lowestMember === 108 && s.status === 'priced' && s.priceFor === 'members' && /members/.test(s.message) && s.charged && !s.publicRateCharged), JSON.stringify(member.sums[0]));
+            assert.ok(member.rates.every((x) => x.memberRate === true && x.priceCondition === 'member')); assert.equal(calls(member, '/shop'), 0); assert.equal(calls(member, '/compset'), 1);
+            // the public rate was asked for: one call per hotel gives both, without the group call
+            assert.ok(both.sums.every((s) => s.chainApiOfficial === 120 && s.lowestMember === 108 && s.priceFor === 'everyone' && s.publicRateCharged), JSON.stringify([both.sums[0], both.log.slice(-900)])); assert.equal(both.rates.length, 40);
+            assert.equal(calls(both, '/shop'), 20); assert.equal(calls(both, '/compset'), 0);
             // a small limit: every hotel has its member rate first, the rest of the credits buys public rates (5 for the group, 4 more)
-            assert.equal(tight.sums.filter((s) => s.lowestMember === 108).length, 20); assert.equal(tight.sums.filter((s) => s.chainApiOfficial === 120).length, 4);
+            assert.equal(tight.sums.filter((s) => s.lowestMember === 108).length, 20); assert.equal(tight.sums.filter((s) => s.chainApiOfficial === 120).length, 4); assert.equal(tight.sums.filter((s) => s.publicRateCharged).length, 4);
+            // the user's budget ends: no public rate is delivered that was not paid for
+            assert.equal(budget.code, 0, budget.log); assert.ok(budget.sums.length > 0 && budget.sums.length < 20, `${budget.sums.length}`);
+            assert.equal(budget.sums.filter((s) => s.publicRateCharged).length, 3); assert.equal(budget.sums.filter((s) => s.charged).length, 4); // the SDK ends a run with one event over the budget
+            assert.ok(budget.sums.every((s) => (s.chainApiOfficial != null) === s.publicRateCharged)); assert.equal(budget.rates.filter((r) => !r.memberRate).length, budget.sums.filter((s) => s.publicRateCharged).length);
             assert.ok(sold.sums.every((s) => s.status === 'no_price' && !s.charged && /sold out/.test(s.noPriceReason)), sold.sums[0].noPriceReason);
             // credits used up: no price, no charge, one refused call; prices already received stay
             assert.ok(quota.sums.every((s) => s.status !== 'priced' && !s.charged && s.chainApiStatus === 'skipped')); assert.equal(quota.rates.length, 0); assert.equal(calls(quota, '/compset'), 1);

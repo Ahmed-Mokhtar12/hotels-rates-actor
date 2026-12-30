@@ -77,12 +77,19 @@ export function stayStatus(f) {
     if (f.googleStatus === 'not_used' && !/^(sold_out|no_availability|min_stay|max_stay|not_on_sale)$/.test(f.directStatus)) return 'not_read';
     return f.otaMin != null ? 'only_booking_sites' : 'no_price';
 }
+// Who can book the price: a member rate alone must never pass for the price everyone gets
+export const MEMBERS_ONLY = 'This price is for members of the hotel group\'s loyalty programme only (joining is free). Other guests pay more.';
+export function priceFor(f) {
+    if (f.lowestDirect != null || f.chainApiOfficial != null || (f.googleOfficial != null && f.officialCondition !== 'condition_unknown')) return 'everyone';
+    if (f.googleOfficial != null) return 'unknown';
+    return f.lowestMember != null ? 'members' : null;
+}
 export function makeSummary(f) {
     return {
         rowType: ROW.SUMMARY,
         hotelKey: f.hotelKey, input: f.input, hotelName: str(f.hotelName), chain: f.chain || null, chainName: f.chainName || null, location: f.location || null, googleEntityKey: f.googleEntityKey || null, googlePointOfSale: f.googlePointOfSale || null, website: str(f.website), address: str(f.address), distanceKm: f.distanceKm == null ? null : Math.round(f.distanceKm), matchConfidence: f.matchConfidence || null, chainVerifiedBy: f.chainVerifiedBy || null,
         engine: f.engine || null, engineId: f.engineId || null, directStatus: f.directStatus, priceSite: f.priceSite || null, googleStatus: f.googleStatus, noPriceReason: noPriceReason(f),
-        status: stayStatus(f), message: f.duplicateOf ? `Same hotel as "${f.duplicateOf}", so it is not charged again.` : noPriceReason(f), duplicateOf: f.duplicateOf || null,
+        status: stayStatus(f), message: f.duplicateOf ? `Same hotel as "${f.duplicateOf}", so it is not charged again.` : noPriceReason(f) || (priceFor(f) === 'members' ? MEMBERS_ONLY : null), priceFor: priceFor(f), duplicateOf: f.duplicateOf || null,
         checkIn: f.checkIn, checkOut: f.checkOut, nights: f.nights ?? null, adults: f.adults, children: f.children || 0, currency: f.googleCurrency || f.currency || null,
         lowestDirect: num(f.lowestDirect), lowestDirectCurrency: f.lowestDirectCurrency || null, lowestDirectBasis: f.lowestDirectBasis || null, lowestMember: num(f.lowestMember),
         googleOfficial: num(f.googleOfficial), officialCondition: f.officialCondition || null, memberPrice: num(f.memberPrice), visitorCountry: f.visitorCountry || null, otaMin: num(f.otaMin), otaMinProvider: str(f.otaMinProvider), googleCurrency: f.googleCurrency || null,
@@ -90,7 +97,7 @@ export function makeSummary(f) {
         bookingPrice: num(f.bookingPrice), expediaPrice: num(f.expediaPrice), majorSiteMin: num(f.majorSiteMin), majorSiteProvider: str(f.majorSiteProvider), gapMajorSites: num(f.gapMajorSites), gapMajorSitesPct: f.gapMajorSitesPct ?? null, sellersFound: f.sellersFound ?? null,
         roomList: f.roomList || null, roomRatesFound: f.roomRatesFound ?? null, lowestRefundable: num(f.lowestRefundable), refundableUntil: f.refundableUntil || null, lowestWithBreakfast: num(f.lowestWithBreakfast),
         sameTermsOfficial: num(f.sameTermsOfficial), sameTermsSite: num(f.sameTermsSite), sameTermsProvider: str(f.sameTermsProvider), sameTermsBasis: f.sameTermsBasis || null, sameTermsGap: num(f.sameTermsGap), sameTermsGapPct: f.sameTermsGapPct ?? null,
-        chainApiStatus: f.chainApiStatus || null, chainApiOfficial: num(f.chainApiOfficial), chainApiCurrency: f.chainApiCurrency || null, chainApiBasis: f.chainApiBasis || null, charged: !!f.charged, scrapedAt: new Date().toISOString(),
+        chainApiStatus: f.chainApiStatus || null, chainApiOfficial: num(f.chainApiOfficial), chainApiCurrency: f.chainApiCurrency || null, chainApiBasis: f.chainApiBasis || null, charged: !!f.charged, publicRateCharged: !!f.publicRateCharged, scrapedAt: new Date().toISOString(),
     };
 }
 export function makeError(f) {

@@ -1,6 +1,27 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2026-12-30
 
+## 30 Dec, 14:00 Dubai — Marriott: member rate by default, public rate as a paid extra (dev 0.1.132, not published), and another Actor as a source
+- Owner, 30 Dec: "ok" to member rate by default + public rate as an extra at about $18 per 1,000 stays, prepared on dev only. Final prices wait for the comparison below.
+- Built: `chainPublicRate` (off by default, in the input form). Off: member rate, `priceFor: "members"` and a sentence on every row. On: one `/shop` call per hotel gives both rates (1 credit, was 1.25); second event `chain-public-rate`, charged only when the public rate came, never over the customer's budget, and never bought when no price is set for the event. A price without a currency is refused (`/shop` keeps it in `hotel.currency`; the first live test showed the gap, fixed the same hour).
+- Live on dev: 10 of 10 Marriott hotels with both rates, 14 of 14 in Doha with the default. In QAR, EUR, GBP and USD the amount, currency and conversion are right. `/shop` also returns every room with breakfast and cancellation at no extra credit: not used yet.
+- Profit per 1,000 stays, credits at the renewal price ($10.50 per 1,000), Apify's 20% confirmed in its docs (payout = 80% of sales minus platform cost) and in our own pricing record:
+
+| Case | Our cost | At today's $4 | Break-even price |
+|---|---|---|---|
+| Member rate, 1 hotel of a chain per date | $12.1 | -$8.9 | $15.2 |
+| Member rate, 2 hotels | $6.1 | -$2.9 | $7.6 |
+| Member rate, 3 hotels | $4.1 | -$0.9 | $5.1 |
+| Member rate, 4 or more | $2.7-3.0 | +$0.2 to +$0.5 | $3.4-3.8 |
+| Public + member, any number | $10.7-12.1 | at $18 in total: +$2.3 to +$3.7 | $13.4-15.2 |
+
+- The same small-group loss holds for every chain of the service, not only Marriott: each call costs at least 1 credit. Runs of free-plan users bring no income but use credits, so they need a limit. Lite holds 1,000 credits a month, that is 1,000 public or 4,000 member stays. A new paid event or a higher price: at most one such change a month, 14 days' notice once there are paying users.
+- `boncross/marriott-room-rates` (owner's yes to a 10-hotel test under $0.25): NOT run. Our Creator plan refuses other developers' Actors (`public-actor-disabled`), nothing spent. Leaving that plan is not advised: it can be taken once only.
+  - Its page: public and member rates, all rooms, tax included total, about $3.7-4 per 1,000, 180 stays in 24 s, no proxy or login asked from the user. How it reads Marriott is not said. 802 of 802 public runs in 30 days ended well, 17 users in all, source hidden.
+  - One indirect check: its published sample of New York Marriott Marquis (Nov 2026) and our live answer (Mar 2027) give the same tax structure: 14.75% + $110.28 for two nights. Same tax meaning; prices themselves not compared.
+  - Apify's Standard Actor Contract (applies unless the developer has own terms): use "for your own internal business purposes", no right to "sublicense, resell, or redistribute access to the Actor". So a paid Actor of ours needs its developer's written consent. Technically possible: an Actor with limited permissions may run another such Actor. Who pays the inner run is not stated in the docs we found.
+- Asked the owner: write to its developer, or stay with directrate only.
+
 ## 30 Dec, 10:27 Dubai — names fix PUBLISHED as public build 0.1.28 (owner's OK on the card)
 - Live code = default branch commit `bd613b8` + `docs/releases/0.1.28.patch`. Nothing else changed: prices still from Google's official offer, same $0.004, same listing, no directrate, no brand-site readers of this branch. The default branch itself does NOT hold the fix yet.
 - What it does: accepts correct names it used to refuse ("Hotel Montalembert, Paris", "Hotel de Russie, Rome") and uses far less memory on long lists.
