@@ -8,7 +8,8 @@
 - `priceFor` says who can book the price: everyone, or members of the group's free programme.
 
 ## 0.1.29 (not published yet)
-- New input page: hotel URLs first, then the check-in date with a calendar. Everything else is optional, in sections below. Field names did not change.
+- New input page: hotel URLs first, then the dates with a calendar. Everything else is optional, in sections below. Field names did not change.
+- Check-out date (`checkOut`) or number of nights, right below the check-in date, and a choice (`stayMode`): a price for each night, for example the next 7 nights, or one price for the whole stay. Without the new fields the dates work as before.
 - An address whose hotel code belongs to another hotel than the name in it gives a free row that says so, never a price.
 - More addresses are understood: Four Seasons, Premier Inn, Accor and page titles such as "Claridge's: Luxury Hotel".
 - A name Google does not answer ("JW Marriott Hotel Riyadh") is asked once more without the word "hotel".

@@ -265,6 +265,12 @@ test('whole runs', T, async (t) => {
             const r = await run(setup({ useChainApi: true, useGooglePrices: false, chains: [], locations: [], hotels: ['https://www.hilton.com/en/hotels/dxb1003-hilton-riverside-palace-dubai/'] }), { days: 'any', names: { 5: 'Hilton Riverside Palace Dubai' } });
             assert.equal(r.code, 0, r.log); assert.equal(r.sums[0].googleStatus, 'address_conflict', JSON.stringify(r.sums[0])); assert.equal(r.rates.length, 0); assert.equal(r.sums[0].charged, false); assert.equal(r.req.filter((q) => /compset|shop/.test(q.api || '')).length, 0);
         }),
+        t.test('each night from check-in to check-out: one price and one row a night, none for the check-out day', async () => {
+            const input = { useChainApi: false, hotels: ['google:ChTestHotel0005'], chains: [], locations: [], checkIn: '2030-01-10', checkOut: '2030-01-17', nights: 3 };
+            const [r, whole] = await Promise.all([run(setup({ ...input, stayMode: 'each_night' }), { days: 'any' }), run(setup(input), { days: 'any' })]);
+            assert.equal(r.code, 0, r.log); assert.deepEqual(r.sums.map((x) => x.checkIn).sort(), [10, 11, 12, 13, 14, 15, 16].map((d) => `2030-01-${d}`)); assert.ok(r.sums.every((x) => x.nights === 1 && x.charged));
+            assert.equal(whole.code, 0, whole.log); assert.deepEqual(whole.sums.map((x) => [x.checkIn, x.checkOut, x.nights]), [['2030-01-10', '2030-01-17', 7]]);
+        }),
         t.test('a booking site address is refused, free', async () => {
             const r = await run(setup({ hotels: ['https://www.booking.com/hotel/ae/x.html'], chains: [], locations: [] }), {});
             assert.equal(r.code, 0, r.log); assert.equal(r.req.length, 0); assert.equal(r.sums[0].status, 'check_name'); assert.equal(r.sums[0].charged, false);

@@ -38,6 +38,8 @@ One hotel-stay is one hotel, one check-in date and one occupancy. You pay only f
 | Example | Most you pay |
 |---|---|
 | 1 Mandarin Oriental, 30 dates | $0.12 |
+| 1 Hilton hotel, the next 7 nights one by one | $0.11 |
+| 1 Hilton hotel, one stay of 7 nights | $0.02 |
 | 6 Hilton hotels, 14 dates | $1.26 |
 | 50 Marriott hotels, 1 date, public and member rate | $0.90 |
 
@@ -74,6 +76,14 @@ Copy the address of the hotel's page from your browser, on the hotel's own websi
 ```
 
 **Many dates in one run:** `checkInDates` (a list) or `dateFrom` + `dateTo` (every day in between), up to `maxDates`.
+
+**The next 3 or 7 nights:** `stayMode` says what the price is for. `each_night` gives one price for every night, `whole_stay` (the default in code) gives one total for all nights together. Say how long with `nights` or with `checkOut`. This one gives the next 7 nights, one by one, from today:
+
+```json
+{ "hotels": ["Mandarin Oriental Hyde Park London", "Rove Downtown Dubai"], "nights": 7, "stayMode": "each_night" }
+```
+
+Each night with a price is one hotel-stay. Some hotels do not sell single nights on busy dates; the summary then says so, and `whole_stay` can still have a price.
 
 **Dates that move with the run**, for daily or weekly schedules: `today`, `tomorrow`, `+30d`, `+2w` or `+1m` in any date field:
 
@@ -135,7 +145,10 @@ Prices are for the whole stay in one room.
 |---|---|
 | `hotels` | The hotel's page on its own website or its chain's, a hotel name with its city, or `google:KEY`. Surest: `"https://www.hotel.com \| Hotel Name City"`. Links to booking sites and maps are refused |
 | `chains`, `locations` | Chain mode, at most 5 locations per run |
-| `checkIn`, `nights`, `adults` | `YYYY-MM-DD`, or a moving date such as `30 days` or `+30d` (counted in UTC); empty means 30 days from today. Default 1 night, 2 adults |
+| `checkIn` | `YYYY-MM-DD`, or a moving date such as `30 days` or `+30d` (counted in UTC). Empty means today with `each_night` or a check-out date, otherwise 30 days from today |
+| `checkOut` or `nights` | The day the guest leaves, or the number of nights (default 1, at most 30). When both are given, `checkOut` counts |
+| `stayMode` | `each_night`: a price for every night. `whole_stay` (default): one price for all nights together |
+| `adults` | Default 2 |
 | `checkInDates`, `dateFrom`, `dateTo`, `maxDates` | Many dates |
 | `currency` | The currency for converted prices and for Google: USD, EUR, GBP, AED, SAR, KWD, QAR, BHD, OMR, EGP, JOD, TRY, INR, CHF, JPY, CNY |
 | `useChainApi` | The six chains at $15 per 1,000. On by default |

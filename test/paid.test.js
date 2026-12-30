@@ -21,8 +21,8 @@ test('the published Actor asks the price service only when it has a key and a pr
 });
 
 test('accounts on the free plan get a few hotels and never the last credits of the month', () => {
-    assert.deepEqual(pol({ paying: false }), { on: true, cap: 2, reserve: FREE_RESERVE, trial: true });
-    assert.equal(pol({ paying: false, credits: 200 }).cap, 2);
+    assert.deepEqual(pol({ paying: false }), { on: true, cap: 3, reserve: FREE_RESERVE, trial: true });
+    assert.equal(pol({ paying: false, credits: 200 }).cap, 3);
 });
 
 test('our own version asks only when told to, with a small limit', () => {

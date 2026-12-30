@@ -4,7 +4,7 @@ export const STAY = 'hotel-stay'; // a price this Actor read itself
 export const CHAIN_STAY = 'chain-stay'; // a price that came through the service, instead of `hotel-stay`
 export const PUBLIC_RATE = 'chain-public-rate'; // Marriott's public rate, on top of `chain-stay`
 
-const DEV_CAP = 25; const PAYING_CAP = 250; const FREE_CAP = 2; // service credits per run (0.25 for a hotel in a group, 1 at least per call)
+const DEV_CAP = 25; const PAYING_CAP = 250; const FREE_CAP = 3; // service credits per run (0.25 for a hotel in a group, 1 at least per call)
 export const FREE_RESERVE = 500; // the last credits of a month are kept for customers who pay
 
 // One stay is one event: which one depends on where its hotel price came from
