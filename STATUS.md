@@ -1,6 +1,14 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2026-12-28
 
+## 30 Dec, 16:30 Dubai: check-out date, number of nights, price for each night (NOT published, private preview build 0.1.3)
+- Ahmed: "You need to put checkout date or number of nights. I want to see the price of those hotels for the upcoming 7 nights, for example. Or upcoming 3 nights". On the publishing card he chose "changes first".
+- Form, top part: hotel URLs, check-in, check-out, number of nights, and `stayMode`: each night one by one, or one price for the whole stay. The form starts with "each night" and 3 nights; in code and in saved inputs the default stays "whole stay", so nothing old changes.
+- Empty check-in = today when each night or a check-out date is asked for; otherwise 30 days from today, as before. A check-out date counts more than the number of nights. A whole stay has at most 30 nights; single nights go up to `maxDates` (60).
+- Reading of his words: "upcoming 7 nights" = 7 prices, one a night; the total for the stay is one click away. Each night with a price is one paid hotel-stay.
+- Real test, 5 hotels: next 7 nights one by one 32 of 35 priced in 142 s (Atlantis had no price for 30 and 31 Dec, London Hilton only booking sites on 31 Dec); one stay of 7 nights 4 of 5; 10 to 13 Feb by check-out date 15 of 15. Rove Downtown: the 7 nights add up to 2,344, the whole stay costs 2,338. Old-style inputs (`+30d` with a second date and 2 nights; no date at all) give the same stays as before.
+- Tests: 123 pass.
+
 ## 30 Dec, 14:50 Dubai: new input page, URLs and date first (NOT published, private preview Actor `hotels-direct-rates-preview`, build 0.1.2)
 - Owner, 30 Dec: input page like his screenshot of a Marriott scraper, "the user inserts the URL of the hotel", then "The URL and date".
 - Form: `hotels` (title "Hotel URLs", two example addresses), `checkIn` with a calendar (date, or "30 days"), then five closed sections: stay and currency, more dates, more prices, whole chain in a city, advanced. No field was renamed or removed. `checkIn` has no example value on purpose: it would add a paid date to every list of dates.

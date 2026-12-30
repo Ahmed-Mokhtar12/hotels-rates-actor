@@ -1,6 +1,6 @@
 {
   "title": "Hotel Direct Rates input",
-  "description": "Paste the **web address of each hotel**, choose the **check-in date** and click **Start**. You get the hotel's official-site price and the cheapest booking site for that date. Everything below the date is optional.",
+  "description": "Paste the **web address of each hotel**, choose the **check-in date** and the **check-out date or number of nights**, and click **Start**. You get the hotel's official-site price and the cheapest booking site, for every night or for the whole stay. Everything below is optional.",
   "type": "object",
   "schemaVersion": 1,
   "required": [],
@@ -19,7 +19,18 @@
       "title": "Check-in date",
       "type": "string",
       "editor": "datepicker",
-      "description": "The day the stay starts. Pick a date, or a number of days, weeks or months from the day of the run ('30 days'), which keeps a schedule alive. Empty = 30 days from today. Days are counted in UTC. For several dates open 'More dates'.",
+      "description": "The first night. Pick a date, or a number of days, weeks or months from the day of the run ('30 days'), which keeps a schedule alive. Empty = today when you ask for each night or give a check-out date, otherwise 30 days from today. Days are counted in UTC.",
+      "pattern": "^\\s*(\\d{4}-\\d{2}-\\d{2}|[Tt]oday|[Tt]omorrow|\\+\\s*\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?)?|\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?))?\\s*$",
+      "dateType": "absoluteOrRelative",
+      "errorMessage": {
+        "pattern": "Give a date like 2027-02-10, or a moving day such as 30 days, tomorrow or +2w."
+      }
+    },
+    "checkOut": {
+      "title": "Check-out date",
+      "type": "string",
+      "editor": "datepicker",
+      "description": "The day the guest leaves. Leave it empty to use the number of nights below; when it is filled, it counts and the number of nights does not.",
       "pattern": "^\\s*(\\d{4}-\\d{2}-\\d{2}|[Tt]oday|[Tt]omorrow|\\+\\s*\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?)?|\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?))?\\s*$",
       "dateType": "absoluteOrRelative",
       "errorMessage": {
@@ -27,14 +38,29 @@
       }
     },
     "nights": {
-      "title": "Nights",
+      "title": "Number of nights",
       "type": "integer",
       "default": 1,
+      "prefill": 3,
       "minimum": 1,
       "maximum": 30,
-      "description": "Length of stay. Some hotels sell only longer stays: the summary then says how many nights have rooms.",
-      "sectionCaption": "Stay and currency (optional)",
-      "sectionDescription": "Without changes: 1 night, 2 adults, prices in USD."
+      "description": "How many nights from the check-in date, for example 3 or 7. With the check-in date empty: the next 3 or 7 nights from today."
+    },
+    "stayMode": {
+      "title": "Show the price for",
+      "type": "string",
+      "editor": "select",
+      "enum": [
+        "each_night",
+        "whole_stay"
+      ],
+      "enumTitles": [
+        "Each night, one by one",
+        "The whole stay, one total price"
+      ],
+      "default": "whole_stay",
+      "prefill": "each_night",
+      "description": "Each night: 7 nights give 7 prices per hotel, one for every date, and each night with a price counts as one hotel-stay. Whole stay: one price per hotel for all nights together, counted as one hotel-stay. Some hotels do not sell single nights on busy dates; the whole stay can then still have a price."
     },
     "adults": {
       "title": "Adults",
@@ -42,7 +68,9 @@
       "default": 2,
       "minimum": 1,
       "maximum": 8,
-      "description": "Adults in one room. Prices are for one room."
+      "description": "Adults in one room. Prices are for one room.",
+      "sectionCaption": "Guests and currency (optional)",
+      "sectionDescription": "Without changes: 2 adults, prices in USD."
     },
     "childrenAges": {
       "title": "Children ages",
@@ -82,7 +110,7 @@
       "editor": "stringList",
       "description": "Extra check-in dates: YYYY-MM-DD or moving days such as +7d, +30d, +90d. Each hotel is priced for every date.",
       "sectionCaption": "More dates (optional)",
-      "sectionDescription": "Read the same hotels for several check-in dates in one run. Each hotel and date with a price counts as one hotel-stay."
+      "sectionDescription": "Read the same hotels for several separate dates in one run. Each hotel and date with a price counts as one hotel-stay."
     },
     "dateFrom": {
       "title": "Every day from",

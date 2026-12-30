@@ -53,6 +53,14 @@ Copy the address of the hotel's page from your browser, on the hotel's own websi
 
 All their brands are searched. Hotels without a price of their own on Google come with the booking-site price only, free of charge. Only hotels in and around the place are returned, and the brand is checked against the hotel's website or name.
 
+**The next 3 or 7 nights:** `stayMode` says what the price is for. `each_night` gives one price for every night, `whole_stay` (the default in code) gives one total for all nights together. Say how long with `nights` or with `checkOut`. This one gives the next 7 nights, one by one, from today:
+
+```json
+{ "hotels": ["Atlantis The Palm Dubai", "Rove Downtown Dubai"], "nights": 7, "stayMode": "each_night" }
+```
+
+Each night with a price is one hotel-stay. Some hotels do not sell single nights on busy dates; the summary then says so, and `whole_stay` can still have a price.
+
 **Many dates in one run:** `checkInDates` (a list) or `dateFrom` + `dateTo` (every day in between), up to `maxDates`. The hotel is looked up once and stays the same for every date.
 
 **Dates that move with the run**, for daily or weekly schedules: `today`, `tomorrow`, `+30d`, `+2w` or `+1m` in any date field. This one always reads the next 30 days:
@@ -108,6 +116,8 @@ Prices are for the whole stay in one room.
 | Example | Most you pay |
 |---|---|
 | 1 hotel, 30 dates | $0.12 |
+| 2 hotels, the next 7 nights one by one | $0.06 |
+| 2 hotels, one stay of 7 nights | $0.01 |
 | 6 hotels, 14 dates | $0.34 |
 | 116 chain hotels in Las Vegas, 1 date | $0.46 |
 
@@ -119,7 +129,10 @@ Sold out, closed, blocked, not found and duplicate hotels are free. Set a maximu
 |---|---|
 | `hotels` | The hotel's page on its own website or its chain's, a hotel name with its city, or `google:KEY`. Surest: `"https://www.hotel.com \| Hotel Name City"`. Links to booking sites and maps are refused |
 | `chains`, `locations` | Chain mode, at most 5 locations per run |
-| `checkIn`, `nights`, `adults` | `YYYY-MM-DD`, or a moving date such as `30 days` or `+30d` (counted in UTC); empty means 30 days from today. Default 1 night, 2 adults |
+| `checkIn` | `YYYY-MM-DD`, or a moving date such as `30 days` or `+30d` (counted in UTC). Empty means today with `each_night` or a check-out date, otherwise 30 days from today |
+| `checkOut` or `nights` | The day the guest leaves, or the number of nights (default 1, at most 30). When both are given, `checkOut` counts |
+| `stayMode` | `each_night`: a price for every night. `whole_stay` (default): one price for all nights together |
+| `adults` | Default 2 |
 | `checkInDates`, `dateFrom`, `dateTo`, `maxDates` | Many dates |
 | `currency` | USD, EUR, GBP, AED, SAR, KWD, QAR, BHD, OMR, EGP, JOD, TRY, INR, CHF, JPY, CNY |
 | `includeRooms` | One row for each room rate of the hotel itself: room, bed, breakfast, last day of free cancellation, price. No extra charge |
