@@ -3,6 +3,10 @@ Updated: 2026-12-30
 
 ## 30 Dec, 15:20 Dubai — big test of the chains and release candidate (dev 0.1.136, NOT published)
 - 16:25 Dubai: check-out date, number of nights and "each night" merged (39ec75c), dev 0.1.137. The form's example (Hilton + Mandarin Oriental, 3 nights one by one) works live: 5 of 6 priced, New Year's Eve sold out at the Hilton; 3 credits a run, so at most about 90 a month for Apify's daily test.
+- 16:50 Dubai, dev 0.1.138 (owner at 16:40: "I agree ... to publish what we have reached at the moment"; prices and lists still to be confirmed by him, so nothing is out):
+  - Group price: event `chain-group-stay` $0.008 when a run asks for 4 or more hotels of one chain for one date, `chain-stay` $0.015 below; Marriott with `chainPublicRate` always $0.015 + $0.003, because there every hotel is a call of its own. New field `chargedEvent`. The count is kept over a restart.
+  - Clean lists: the Hyatt, IHG and Radisson lists of All the Places are out; those hotels are found on Google (names only). Back: `git revert` of that part. City centres in the list were still worked out with them. Berlin: 27 of 30 IHG and Hyatt hotels priced in 161 s.
+  - Dubai 0 of 43: directrate answers 401 "invalid or inactive key" since 16:46 Dubai. The rows are free and say the service could not be used. The owner has to put the new key on the dev and the public Actor.
 **Owner's card answer, 30 Dec 16:11 Dubai: do not publish now.** The live version is 0.1.29 (the input page alone, his separate OK at 16:32); nothing of this release (code, prices, listing, canary) goes out without a new OK. The letter is not sent.
 
 Owner, 30 Dec 14:10 Dubai, "yes go ahead": big test, then publishing only after he has seen the result; about $15 per 1,000 for chains of the service, $18 with Marriott's public rate; letter to the developer of `boncross` only after he has read it.
