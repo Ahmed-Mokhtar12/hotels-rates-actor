@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chainCodeFromUrl, perNightRate, drUnprovenAnswer } from '../src/directrate.js';
+import { chainCodeFromUrl, perNightRate, DR_UNPROVEN } from '../src/directrate.js';
 
 test('hotel code comes from the chain page address', () => {
     const cases = [
@@ -45,6 +45,6 @@ test('Melia gives the whole stay, the others one night', () => {
     assert.equal(perNightRate('hilton', lo, 'USD', 3).total, 641);
 });
 
-test('Melia quotes hotels outside Europe in dollars: those prices failed the check and are not given', () => {
-    assert.ok(drUnprovenAnswer('melia', 'USD')); assert.ok(!drUnprovenAnswer('melia', 'EUR')); assert.ok(!drUnprovenAnswer('melia', 'GBP')); assert.ok(!drUnprovenAnswer('hilton', 'USD')); assert.ok(!drUnprovenAnswer('melia', null));
+test('chains whose prices failed the check against the official price are left out', () => {
+    assert.deepEqual([...DR_UNPROVEN].sort(), ['melia', 'radisson', 'wyndham']);
 });

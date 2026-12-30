@@ -301,7 +301,7 @@
       "description": "How many sub-brands to search per chain (e.g. Marriott: Marriott, JW Marriott, Ritz-Carlton, St. Regis, W, Westin…). The default searches them all; a lower number is faster but can miss hotels."
     },
     "useChainApi": {
-      "title": "Marriott, Hilton, Hyatt, IHG, Choice, Meliá, Premier Inn",
+      "title": "Marriott, Hilton, Hyatt, IHG, Choice, Premier Inn",
       "type": "boolean",
       "default": true,
       "description": "The websites of these chains do not answer automatic reading. Their prices come through a paid price service that reads what the chain quotes online to guests who are not signed in, at a higher price per hotel-stay (see Pricing). Off: these chains are not asked, and you pay nothing for them.",

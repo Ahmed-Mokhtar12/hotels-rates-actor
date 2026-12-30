@@ -1,6 +1,6 @@
 # Hotel Direct Rates Scraper: Prices from Hotel Websites
 
-**Hotel Direct Rates** gives you the price a hotel asks on **its own website** for your dates: Marriott, Hilton, Hyatt, IHG, Choice, Meliá, Premier Inn, Four Seasons, Mandarin Oriental, Best Western, Travelodge and more. Paste the web address of each hotel and choose the date, or pick a chain and a city to get every hotel of that chain there. If you want, the booking sites (Booking.com, Expedia, Agoda) come beside it with the **rate parity gap**.
+**Hotel Direct Rates** gives you the price a hotel asks on **its own website** for your dates: Marriott, Hilton, Hyatt, IHG, Choice, Premier Inn, Four Seasons, Mandarin Oriental, Best Western, Travelodge and more. Paste the web address of each hotel and choose the date, or pick a chain and a city to get every hotel of that chain there. If you want, the booking sites (Booking.com, Expedia, Agoda) come beside it with the **rate parity gap**.
 
 No hotel codes, no login. Hotels without a price are free and come with the reason. Use it as a hotel rates API, on a schedule, or from an AI agent.
 
@@ -32,7 +32,7 @@ One hotel-stay is one hotel, one check-in date and one occupancy. You pay only f
 | What | Per 1,000 hotel-stays |
 |---|---|
 | Hotels whose website this Actor reads itself, and prices from Google | **$4** |
-| Marriott, Hilton, Hyatt, IHG, Choice, Meliá, Premier Inn (UK, Germany) | **$15** |
+| Marriott, Hilton, Hyatt, IHG, Choice, Premier Inn (UK, Germany) | **$15** |
 | Marriott's public rate beside the member rate (`chainPublicRate`) | $3 more, $18 together |
 
 | Example | Most you pay |
@@ -41,19 +41,19 @@ One hotel-stay is one hotel, one check-in date and one occupancy. You pay only f
 | 6 Hilton hotels, 14 dates | $1.26 |
 | 50 Marriott hotels, 1 date, public and member rate | $0.90 |
 
-The websites of the seven chains at $15 do not answer automatic reading. Their prices come through a paid service that reads what the chain quotes online to guests who are not signed in. Turn them off with `"useChainApi": false`. Sold out, closed, not readable, not found and duplicate hotels are free. Set a maximum cost per run in Apify: the Actor does not ask for hotels it does not cover.
+The websites of the six chains at $15 do not answer automatic reading. Their prices come through a paid service that reads what the chain quotes online to guests who are not signed in. Turn them off with `"useChainApi": false`. Sold out, closed, not readable, not found and duplicate hotels are free. Set a maximum cost per run in Apify: the Actor does not ask for hotels it does not cover.
 
-Accounts on Apify's free plan get a few hotels of the seven chains per run as a trial.
+Accounts on Apify's free plan get a few hotels of the six chains per run as a trial.
 
 ## Which hotels work
 
 | Hotels | Source |
 |---|---|
-| Marriott, Hilton, Hyatt, IHG, Choice, Meliá, Premier Inn (UK, Germany) | the chain's own online price, through the price service |
+| Marriott, Hilton, Hyatt, IHG, Choice, Premier Inn (UK, Germany) | the chain's own online price, through the price service |
 | Four Seasons, Mandarin Oriental, Rosewood, Aman, Langham and Cordis, Steigenberger, IntercityHotel, Best Western, Travelodge (UK), Rove, FIVE | the hotel's own booking page |
 | Rotana | the hotel's own booking page, a few hotels per run |
 | Independent hotels on Cloudbeds, SiteMinder (direct-book.com), WebHotelier or iHotelier | the hotel's own booking page |
-| Accor, Radisson, Wyndham, Kempinski, Jumeirah, Address and most independent hotels | **not readable today.** You get a free row with the reason, or Google's price if you turn on `useGooglePrices` |
+| Accor, Radisson, Wyndham, Meliá, Kempinski, Jumeirah, Address and most independent hotels | **not readable today.** You get a free row with the reason, or Google's price if you turn on `useGooglePrices` |
 
 About 1 in 10 independent hotels uses a booking system this Actor can read. We say so because a wrong or invented price is worse than none.
 
@@ -112,7 +112,7 @@ To get only the Google figures at $4 per 1,000, use `"useGooglePrices": true, "u
 | `status` | `priced`, `only_booking_sites`, `no_price`, `check_name`, `not_read` or `duplicate` |
 | `message` | The reason in plain words, with "did you mean" suggestions |
 | `lowestDirect` | The lowest price everyone can book on the hotel's own booking page |
-| `chainApiOfficial` | The lowest price everyone can book at one of the seven chains |
+| `chainApiOfficial` | The lowest price everyone can book at one of the six chains |
 | `lowestMember` | The price for members of the group's loyalty programme |
 | `lowestDirectBasis`, `chainApiBasis` | `inclTax`, or `beforeTax` when the site gives no total with tax (Hilton in the Gulf, Best Western in the US) |
 | `lowestDirectCurrency`, `chainApiCurrency` | The currency the hotel itself asks. In the `rate` rows `priceTotalConverted` is the same price in your currency |
@@ -138,7 +138,7 @@ Prices are for the whole stay in one room.
 | `checkIn`, `nights`, `adults` | `YYYY-MM-DD`, or a moving date such as `30 days` or `+30d` (counted in UTC); empty means 30 days from today. Default 1 night, 2 adults |
 | `checkInDates`, `dateFrom`, `dateTo`, `maxDates` | Many dates |
 | `currency` | The currency for converted prices and for Google: USD, EUR, GBP, AED, SAR, KWD, QAR, BHD, OMR, EGP, JOD, TRY, INR, CHF, JPY, CNY |
-| `useChainApi` | The seven chains at $15 per 1,000. On by default |
+| `useChainApi` | The six chains at $15 per 1,000. On by default |
 | `chainPublicRate` | Marriott: also the public rate, $3 more per 1,000 |
 | `useGooglePrices` | Also booking sites and the price the hotel gives to Google. Off by default |
 | `includeRooms`, `includeAllOffers` | One row for each room rate, one for each booking site |

@@ -18,7 +18,7 @@ Hotel direct rates for any dates: Marriott, Hilton, Hyatt, IHG and more, public 
 | Event | Title | Price |
 |---|---|---|
 | `hotel-stay` | Hotel-stay with a price | $4 |
-| `chain-stay` | Hotel-stay of Marriott, Hilton, Hyatt, IHG, Choice, Meliá or Premier Inn, price of the chain itself | $15 |
+| `chain-stay` | Hotel-stay of Marriott, Hilton, Hyatt, IHG, Choice or Premier Inn, price of the chain itself | $15 |
 | `chain-public-rate` | Marriott: public rate beside the member rate | $3 |
 
 All three in ONE change: Apify allows one significant price change a month.

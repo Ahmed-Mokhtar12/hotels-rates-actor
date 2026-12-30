@@ -2,7 +2,7 @@
 
 ## Next: prices from hotel websites (not published yet)
 - The price now comes from the hotel's own website, not from Google. Google's prices, the booking sites and the parity gap are an option: `useGooglePrices`. **If you use the gap, turn it on in your saved input.**
-- Marriott, Hilton, Hyatt, IHG, Choice, Meliá and Premier Inn come through a paid price service: $15 per 1,000 hotel-stays, off with `useChainApi: false`. Marriott's public rate beside the member rate: `chainPublicRate`, $3 more.
+- Marriott, Hilton, Hyatt, IHG, Choice and Premier Inn come through a paid price service: $15 per 1,000 hotel-stays, off with `useChainApi: false`. Marriott's public rate beside the member rate: `chainPublicRate`, $3 more.
 - Read directly: Four Seasons, Mandarin Oriental, Rosewood, Aman, Langham, Steigenberger, IntercityHotel, Best Western, Travelodge (UK), Rove, FIVE, and hotels on WebHotelier and iHotelier.
 - `priceFor` says who can book the price: everyone, or members of the group's free programme.
 

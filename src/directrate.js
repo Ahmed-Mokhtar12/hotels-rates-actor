@@ -12,10 +12,9 @@ export const compsetCredits = (chain, n) => Math.max(1, n * ({ radisson: 0.5, be
 export const DR_CHAINS = { marriott: 'marriott', hilton: 'hilton', hyatt: 'hyatt', ihg: 'ihg', wyndham: 'wyndham', choice: 'choice', radisson: 'radisson', melia: 'melia', bestwestern: 'bestwestern', premierinn: 'premierinn', iprefer: 'iprefer' };
 
 // Their prices did not pass the check against the official price on two dates (30 Dec 2026, 31 and 24 hotel-stays): Radisson's figure has tax in it at some
-// hotels and not at others, and nothing in the answer tells which; Wyndham's is up to 40% under the official price. No price is better than a doubtful one.
-export const DR_UNPROVEN = new Set(['radisson', 'wyndham']);
-// Meliá quotes its hotels outside Europe in dollars, and those figures failed the same check (30 Dec 2026): New York without the $49 a night facility fee, Dubai 27% above.
-export const drUnprovenAnswer = (chain, currency) => chain === 'melia' && /^usd$/i.test(currency || '');
+// hotels and not at others, and nothing in the answer tells which; Wyndham's is up to 40% under the official price. Meliá (18 hotel-stays in 4 cities): right in London, but without the city tax in Paris (0 of 7), without the $49 a night
+// facility fee in New York, 27% above in Dubai. No price is better than a doubtful one.
+export const DR_UNPROVEN = new Set(['radisson', 'wyndham', 'melia']);
 
 // The hotel's own page address carries the chain's hotel code. Reading it there is exact and saves the paid lookup.
 const CODE_IN_URL = {
