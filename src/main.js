@@ -90,7 +90,7 @@ const saveState = () => (queued ||= (writing = writing.then(() => { queued = nul
 const stayKey = (hotelKey, d = day()) => `${hotelKey}|${d.checkIn}`;
 const arrived = (stay) => { if (stay in state.saving) { state.done[stay] = state.saving[stay]; delete state.saving[stay]; done.add(stay); } };
 const push = (rows) => withRetry(() => Actor.pushData(rows), { retryIf: () => true, onRetry: (e) => log.warning(`saving rows failed, trying again: ${e.message}`) });
-const deadline = createDeadline(Actor.isAtHome() ? Actor.getEnv().timeoutAt : (process.env.TEST_TIMEOUT_AT || null));
+const deadline = createDeadline(Actor.isAtHome() ? Actor.getEnv().timeoutAt : (process.env.TEST_TIMEOUT_MS ? Date.now() + Number(process.env.TEST_TIMEOUT_MS) : process.env.TEST_TIMEOUT_AT || null));
 const delivering = new Set(); // hotels being charged and saved right now: they finish before the run leaves
 const leave = async () => { await Promise.race([Promise.allSettled([...delivering]), new Promise((r) => setTimeout(r, 10000).unref())]); await Promise.all([saveState(), hotelsWriting]); };
 let leaving = false; // the platform moves the run to another server: start nothing new, the restarted run goes on

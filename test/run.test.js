@@ -158,7 +158,8 @@ test('whole runs', T, async (t) => {
         }),
         t.test('time limit during the search: the cut list is not kept, a run started again finds every hotel', async () => {
             const dir = setup({ chains: ['hilton', 'marriott', 'ihg'] });
-            const a = await run(dir, { slowMs: 900 }, { TEST_TIMEOUT_AT: new Date(Date.now() + 9000).toISOString() });
+            // counted from the start of the program itself: on a busy computer the start alone can take most of the 9 seconds
+            const a = await run(dir, { slowMs: 900 }, { TEST_TIMEOUT_MS: '9000' });
             assert.ok(a.errors.some((e) => e.code === 'time_limit'), a.log); assert.ok(a.sums.length < 20);
             const b = await run(dir, {}); assert.equal(b.code, 0, b.log); assert.equal(uniq(b), 20); assert.equal(b.sums.length, 20);
         }),
