@@ -7,7 +7,7 @@ import path from 'node:path';
 
 const F = JSON.parse(process.env.FAKE || '{}');
 const N = F.hotels ?? 20;
-let n = 0; let pages = 0; const seen = new Map();
+let n = 0; let pages = 0; let apiCalls = 0; const seen = new Map();
 const note = (x) => appendFileSync(process.env.FAKE_LOG, `${JSON.stringify(x)}\n`);
 const key = (i) => `ChTestHotel${String(i).padStart(4, '0')}`;
 const nameOf = (i) => `Hilton Test City ${i}`;
@@ -42,9 +42,13 @@ globalThis.fetch = async (url, opt = {}) => {
         note({ api: u.pathname });
         if (u.pathname.endsWith('/usage')) return F.api === 'down' ? Promise.reject(new TypeError('fetch failed')) : json({ credits_remaining: 50 });
         if (F.api === 'down') throw new TypeError('fetch failed');
-        if (F.api === 'quota') return json({ error: { message: 'quota_exceeded' } }, 429);
-        const { hotel_codes: codes } = JSON.parse(opt.body);
-        return json({ hotels: codes.map((code) => ({ code, status: 'available', currency: 'USD', lowest: { bar: 100, bar_after_tax: 120 } })) });
+        const paid = (o, credits) => new Response(JSON.stringify(o), { status: 200, headers: { 'content-type': 'application/json', 'x-credits-charged': String(credits) } });
+        const keySent = opt.headers['x-api-key'];
+        if (F.api === 'quota' || (F.quotaAfter != null && apiCalls++ >= F.quotaAfter)) return json({ error: { message: `quota_exceeded for key ${keySent}` } }, 429); // a service that repeats the key in its answer
+        const body = JSON.parse(opt.body); const both = { bar: 100, bar_after_tax: 120, member: 90, member_after_tax: 108 };
+        if (u.pathname.endsWith('/shop')) return paid({ currency: 'USD', lowest: both }, 1);
+        const { member, member_after_tax } = both; const lowest = F.api === 'member' ? { bar: null, member, member_after_tax } : { bar: 100, bar_after_tax: 120 };
+        return paid({ hotels: body.hotel_codes.map((code) => (F.api === 'soldOut' ? { code, status: 'sold_out' } : { code, status: 'available', currency: 'USD', lowest })) }, Math.max(1, body.hotel_codes.length * 0.25));
     }
     if (u.hostname === 'www.rosewoodhotels.com') {
         note({ own: u.searchParams.get('hotelId') });

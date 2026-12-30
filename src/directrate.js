@@ -5,6 +5,8 @@ import { createGuard } from './reliability.js';
 const BASE = 'https://api.directrate.dev/v1';
 // shop weight per chain (credits); a 1-credit shop is used to get the public rate when a comp set returns only the member rate
 export const DR_SHOP_CREDITS = { marriott: 1, hilton: 1, hyatt: 1, ihg: 1, choice: 1, melia: 1, premierinn: 1, iprefer: 1, radisson: 3, bestwestern: 5, wyndham: 6 };
+// one hotel in a comp set (credits, at least 1 per call)
+export const compsetCredits = (chain, n) => Math.max(1, n * ({ radisson: 0.5, bestwestern: 0.5, wyndham: 0.5 }[chain] || 0.25));
 export const DR_CHAINS = { marriott: 'marriott', hilton: 'hilton', hyatt: 'hyatt', ihg: 'ihg', wyndham: 'wyndham', choice: 'choice', radisson: 'radisson', melia: 'melia', bestwestern: 'bestwestern', premierinn: 'premierinn', iprefer: 'iprefer' };
 
 // The hotel's own page address carries the chain's hotel code. Reading it there is exact and saves the paid lookup.
@@ -42,6 +44,7 @@ export function perNightRate(chain, lo, currency) {
 
 export function createDirectrate(key, { log, guard = createGuard() } = {}) {
     let credits = 0;
+    const clean = (t) => String(t).split(key).join('***').slice(0, 200); // the key never reaches a log or a row, whatever the service answers
     // /usage is free and tells whether there are credits left, so it is always allowed
     const call = (method, path, body) => (path === '/usage' ? send(method, path, body) : guard.run(() => send(method, path, body)));
     async function send(method, path, body) {
@@ -53,7 +56,7 @@ export function createDirectrate(key, { log, guard = createGuard() } = {}) {
             const quota = res.status === 429 && /quota/i.test(text); // free credits used up: waiting does not help
             if (res.status === 429 && !quota && attempt < 2) { const ra = Number(res.headers.get('retry-after') || 5); log?.warning(`directrate 429, retry in ${ra}s`); await new Promise((r) => setTimeout(r, Math.min(ra, 60) * 1000)); continue; }
             let json = null; try { json = JSON.parse(text); } catch { /* keep text */ }
-            if (!res.ok) { const e = new Error(`directrate ${path} HTTP ${res.status}: ${(json?.error?.message || text).slice(0, 200)}`); e.status = res.status; e.body = json; e.quota = quota; throw e; }
+            if (!res.ok) { const e = new Error(`directrate ${path} HTTP ${res.status}: ${clean(json?.error?.message || text)}`); e.status = res.status; e.quota = quota; throw e; }
             return { json, credits: c };
         }
         throw new Error('directrate: rate limited');

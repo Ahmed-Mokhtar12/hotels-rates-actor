@@ -15,7 +15,7 @@ function setup(input) {
 }
 function run(dir, fake = {}, env = {}) {
     return new Promise((resolve) => {
-        const p = spawn('node', ['--import', './test/fake/network.mjs', 'src/main.js'], { cwd: ROOT, env: { ...process.env, CRAWLEE_STORAGE_DIR: dir, APIFY_LOCAL_STORAGE_DIR: dir, CRAWLEE_PURGE_ON_START: '0', APIFY_PURGE_ON_START: '0', FAKE: JSON.stringify(fake), FAKE_LOG: path.join(dir, 'requests.log'), DIRECTRATE_API_KEY: 'test', RETRY_DELAY_MS: '20', ...env } });
+        const p = spawn('node', ['--import', './test/fake/network.mjs', 'src/main.js'], { cwd: ROOT, env: { ...process.env, CRAWLEE_STORAGE_DIR: dir, APIFY_LOCAL_STORAGE_DIR: dir, CRAWLEE_PURGE_ON_START: '0', APIFY_PURGE_ON_START: '0', FAKE: JSON.stringify(fake), FAKE_LOG: path.join(dir, 'requests.log'), DIRECTRATE_API_KEY: 'dr-secret-key', RETRY_DELAY_MS: '20', ...env } });
         let log = ''; p.stdout.on('data', (d) => { log += d; }); p.stderr.on('data', (d) => { log += d; });
         const t0 = Date.now();
         p.on('close', (code, signal) => {
@@ -191,7 +191,7 @@ test('whole runs', T, async (t) => {
         }),
         t.test('the open hotel list and Google side by side: each chain from its own source', async () => {
             const own = { useGooglePrices: false, chains: ['marriott', 'hilton'], locations: ['Riyadh'], maxHotelsPerChainLocation: 5, maxDistanceKm: 2000 };
-            const r = await run(setup(own), { days: 'any' }, { DIRECTRATE_API_KEY: 'test' });
+            const r = await run(setup(own), { days: 'any' }, { DIRECTRATE_API_KEY: 'dr-secret-key' });
             assert.equal(r.code, 0, r.log); assert.ok(r.req.some((x) => typeof x.google === 'string')); assert.ok(!r.req.some((x) => /marriott/i.test(x.google)));
             const by = (c) => r.sums.filter((s) => s.chain === c); assert.equal(by('marriott').length, 5, r.log); assert.equal(by('hilton').length, 5);
             assert.ok(by('marriott').every((s) => s.website.startsWith('https://www.marriott.com/') && s.googleStatus === 'not_used'));
@@ -204,6 +204,23 @@ test('whole runs', T, async (t) => {
             const limits = readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8').match(/--max-[a-z-]+=\d+/g).join(' ');
             const r = await run(setup({ useChainApi: false, hotels: Array.from({ length: 120 }, (_, i) => `Hilton Test City ${i + 1}`), chains: [], locations: [], minGoogleDelayMs: 1 }), { pageChars: 3e6, hotels: 130 }, { NODE_OPTIONS: limits });
             assert.equal(r.code, 0, r.log.slice(-1500)); assert.equal(uniq(r), 120); assert.equal(r.rates.length, 120);
+        }),
+        t.test('chain price service, without Google prices: public rate, member rate, sold out, and out of credits', async () => {
+            const own = { useGooglePrices: false, useHotelList: false, chainApiMaxCredits: 25 }; const at = { days: 'any' }; const calls = (r, x) => r.req.filter((q) => (q.api || '').endsWith(x)).length;
+            const secret = (r) => { assert.ok(!r.log.includes('dr-secret-key'), 'key in the log'); assert.ok(!JSON.stringify(r.rows).includes('dr-secret-key'), 'key in the rows'); };
+            const [pub, member, both, tight, sold, quota, late] = await Promise.all([run(setup(own), at), run(setup({ ...own, chainPublicRate: false }), { ...at, api: 'member' }), run(setup(own), { ...at, api: 'member' }),
+                run(setup({ ...own, chainApiMaxCredits: 9 }), { ...at, api: 'member' }), run(setup(own), { ...at, api: 'soldOut' }), run(setup(own), { ...at, api: 'quota' }), run(setup(own), { ...at, api: 'member', quotaAfter: 4 })]);
+            for (const r of [pub, member, both, tight, sold, quota, late]) { assert.equal(r.code, 0, r.log); assert.equal(uniq(r), 20, r.log); secret(r); }
+            assert.ok(pub.sums.every((s) => s.chainApiOfficial === 120 * 1 && s.lowestMember == null && s.status === 'priced'), JSON.stringify(pub.sums[0])); assert.equal(calls(pub, '/shop'), 0);
+            // the member rate alone is never the hotel's public price
+            assert.ok(member.sums.every((s) => s.chainApiOfficial == null && s.lowestMember === 108 && s.status === 'priced')); assert.ok(member.rates.every((x) => x.memberRate === true)); assert.equal(calls(member, '/shop'), 0);
+            assert.ok(both.sums.every((s) => s.chainApiOfficial === 120 && s.lowestMember === 108), JSON.stringify([both.sums.map((s) => [s.chainApiOfficial, s.lowestMember]), both.log.slice(-900)])); assert.equal(both.rates.length, 40);
+            // a small limit: every hotel has its member rate first, the rest of the credits buys public rates (5 for the group, 4 more)
+            assert.equal(tight.sums.filter((s) => s.lowestMember === 108).length, 20); assert.equal(tight.sums.filter((s) => s.chainApiOfficial === 120).length, 4);
+            assert.ok(sold.sums.every((s) => s.status === 'no_price' && !s.charged && /sold out/.test(s.noPriceReason)), sold.sums[0].noPriceReason);
+            // credits used up: no price, no charge, one refused call; prices already received stay
+            assert.ok(quota.sums.every((s) => s.status !== 'priced' && !s.charged && s.chainApiStatus === 'skipped')); assert.equal(quota.rates.length, 0); assert.equal(calls(quota, '/compset'), 1);
+            assert.equal(late.sums.filter((s) => s.lowestMember === 108).length, 20); assert.equal(late.sums.filter((s) => s.chainApiOfficial === 120).length, 3);
         }),
         t.test('a booking site address is refused, free', async () => {
             const r = await run(setup({ hotels: ['https://www.booking.com/hotel/ae/x.html'], chains: [], locations: [] }), {});
