@@ -1,20 +1,163 @@
 {
   "title": "Hotel Direct Rates input",
+  "description": "Paste the **web address of each hotel**, choose the **check-in date** and the **check-out date or number of nights**, and click **Start**. You get the hotel's official-site price and the cheapest booking site, for every night or for the whole stay. Everything below is optional.",
   "type": "object",
   "schemaVersion": 1,
+  "required": [],
   "properties": {
     "hotels": {
-      "title": "Hotels",
+      "title": "Hotel URLs",
       "type": "array",
       "editor": "stringList",
-      "description": "Hotel name with its city ('Atlantis The Palm Dubai'), the hotel's own website, or a Google Hotels link / google:ENTITY_KEY (best for watching the same hotel every day). Surest: 'https://www.hotel.com | Hotel Name City'. Links to booking sites and maps are refused. Leave empty in chain mode.",
+      "description": "One hotel per line: the address of the hotel's page on its own website or on its chain's website, copied from your browser. A hotel name with its city ('Atlantis The Palm Dubai') or a Google Hotels link works too. If an address holds only a code, add the name: 'https://www.hotel.com | Hotel Name, City'. Booking sites and maps are refused. Leave empty only if you use the chain search below.",
       "prefill": [
-        "Atlantis The Palm Dubai",
-        "Pulitzer Amsterdam"
+        "https://www.atlantis.com/dubai/atlantis-the-palm",
+        "https://www.marriott.com/en-us/hotels/dxbjw-jw-marriott-marquis-hotel-dubai/overview/"
       ]
     },
+    "checkIn": {
+      "title": "Check-in date",
+      "type": "string",
+      "editor": "datepicker",
+      "description": "The first night. Pick a date, or a number of days, weeks or months from the day of the run ('30 days'), which keeps a schedule alive. Empty = today when you ask for each night or give a check-out date, otherwise 30 days from today. Days are counted in UTC.",
+      "pattern": "^\\s*(\\d{4}-\\d{2}-\\d{2}|[Tt]oday|[Tt]omorrow|\\+\\s*\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?)?|\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?))?\\s*$",
+      "dateType": "absoluteOrRelative",
+      "errorMessage": {
+        "pattern": "Give a date like 2027-02-10, or a moving day such as 30 days, tomorrow or +2w."
+      }
+    },
+    "checkOut": {
+      "title": "Check-out date",
+      "type": "string",
+      "editor": "datepicker",
+      "description": "The day the guest leaves. Leave it empty to use the number of nights below; when it is filled, it counts and the number of nights does not.",
+      "pattern": "^\\s*(\\d{4}-\\d{2}-\\d{2}|[Tt]oday|[Tt]omorrow|\\+\\s*\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?)?|\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?))?\\s*$",
+      "dateType": "absoluteOrRelative",
+      "errorMessage": {
+        "pattern": "Give a date like 2027-02-10, or a moving day such as 30 days, tomorrow or +2w."
+      }
+    },
+    "nights": {
+      "title": "Number of nights",
+      "type": "integer",
+      "default": 1,
+      "prefill": 3,
+      "minimum": 1,
+      "maximum": 30,
+      "description": "How many nights from the check-in date, for example 3 or 7. With the check-in date empty: the next 3 or 7 nights from today."
+    },
+    "stayMode": {
+      "title": "Show the price for",
+      "type": "string",
+      "editor": "select",
+      "enum": [
+        "each_night",
+        "whole_stay"
+      ],
+      "enumTitles": [
+        "Each night, one by one",
+        "The whole stay, one total price"
+      ],
+      "default": "whole_stay",
+      "prefill": "each_night",
+      "description": "Each night: 7 nights give 7 prices per hotel, one for every date, and each night with a price counts as one hotel-stay. Whole stay: one price per hotel for all nights together, counted as one hotel-stay. Some hotels do not sell single nights on busy dates; the whole stay can then still have a price."
+    },
+    "adults": {
+      "title": "Adults",
+      "type": "integer",
+      "default": 2,
+      "minimum": 1,
+      "maximum": 8,
+      "description": "Adults in one room. Prices are for one room.",
+      "sectionCaption": "Guests and currency (optional)",
+      "sectionDescription": "Without changes: 2 adults, prices in USD."
+    },
+    "childrenAges": {
+      "title": "Children ages",
+      "type": "array",
+      "editor": "json",
+      "default": [],
+      "description": "Ages of children, for example [8]. Used only when the hotel's own booking engine is read. Google prices are for adults only."
+    },
+    "currency": {
+      "title": "Currency",
+      "type": "string",
+      "editor": "select",
+      "enum": [
+        "USD",
+        "EUR",
+        "GBP",
+        "AED",
+        "SAR",
+        "KWD",
+        "QAR",
+        "BHD",
+        "OMR",
+        "EGP",
+        "JOD",
+        "TRY",
+        "INR",
+        "CHF",
+        "JPY",
+        "CNY"
+      ],
+      "default": "USD",
+      "description": "Prices are returned in this currency. Google prices are converted by Google at scrape time; booking-engine prices in another currency get priceTotalConverted with fxRate and fxDate (daily reference rate)."
+    },
+    "checkInDates": {
+      "title": "More check-in dates",
+      "type": "array",
+      "editor": "stringList",
+      "description": "Extra check-in dates: YYYY-MM-DD or moving days such as +7d, +30d, +90d. Each hotel is priced for every date.",
+      "sectionCaption": "More dates (optional)",
+      "sectionDescription": "Read the same hotels for several separate dates in one run. Each hotel and date with a price counts as one hotel-stay."
+    },
+    "dateFrom": {
+      "title": "Every day from",
+      "type": "string",
+      "editor": "datepicker",
+      "pattern": "^\\s*(\\d{4}-\\d{2}-\\d{2}|[Tt]oday|[Tt]omorrow|\\+\\s*\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?)?|\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?))?\\s*$",
+      "description": "Price every check-in date from this day… A date, or a number of days from today.",
+      "dateType": "absoluteOrRelative",
+      "errorMessage": {
+        "pattern": "Give a date like 2027-02-10, or a moving day such as 30 days, tomorrow or +2w."
+      }
+    },
+    "dateTo": {
+      "title": "Every day until",
+      "type": "string",
+      "editor": "datepicker",
+      "pattern": "^\\s*(\\d{4}-\\d{2}-\\d{2}|[Tt]oday|[Tt]omorrow|\\+\\s*\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?)?|\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?))?\\s*$",
+      "description": "…to this day (inclusive). A date, or a number of days from today.",
+      "dateType": "absoluteOrRelative",
+      "errorMessage": {
+        "pattern": "Give a date like 2027-02-10, or a moving day such as 30 days, tomorrow or +2w."
+      }
+    },
+    "maxDates": {
+      "title": "Max dates per run",
+      "type": "integer",
+      "default": 60,
+      "minimum": 1,
+      "maximum": 120,
+      "description": "Safety cap on the number of check-in dates."
+    },
+    "includeRooms": {
+      "title": "Every room of the hotel",
+      "type": "boolean",
+      "default": false,
+      "description": "Add one row for each room rate the hotel itself sells for these dates: room name, bed, breakfast, last day of free cancellation and price. No extra charge. Only where Google shows the hotel's own room list; the summary says so in roomList.",
+      "sectionCaption": "More prices per hotel (optional)",
+      "sectionDescription": "No extra charge."
+    },
+    "includeAllOffers": {
+      "title": "Every booking site price",
+      "type": "boolean",
+      "default": false,
+      "description": "Add one row for each booking site (Booking.com, Expedia, Agoda and others) with its price, not only the official price and the cheapest site. A hotel-stay is then charged when any price is returned."
+    },
     "chains": {
-      "title": "Hotel chains (chain mode)",
+      "title": "Hotel chains",
       "type": "array",
       "editor": "select",
       "items": {
@@ -138,10 +281,12 @@
           "Toyoko INN"
         ]
       },
-      "description": "Pick chains (or All). Every hotel of these chains that Google lists in each location gets its official-site price as shown on Google Hotels. Needs Locations."
+      "description": "Pick chains (or All). Every hotel of these chains that Google lists in each location gets its official-site price as shown on Google Hotels. Needs Locations.",
+      "sectionCaption": "Whole chain in a city (optional)",
+      "sectionDescription": "No URLs at hand? Pick chains and cities, and every hotel of the chain there is priced. Empty the hotel URLs above if you want only this."
     },
     "locations": {
-      "title": "Locations (chain mode)",
+      "title": "Cities",
       "type": "array",
       "editor": "stringList",
       "description": "Cities or areas, for example Dubai, Riyadh, London. At most 5 per run. Only hotels in and around the place are returned.",
@@ -171,106 +316,13 @@
       "maximum": 25,
       "description": "How many sub-brands to search per chain (e.g. Marriott: Marriott, JW Marriott, Ritz-Carlton, St. Regis, W, Westin…). The default searches them all; a lower number is faster but can miss hotels."
     },
-    "checkIn": {
-      "title": "Check-in date",
-      "type": "string",
-      "editor": "textfield",
-      "description": "A day (YYYY-MM-DD), or a day that moves with the run: today, tomorrow, +30d, +2w, +1m. Moving days keep a schedule alive. Empty = 30 days from today. Days are counted in UTC. For several dates use Check-in dates or Date range.",
-      "pattern": "^\\s*(\\d{4}-\\d{2}-\\d{2}|[Tt]oday|[Tt]omorrow|\\+\\s*\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?)?|\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?))?\\s*$"
-    },
-    "checkInDates": {
-      "title": "Check-in dates (optional)",
-      "type": "array",
-      "editor": "stringList",
-      "description": "Extra check-in dates: YYYY-MM-DD or moving days such as +7d, +30d, +90d. Each hotel is priced for every date."
-    },
-    "dateFrom": {
-      "title": "Date range from (optional)",
-      "type": "string",
-      "editor": "textfield",
-      "pattern": "^\\s*(\\d{4}-\\d{2}-\\d{2}|[Tt]oday|[Tt]omorrow|\\+\\s*\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?)?|\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?))?\\s*$",
-      "description": "Price every check-in date from this day… YYYY-MM-DD, or a moving day such as +1d."
-    },
-    "dateTo": {
-      "title": "Date range to (optional)",
-      "type": "string",
-      "editor": "textfield",
-      "pattern": "^\\s*(\\d{4}-\\d{2}-\\d{2}|[Tt]oday|[Tt]omorrow|\\+\\s*\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?)?|\\d{1,3}\\s*([dwmDWM]|days?|weeks?|months?))?\\s*$",
-      "description": "…to this day (inclusive). YYYY-MM-DD, or a moving day such as +14d, counted from today."
-    },
-    "maxDates": {
-      "title": "Max dates per run",
-      "type": "integer",
-      "default": 60,
-      "minimum": 1,
-      "maximum": 120,
-      "description": "Safety cap on the number of check-in dates."
-    },
-    "nights": {
-      "title": "Nights",
-      "type": "integer",
-      "default": 1,
-      "minimum": 1,
-      "maximum": 30,
-      "description": "Length of stay. Some hotels sell only longer stays: the summary then says how many nights have rooms."
-    },
-    "adults": {
-      "title": "Adults",
-      "type": "integer",
-      "default": 2,
-      "minimum": 1,
-      "maximum": 8,
-      "description": "Adults in one room. Prices are for one room."
-    },
-    "childrenAges": {
-      "title": "Children ages",
-      "type": "array",
-      "editor": "json",
-      "default": [],
-      "description": "Ages of children, for example [8]. Used only when the hotel's own booking engine is read. Google prices are for adults only."
-    },
-    "currency": {
-      "title": "Currency",
-      "type": "string",
-      "editor": "select",
-      "enum": [
-        "USD",
-        "EUR",
-        "GBP",
-        "AED",
-        "SAR",
-        "KWD",
-        "QAR",
-        "BHD",
-        "OMR",
-        "EGP",
-        "JOD",
-        "TRY",
-        "INR",
-        "CHF",
-        "JPY",
-        "CNY"
-      ],
-      "default": "USD",
-      "description": "Prices are returned in this currency. Google prices are converted by Google at scrape time; booking-engine prices in another currency get priceTotalConverted with fxRate and fxDate (daily reference rate)."
-    },
     "includeGoogle": {
       "title": "Include Google official-site price",
       "type": "boolean",
       "default": true,
-      "description": "Read the 'Official site' price and the booking sites' prices on Google Hotels."
-    },
-    "includeAllOffers": {
-      "title": "Every booking site price",
-      "type": "boolean",
-      "default": false,
-      "description": "Add one row for each booking site (Booking.com, Expedia, Agoda and others) with its price, not only the official price and the cheapest site. A hotel-stay is then charged when any price is returned."
-    },
-    "includeRooms": {
-      "title": "Every room of the hotel",
-      "type": "boolean",
-      "default": false,
-      "description": "Add one row for each room rate the hotel itself sells for these dates: room name, bed, breakfast, last day of free cancellation and price. No extra charge. Only where Google shows the hotel's own room list; the summary says so in roomList."
+      "description": "Read the 'Official site' price and the booking sites' prices on Google Hotels.",
+      "sectionCaption": "Advanced settings (optional)",
+      "sectionDescription": "You normally do not need to change these."
     },
     "googleMode": {
       "title": "Google mode",
@@ -302,6 +354,5 @@
       "maximum": 10,
       "description": "Hotels processed in parallel"
     }
-  },
-  "required": []
+  }
 }

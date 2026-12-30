@@ -31,6 +31,7 @@ const NO_PRICE = {
     not_read: 'Google sent no complete answer for this hotel, even after new tries. This is on our side, not the hotel\'s. Try again later, or type the full hotel name with its city.',
     layout_unknown: 'The Google page has a form this Actor does not know yet. This is on our side, not the hotel\'s.',
     not_identified: 'No hotel on Google matches this input well enough.',
+    address_conflict: 'The hotel code in this address does not belong to the hotel named in it. Open the page of the hotel you want, copy its address again, or type the hotel name with its city.',
     wrong_place: 'A hotel with this name exists, but in another place than the one you typed.',
     ambiguous_name: 'The name fits several hotels. Add the full name and city.',
     no_hotel_name: 'No hotel name could be read from the URL. Add it as "URL | hotel name".',
@@ -51,7 +52,7 @@ export function noPriceReason(f) {
 export function stayStatus(f) {
     if (f.duplicateOf) return 'duplicate';
     if (f.googleOfficial != null || f.lowestDirect != null || f.lowestMember != null || f.chainApiOfficial != null) return 'priced';
-    if (/^(ambiguous_name|not_identified|wrong_place|no_hotel_name|unsupported_address)$/.test(f.googleStatus)) return 'check_name';
+    if (/^(ambiguous_name|address_conflict|not_identified|wrong_place|no_hotel_name|unsupported_address)$/.test(f.googleStatus)) return 'check_name';
     if (/^(blocked|error|not_read|layout_unknown|date_mismatch|date_unproven|currency_mismatch|consent)$/.test(f.googleStatus)) return 'not_read';
     return f.otaMin != null ? 'only_booking_sites' : 'no_price';
 }

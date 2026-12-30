@@ -15,7 +15,7 @@ Hotel Rate Parity API: Official Site vs OTA Prices
 Get hotel direct rates and OTA prices for any dates. Check rate parity for one hotel, a comp set or a whole chain in a city. $4 per 1,000 priced stays.
 
 ## Example input
-`{"hotels": ["Atlantis The Palm Dubai", "Pulitzer Amsterdam"], "nights": 1, "currency": "USD"}`
+`{"hotels": ["https://www.atlantis.com/dubai/atlantis-the-palm", "https://www.marriott.com/en-us/hotels/dxbjw-jw-marriott-marquis-hotel-dubai/overview/"], "nights": 3, "stayMode": "each_night", "currency": "USD"}`
 
 ## Categories
 Travel, E-commerce, Automation

@@ -1,5 +1,6 @@
 // Replaces the network for whole-run tests: a small fake Google Hotels and chain API that can be told to misbehave.
 // FAKE is JSON: { hotels, slowMs, netFailEvery, blockAll, blockEvery, emptyFirst, api: 'down'|'quota', apiHotels, crashAfter, migrateAfter,
+//   ownSite: 'sells' | 'refuses' (every second hotel has a website this Actor reads),
 //   prices: 'none' (no seller) | 'unknown' (a page form nobody knows), days ('any' = the dates asked for), soldOut (a date without sellers), symbol }
 import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -14,15 +15,25 @@ const list = () => `<html><title>hotels</title>${Array.from({ length: N }, (_, i
 const item = (i) => `<div>${'<i></i>'.repeat(300)}<span aria-label="${nameOf(i)}"></span><a href="/travel/hotels/entity/${key(i)}">x</a></div>`;
 const head = (i) => `<html><title>${nameOf(i)} - Google hotels</title><span>Open ${nameOf(i)} in a new tab.</span>`;
 const page = (i, days, official) => F.prices === 'none' ? `${head(i)}<div>Check availability</div></html>` : F.prices === 'unknown' ? `${head(i)}<div>something new</div></html>` : `<html><title>${nameOf(i)} - Google hotels</title><div data-default-days="${days}"></div>
-<span>Open ${nameOf(i)} in a new tab.</span><span>Website</span><a href="https://www.hilton.com/en/hotels/dxb${String(1000 + i)}-test/">w</a>
+<span>Open ${nameOf(i)} in a new tab.</span><span>Website</span><a href="${F.ownSite && i % 2 === 0 ? `https://www.rosewoodhotels.com/en/${['doha', 'london', 'munich', 'vienna', 'bangkok', 'phuket', 'beijing', 'bermuda', 'sanya', 'jeddah'][i / 2 % 10]}` : `https://www.hilton.com/en/hotels/dxb${String(1000 + i)}-test/`}">w</a>
 <div>${official ? nameOf(i) : 'Booking.com'}</div>${official ? '<div>Official Site</div>' : ''}<div>Nightly base price</div><div>Nightly price with taxes + fees</div><div>Stay total with taxes + fees</div><div>$100</div><div>$100</div><div>$120</div><div>$${120 + i}</div></html>`;
-const html = (t, status = 200) => new Response(t, { status, headers: { 'content-type': 'text/html' } });
+// Real pages are about 3 million characters long, and most name the hotel in the title only
+const PAD = F.pageChars ? `<div>ع${'x'.repeat(F.pageChars)}</div>` : '';
+const html = (t, status = 200) => new Response(status === 200 ? (PAD ? t.replace(/<span>Open [^<]+<\/span>/, '').replace('</html>', `${PAD}</html>`) : t) : t, { status, headers: { 'content-type': 'text/html' } });
 const asked = (u) => { // the two dates inside the ts parameter: year, month, day
     const b = [...Buffer.from(u.searchParams.get('ts') || '', 'base64url')]; const out = [];
     for (let i = 0; i + 6 < b.length; i++) if (b[i] === 8 && b[i + 2] === 15 && b[i + 3] === 16 && b[i + 5] === 24) out.push(`${(b[i + 1] & 127) + 15 * 128}-${String(b[i + 4]).padStart(2, '0')}-${String(b[i + 6]).padStart(2, '0')}`);
     return out.join(',');
 };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+
+async function killWhenWhole() {
+    // The local storage writes plain files. The platform saves a record whole or not at all, so the kill waits for a moment without a half-written one.
+    const kv = path.join(process.env.CRAWLEE_STORAGE_DIR, 'key_value_stores/default');
+    const whole = () => { try { for (const f of readdirSync(kv)) if (f.endsWith('.json')) JSON.parse(readFileSync(path.join(kv, f), 'utf8')); return true; } catch { return false; } };
+    while (!whole()) await new Promise((r) => setTimeout(r, 2));
+    process.kill(process.pid, 'SIGKILL');
+}
 
 const real = globalThis.fetch;
 globalThis.fetch = async (url, opt = {}) => {
@@ -35,17 +46,24 @@ globalThis.fetch = async (url, opt = {}) => {
         const { hotel_codes: codes } = JSON.parse(opt.body);
         return json({ hotels: codes.map((code) => ({ code, status: 'available', currency: 'USD', lowest: { bar: 100, bar_after_tax: 120 } })) });
     }
+    if (u.hostname === 'www.rosewoodhotels.com') {
+        note({ own: u.searchParams.get('hotelId') });
+        if (F.ownSite === 'refuses') return html('no', 403);
+        const usd = (amount) => ({ currency: 'USD', amount }); const q = (k) => u.searchParams.get(k);
+        return json({ rooms: [{ name: 'King', availability: { available: true, startDate: q('checkInDate'), endDate: q('checkOutDate') }, roomRates: [{ name: 'Flexible Rate', policies: [], prices: { total: { taxes: { total: usd(10) }, fees: { total: usd(5) }, total: { amountWithTaxesFees: usd(77) } } } }] }] });
+    }
+    if (u.hostname === 'www.travelodge.co.uk') {
+        note({ travelodge: u.pathname });
+        if (F.crashAfter && ++pages > F.crashAfter) await killWhenWhole();
+        const iso = (k) => u.searchParams.get(k).split('/').reverse().join('-');
+        return html(`<script>rebaseObj.cardRates = ${JSON.stringify({ hotel: { hotelInfo: { title: 'Travelodge' }, arrivalDate: iso('checkIn'), departureDate: iso('checkOut'), currency: 'GBP', rooms: [{ roomGuests: '2 adults', roomType: [{ name: 'Double', rates: [{ name: 'Flexible', price: { value: 55 }, availability: 3 }] }] }] } })};</script>`);
+    }
+    if (/hilton\.com$/.test(u.hostname)) { note({ hilton: u.pathname }); return html('no', 403); }
     if (u.hostname !== 'www.google.com') return real(url, opt);
     n++; const m = u.pathname.match(/entity\/ChTestHotel(\d+)/); const id = m ? Number(m[1]) : null;
     note({ google: id ?? u.searchParams.get('q'), t: Date.now() });
     if (id != null) pages++; // crashAfter and migrateAfter count hotel pages
-    if (F.crashAfter && pages > F.crashAfter) {
-        // The local storage writes plain files. The platform saves a record whole or not at all, so the kill waits for a moment without a half-written one.
-        const kv = path.join(process.env.CRAWLEE_STORAGE_DIR, 'key_value_stores/default');
-        const whole = () => { try { for (const f of readdirSync(kv)) if (f.endsWith('.json')) JSON.parse(readFileSync(path.join(kv, f), 'utf8')); return true; } catch { return false; } };
-        while (!whole()) await new Promise((r) => setTimeout(r, 2));
-        process.kill(process.pid, 'SIGKILL');
-    }
+    if (F.crashAfter && pages > F.crashAfter) await killWhenWhole();
     if (F.migrateAfter && id != null && pages === F.migrateAfter) { const { Actor } = await import('apify'); Actor.config.getEventManager().emit('migrating', {}); }
     if (F.slowMs) await new Promise((r) => setTimeout(r, F.slowMs));
     if (F.netFailEvery && n % F.netFailEvery === 0) throw new TypeError('fetch failed');

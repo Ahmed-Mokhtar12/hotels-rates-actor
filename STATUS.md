@@ -1,6 +1,33 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2026-12-28
 
+## 30 Dec, 16:34 Dubai: new input page PUBLISHED as public build 0.1.29 (owner's OK on the card, 16:32: publish the page alone; price and source of prices unchanged)
+- Contents: the two sections below. The brand-price release is not part of it. Live code = commit b7841a0 on claude/project-thread-xsah9m (PR 7, not merged).
+- After publishing: canary 6 of 6. Example input (2 hotels, next 3 nights) 3 of 6 priced and 3 charged: JW Marriott Marquis every night, Atlantis The Palm no price over New Year. Mixed Marriott address refused free, `+30d` with 2 nights read as 29 to 31 January, 1 charged.
+- Rollback: tag `latest` on build 0.1.28; the old source files are in /mnt/project-files/input-page/rollback/.
+- Not seen: the look of the new fields in the Console, because the owner's Chrome does not answer on Apify pages.
+- Next release: replace Atlantis in the form's example with a hotel that also sells the coming nights.
+
+## 30 Dec, 16:30 Dubai: check-out date, number of nights, price for each night (first private preview build 0.1.3)
+- Ahmed: "You need to put checkout date or number of nights. I want to see the price of those hotels for the upcoming 7 nights, for example. Or upcoming 3 nights". On the publishing card he chose "changes first".
+- Form, top part: hotel URLs, check-in, check-out, number of nights, and `stayMode`: each night one by one, or one price for the whole stay. The form starts with "each night" and 3 nights; in code and in saved inputs the default stays "whole stay", so nothing old changes.
+- Empty check-in = today when each night or a check-out date is asked for; otherwise 30 days from today, as before. A check-out date counts more than the number of nights. A whole stay has at most 30 nights; single nights go up to `maxDates` (60).
+- Reading of his words: "upcoming 7 nights" = 7 prices, one a night; the total for the stay is one click away. Each night with a price is one paid hotel-stay.
+- Real test, 5 hotels: next 7 nights one by one 32 of 35 priced in 142 s (Atlantis had no price for 30 and 31 Dec, London Hilton only booking sites on 31 Dec); one stay of 7 nights 4 of 5; 10 to 13 Feb by check-out date 15 of 15. Rove Downtown: the 7 nights add up to 2,344, the whole stay costs 2,338. Old-style inputs (`+30d` with a second date and 2 nights; no date at all) give the same stays as before.
+- Tests: 123 pass.
+
+## 30 Dec, 14:50 Dubai: new input page, URLs and date first (first private preview Actor `hotels-direct-rates-preview`, build 0.1.2)
+- Owner, 30 Dec: input page like his screenshot of a Marriott scraper, "the user inserts the URL of the hotel", then "The URL and date".
+- Form: `hotels` (title "Hotel URLs", two example addresses), `checkIn` with a calendar (date, or "30 days"), then five closed sections: stay and currency, more dates, more prices, whole chain in a city, advanced. No field was renamed or removed. `checkIn` has no example value on purpose: it would add a paid date to every list of dates.
+- Code = live code (default branch + docs of 0.1.28 patch, now part of this branch) + the fixes below. No directrate, no brand-site prices: prices come from the same place as in 0.1.28.
+- Last test, 55 addresses on build 0.1.2 (stay 10 Feb 2027): 39 priced in 1,063 s, 8 Google requests blocked (another large test ran at the same time). Three address_conflict rows, all correct: two Marriott, and a Best Western test address whose code 33147 is a Brooklyn hotel, not Herald Square (33152).
+- CI: the test "time limit during the search" failed now and then since 29 Dec, also on claude/project-thread-8hkfcu. Its 9 seconds were counted from before the start of the program; with 2 seconds or less left, the hard stop comes before the page being read. Now counted from the start of the program (`TEST_TIMEOUT_MS`, local tests only). 10 of 10 on one busy core.
+- The address in his screenshot (`dxbsi-sheraton-mall-of-the-emirates...`) is mixed: marriott.com opens Sheraton Dubai Creek for it (seen in Chrome), Mall of the Emirates has the code `dxbml`. Build 0.1.28 refused it with `/overview`, and with `/rooms/` gave the Creek price. Now such an address gives a free row (`googleStatus: address_conflict`) with both names.
+- Same 55 addresses, stay 10 Feb 2027: live build 39 priced; first preview build 41 priced (Four Seasons, Accor and Claridge's gained; Atlantis and Grand Hyatt Nashville lost to an unread page that time, Atlantis priced in 4 of 4 runs after it). No address with a known hotel gave another hotel. The second preview build read JW Marriott Riyadh, never answered before.
+- Google was slow and blocked more than usual, because the large chain test ran at the same time.
+- Saved inputs with `+30d`, `tomorrow` and names run as before. Not seen: how the Console form shows an old `+30d` in the calendar field (Chrome stopped answering). Look at it before publishing.
+- Next: owner's OK, then publish as its own release or together with the brand-price release (branch claude/project-thread-8hkfcu merges this form).
+
 ## 29 Dec — groups with an everyday name (PUBLISHED as public build 0.1.27 on 29 Dec, 09:46 Dubai, owner's OK; dev 0.1.84)
 - FIVE in Dubai: chain mode found 3 hotels one evening and 1 of 3 the next morning, on builds 0.1.25 and 0.1.26 alike. Google's list for "FIVE hotel" changes from one search to the next. Now each hotel of FIVE and of Central Hotels is also searched by its own name. FIVE Dubai 3 of 3 on two dates, Zurich 1 of 1, Central 3 of 3, all priced. On the live build: FIVE 3 of 3, Central 3 of 3, 6 charged once each, canary 6 of 6.
 

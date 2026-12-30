@@ -1,6 +1,6 @@
 # Hotel Direct Rates Scraper & Rate Parity Checker
 
-**Hotel Direct Rates** gives you the price a hotel offers on its **official site**, the **cheapest OTA price** (Booking.com, Expedia, Agoda and others) and the **rate parity gap** for the same dates, side by side. Where Google shows the hotel's own room list, you also get its cheapest refundable rate, its cheapest rate with breakfast and every room rate. Enter hotel names or website URLs, or pick a chain and a city to get every Marriott, Hilton, IHG, Hyatt, Accor, Rotana or Jumeirah hotel there. Official-site prices come mainly from the "Official site" offer on Google Hotels, so you need no hotel codes and no login.
+**Hotel Direct Rates** gives you the price a hotel offers on its **official site**, the **cheapest OTA price** (Booking.com, Expedia, Agoda and others) and the **rate parity gap** for the same dates, side by side. Where Google shows the hotel's own room list, you also get its cheapest refundable rate, its cheapest rate with breakfast and every room rate. Paste the web address of each hotel and choose the date, or pick a chain and a city to get every Marriott, Hilton, IHG, Hyatt, Accor, Rotana or Jumeirah hotel there. Official-site prices come mainly from the "Official site" offer on Google Hotels, so you need no hotel codes and no login.
 
 You pay **$4 per 1,000 priced hotel-stays**. Hotels without a price are free and come with the reason. Use it as a hotel rates API, on a schedule, or from an AI agent.
 
@@ -28,11 +28,13 @@ You pay **$4 per 1,000 priced hotel-stays**. Hotels without a price are free and
 
 ## Two ways to use it
 
-**1. Your own list of hotels** (one hotel or a comp set):
+**1. Your own list of hotel addresses** (one hotel or a comp set):
 
 ```json
-{ "hotels": ["Atlantis The Palm Dubai", "FIVE Palm Jumeirah Dubai", "Rove Downtown Dubai"], "checkIn": "2027-02-12", "nights": 2 }
+{ "hotels": ["https://www.atlantis.com/dubai/atlantis-the-palm", "https://www.marriott.com/en-us/hotels/dxbjw-jw-marriott-marquis-hotel-dubai/overview/"], "checkIn": "2027-02-12", "nights": 2 }
 ```
+
+Copy the address of the hotel's page from your browser, on the hotel's own website or its chain's. Hotel names with the city work too: `"Rove Downtown Dubai"`.
 
 **2. Every hotel of a chain in a city:**
 
@@ -50,6 +52,14 @@ You pay **$4 per 1,000 priced hotel-stays**. Hotels without a price are free and
 - **Japan:** Okura Nikko, Toyoko INN.
 
 All their brands are searched. Hotels without a price of their own on Google come with the booking-site price only, free of charge. Only hotels in and around the place are returned, and the brand is checked against the hotel's website or name.
+
+**The next 3 or 7 nights:** `stayMode` says what the price is for. `each_night` gives one price for every night, `whole_stay` (the default in code) gives one total for all nights together. Say how long with `nights` or with `checkOut`. This one gives the next 7 nights, one by one, from today:
+
+```json
+{ "hotels": ["Atlantis The Palm Dubai", "Rove Downtown Dubai"], "nights": 7, "stayMode": "each_night" }
+```
+
+Each night with a price is one hotel-stay. Some hotels do not sell single nights on busy dates; the summary then says so, and `whole_stay` can still have a price.
 
 **Many dates in one run:** `checkInDates` (a list) or `dateFrom` + `dateTo` (every day in between), up to `maxDates`. The hotel is looked up once and stays the same for every date.
 
@@ -97,7 +107,7 @@ Prices are for the whole stay in one room.
 - **Prices compared.** 98 of 98 official prices equal the total inside the hotel's own booking link. 6 of 6 Rotana hotels equal the public price on rotana.com.
 - **Room list checked.** 28 Dec 2026: 1,772 room rates of 51 hotels compared with Google's own page: the same room every time, the same price in 95%, and at most $2 apart in the rest (Singapore prices in USD, read half an hour later).
 - **Coverage.** Riyadh, the first 28 chains, 28 Dec 2026 for 10 Feb 2027: an official price for 66 of 75 hotels. The others were closed, or only booking sites had a price. The 28 newer groups in 12 cities: 356 of 399 hotels. Independent hotels are lower, because many show no official offer on Google.
-- **Addresses.** Some hotel addresses hold only a code. Then add the name: `address | hotel name, city`.
+- **Addresses.** When the hotel code in an address belongs to one hotel and the name in it to another, you get a free row that says so instead of a guess. Some hotel addresses hold only a code. Then add the name: `address | hotel name, city`.
 
 ## Price
 
@@ -106,6 +116,8 @@ Prices are for the whole stay in one room.
 | Example | Most you pay |
 |---|---|
 | 1 hotel, 30 dates | $0.12 |
+| 2 hotels, the next 7 nights one by one | $0.06 |
+| 2 hotels, one stay of 7 nights | $0.01 |
 | 6 hotels, 14 dates | $0.34 |
 | 116 chain hotels in Las Vegas, 1 date | $0.46 |
 
@@ -115,9 +127,12 @@ Sold out, closed, blocked, not found and duplicate hotels are free. Set a maximu
 
 | Field | Description |
 |---|---|
-| `hotels` | Hotel name with city, the hotel's own website, or `google:KEY`. Surest: `"https://www.hotel.com \| Hotel Name City"`. Links to booking sites and maps are refused |
+| `hotels` | The hotel's page on its own website or its chain's, a hotel name with its city, or `google:KEY`. Surest: `"https://www.hotel.com \| Hotel Name City"`. Links to booking sites and maps are refused |
 | `chains`, `locations` | Chain mode, at most 5 locations per run |
-| `checkIn`, `nights`, `adults` | `YYYY-MM-DD`, or a moving date such as `+30d` (counted in UTC); empty means 30 days from today. Default 1 night, 2 adults |
+| `checkIn` | `YYYY-MM-DD`, or a moving date such as `30 days` or `+30d` (counted in UTC). Empty means today with `each_night` or a check-out date, otherwise 30 days from today |
+| `checkOut` or `nights` | The day the guest leaves, or the number of nights (default 1, at most 30). When both are given, `checkOut` counts |
+| `stayMode` | `each_night`: a price for every night. `whole_stay` (default): one price for all nights together |
+| `adults` | Default 2 |
 | `checkInDates`, `dateFrom`, `dateTo`, `maxDates` | Many dates |
 | `currency` | USD, EUR, GBP, AED, SAR, KWD, QAR, BHD, OMR, EGP, JOD, TRY, INR, CHF, JPY, CNY |
 | `includeRooms` | One row for each room rate of the hotel itself: room, bed, breakfast, last day of free cancellation, price. No extra charge |

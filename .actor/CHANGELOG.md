@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.29, 30 December 2026
+- New input page: hotel URLs first, then the dates with a calendar. Everything else is optional, in sections below. Field names did not change, so saved tasks, schedules and API calls keep working.
+- Check-out date (`checkOut`) or number of nights, right below the check-in date, and a choice (`stayMode`): a price for each night, for example the next 7 nights, or one price for the whole stay. Without the new fields everything works as before.
+- An address whose hotel code belongs to another hotel than the name in it gives a free row that says so, never a price.
+- More addresses are understood: Four Seasons, Premier Inn, Accor and page titles such as "Claridge's: Luxury Hotel".
+- A name Google does not answer ("JW Marriott Hotel Riyadh") is asked once more without the word "hotel".
+
+## 0.1.28, 30 December 2026
+- Correct names that were refused are accepted, for example "The Bowery Hotel, New York" and "Hotel de Russie, Rome". Long lists need far less memory.
+
 ## 0.1.27, 29 December 2026
 - FIVE and Central Hotels: every hotel of the group is found, not only those on Google's first list.
 

@@ -1,7 +1,7 @@
 // Google Hotels "official site" price. Plain HTTP GET, 1 attempt, no retries/rotation loops.
 import { buildTs } from './gts.js';
 import { roomLists } from './rooms.js';
-import { decode, htmlToTokens, visible } from './html.js';
+import { decode, htmlToTokens, ownCopy, visible } from './html.js';
 export { htmlToTokens };
 
 export function googleUrl({ query, checkIn, checkOut, adults = 2, currency = 'USD', gl = 'ae' }) {
@@ -162,7 +162,7 @@ export function parseGooglePage(html) {
     const emptyState = tk.some((x) => /^Check availability$|^This hotel has availability for a \d+-night stay/i.test(x));
     const otherStay = Number((tk.find((x) => /^This hotel has availability for a \d+-night stay/i.test(x)) || '').match(/\d+/)?.[0]) || null;
     const status = offers.length ? 'ok' : closed ? `${closed}_closed` : noRates ? 'no_rates_on_google' : listed ? 'not_opened' : !opened ? 'not_read' : emptyState || titleKind === 'Hotel Search' ? 'no_prices' : 'layout_unknown';
-    return { status, opened, closed, unfinished: unfinished && !opened, dates: dd ? dd.split(',') : null, entityName, website, address, geo: geoList(html).find((g) => !entityName || g.name === entityName)?.geo || null, officialUrl, ...link, availableForNights: otherStay, nearby: nearbyHotels(html), offers };
+    return ownCopy({ status, opened, closed, unfinished: unfinished && !opened, dates: dd ? dd.split(',') : null, entityName, website, address, geo: geoList(html).find((g) => !entityName || g.name === entityName)?.geo || null, officialUrl, ...link, availableForNights: otherStay, nearby: nearbyHotels(html), offers });
 }
 
 // "Similar hotels" / "Nearby hotels" links on a hotel page: [{ key, name }]

@@ -9,7 +9,7 @@ import { googleUrl, parseGooglePage, entityPricesUrl, geoList, OTA_HOST } from '
 import { chainProof, chainOfSite, similar, distanceKm, placeArea, dateProblem, countryCode } from './match.js';
 import { createResolver, isHotelPage } from './resolve.js';
 import { googleStay, setLowestDirect, setGap } from './stay.js';
-import { checkFields, readAges, readDate } from './input.js';
+import { checkFields, readAges, readDate, planStays } from './input.js';
 import { isOwnerActor, runOwnerTool, recordUsage } from './owner.js';
 import { fxRate, applyFx } from './fx.js';
 import { createDirectrate, chainCodeFromUrl, perNightRate, DR_CHAINS, DR_SHOP_CREDITS } from './directrate.js';
@@ -20,7 +20,7 @@ import { resolveChains, chainOf, listFromSearch, chainQueries, CHAINS, CHAIN_IDS
 await Actor.init();
 const input = Object.fromEntries(Object.entries((await Actor.getInput()) || {}).filter(([, v]) => v != null)); // null = not given
 const {
-    hotels = [], chains = [], locations = [], maxHotelsPerChainLocation = 100, maxDistanceKm = null, brandsPerChain = 25, checkIn: checkIn0, checkInDates = [], dateFrom: dateFrom0, dateTo: dateTo0, maxDates = 60, includeAllOffers = false, includeRooms = false, nights = 1, adults = 2, childrenAges: childrenAges0 = [], currency = 'USD',
+    hotels = [], chains = [], locations = [], maxHotelsPerChainLocation = 100, maxDistanceKm = null, brandsPerChain = 25, checkIn: checkIn0, checkInDates = [], dateFrom: dateFrom0, dateTo: dateTo0, maxDates = 60, includeAllOffers = false, includeRooms = false, nights: nights0 = 1, checkOut: checkOut0, stayMode, adults = 2, childrenAges: childrenAges0 = [], currency = 'USD',
     includeGoogle = true, googleMode = 'fallback', googleCountry: googleCountry0 = 'ae', googleCountryFallbacks = ['us', 'gb'], googleDevice = 'desktop', maxConcurrency = 8, useProxy = true, debugSaveHtml = false, useChainApi = false, chainApiMaxCredits = 10,
 } = input;
 const googleCountry = /^[a-z]{2}$/i.test(String(googleCountry0).trim()) ? String(googleCountry0).trim().toLowerCase() : 'ae';
@@ -43,7 +43,10 @@ const state = { charged: {}, pins: {}, done: {}, saving: {}, ...((await saved('S
 const addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 // The day the run started, kept over a restart: "+30d" and the default date do not move after midnight
 state.today ||= new Date().toISOString().slice(0, 10);
-let DATES = [checkIn0, ...(checkInDates || [])].map((d) => readDate(d, state.today)).filter(Boolean);
+const plan = planStays({ checkIn: checkIn0, checkOut: checkOut0, checkInDates, nights: nights0, stayMode, hasRange: !!(dateFrom0 || dateTo0) }, state.today);
+if (plan.problem) await badInput(`${plan.problem}.`);
+const { nights } = plan;
+let DATES = plan.starts;
 const dateTo = readDate(dateTo0, state.today); let dateFrom = readDate(dateFrom0, state.today);
 if (/^\d{4}-\d{2}-\d{2}$/.test(dateFrom) && dateFrom < state.today && dateTo >= state.today) { log.warning(`The date range starts in the past (${dateFrom}): it is read from today, ${state.today}.`); dateFrom = state.today; }
 if (dateFrom || dateTo) {
@@ -85,7 +88,7 @@ const saveState = () => (queued ||= (writing = writing.then(() => { queued = nul
 const stayKey = (hotelKey, d = day()) => `${hotelKey}|${d.checkIn}`;
 const arrived = (stay) => { if (stay in state.saving) { state.done[stay] = state.saving[stay]; delete state.saving[stay]; done.add(stay); } };
 const push = (rows) => withRetry(() => Actor.pushData(rows), { retryIf: () => true, onRetry: (e) => log.warning(`saving rows failed, trying again: ${e.message}`) });
-const deadline = createDeadline(Actor.isAtHome() ? Actor.getEnv().timeoutAt : (process.env.TEST_TIMEOUT_AT || null));
+const deadline = createDeadline(Actor.isAtHome() ? Actor.getEnv().timeoutAt : (process.env.TEST_TIMEOUT_MS ? Date.now() + Number(process.env.TEST_TIMEOUT_MS) : process.env.TEST_TIMEOUT_AT || null));
 const delivering = new Set(); // hotels being charged and saved right now: they finish before the run leaves
 const leave = async () => { await Promise.race([Promise.allSettled([...delivering]), new Promise((r) => setTimeout(r, 10000).unref())]); await Promise.all([saveState(), hotelsWriting]); };
 let leaving = false; // the platform moves the run to another server: start nothing new, the restarted run goes on
@@ -274,6 +277,7 @@ async function processHotel(raw) {
 function googleRefusal(input, { status, options }) {
     const list = options.length ? options.join(' / ') : null;
     if (status === 'ambiguous_name') return `"${input}" can mean several hotels. Add the full name and city${list ? `, for example: ${list}` : ''}.`;
+    if (status === 'address_conflict') return `The hotel code in "${input}" does not belong to the hotel named in it${list ? ` (${list})` : ''}. Open the page of the hotel you want, copy its address again, or type the hotel name with its city.`;
     if (status === 'wrong_place') return `"${input}" was found only in another place${list ? `: ${list}` : ''}. Check the city.`;
     if (status === 'no_hotel_name') return 'No hotel name could be read from this address. Add it: "address | hotel name, city".';
     if (/[^\u0000-\u024f\s\d]/.test(input) && !list) return `"${input}" was not found. Names in other scripts are not read yet: use the English name with the city, or the hotel's website.`;

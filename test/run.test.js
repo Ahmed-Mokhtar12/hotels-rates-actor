@@ -152,13 +152,26 @@ test('whole runs', T, async (t) => {
         }),
         t.test('time limit during the search: the cut list is not kept, a run started again finds every hotel', async () => {
             const dir = setup({ chains: ['hilton', 'marriott', 'ihg'] });
-            const a = await run(dir, { slowMs: 900 }, { TEST_TIMEOUT_AT: new Date(Date.now() + 9000).toISOString() });
+            // counted from the start of the program itself: on a busy computer the start alone can take most of the 9 seconds
+            const a = await run(dir, { slowMs: 900 }, { TEST_TIMEOUT_MS: '9000' });
             assert.ok(a.errors.some((e) => e.code === 'time_limit'), a.log); assert.ok(a.sums.length < 20);
             const b = await run(dir, {}); assert.equal(b.code, 0, b.log); assert.equal(uniq(b), 20); assert.equal(b.sums.length, 20);
         }),
         t.test('all chains: one row names those that are not in the place', async () => {
             const r = await run(setup({ chains: ['all'] }), {});
             assert.equal(r.code, 0, r.log); assert.equal(uniq(r), 20); assert.equal(r.errors.length, 1, JSON.stringify(r.errors)); assert.match(r.errors[0].message, /Marriott International.*Toyoko INN/); assert.doesNotMatch(r.errors[0].message, /: Hilton|, Hilton/);
+        }),
+        t.test('a long list of typed names does not fill the memory', async () => {
+            // The memory limit of the Dockerfile, and pages as long as the real ones
+            const limits = readFileSync(path.join(ROOT, 'Dockerfile'), 'utf8').match(/--max-[a-z-]+=\d+/g).join(' ');
+            const r = await run(setup({ useChainApi: false, hotels: Array.from({ length: 120 }, (_, i) => `Hilton Test City ${i + 1}`), chains: [], locations: [], minGoogleDelayMs: 1 }), { pageChars: 3e6, hotels: 130 }, { NODE_OPTIONS: limits });
+            assert.equal(r.code, 0, r.log.slice(-1500)); assert.equal(uniq(r), 120); assert.equal(r.rates.length, 120);
+        }),
+        t.test('each night from check-in to check-out: one price and one row a night, none for the check-out day', async () => {
+            const input = { useChainApi: false, hotels: ['google:ChTestHotel0005'], chains: [], locations: [], checkIn: '2030-01-10', checkOut: '2030-01-17', nights: 3 };
+            const [r, whole] = await Promise.all([run(setup({ ...input, stayMode: 'each_night' }), { days: 'any' }), run(setup(input), { days: 'any' })]);
+            assert.equal(r.code, 0, r.log); assert.deepEqual(r.sums.map((x) => x.checkIn).sort(), [10, 11, 12, 13, 14, 15, 16].map((d) => `2030-01-${d}`)); assert.ok(r.sums.every((x) => x.nights === 1 && x.charged));
+            assert.equal(whole.code, 0, whole.log); assert.deepEqual(whole.sums.map((x) => [x.checkIn, x.checkOut, x.nights]), [['2030-01-10', '2030-01-17', 7]]);
         }),
         t.test('a booking site address is refused, free', async () => {
             const r = await run(setup({ hotels: ['https://www.booking.com/hotel/ae/x.html'], chains: [], locations: [] }), {});
