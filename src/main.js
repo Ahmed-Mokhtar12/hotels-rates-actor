@@ -263,10 +263,13 @@ async function askBookingApi(sum, base, name, page, ages = childrenAges) {
         if (ba.dead || deadline.closing() || deadline.leftMs() < 150_000 || halted() || ba.credits + ba.reserved + CALL_CREDITS > booking.cap) { sum.bookingApiStatus = 'skipped'; return []; }
         if (eventsLeft(BOOKING_STAY) <= bookingOpen) { sum.bookingApiStatus = 'over_budget'; return []; } // never ask for a hotel that cannot be paid for
         bookingOpen++; sum.bookingOpen = true;
-        bookingAnswers.set(id, ba.rates({ url, checkIn, nights, adults, childrenAges: ages, currency }));
+        const ask = (address) => ba.rates({ url: address, checkIn, nights, adults, childrenAges: ages, currency });
+        // No booking page found on the website: the hotel's own booking link, when Google's page has it, names that page. A refusal is never asked again
+        const link = page?.officialUrl; bookingAnswers.set(id, ask(url).then((json) => ({ json, asked: 'website' })).catch((e) => { if (e.status !== 422 || !link || link === url || halted() || deadline.leftMs() < 150_000) throw e; log.debug(`${name}: ${e.message}; asking with its booking link`); return ask(link).then((json) => ({ json, asked: 'link' })); }));
     }
     try {
-        const a = await readAnswer(await bookingAnswers.get(id), { checkIn, checkOut, nights, adults, children: ages.length }, { official: ruler(page), rate: fxRate });
+        const { json: answer, asked } = await bookingAnswers.get(id); if (debugSaveHtml && isOwnerActor()) await Actor.setValue(`BOOKING-${id.replace(/[^\w-]/g, '_').slice(0, 200)}`, answer);
+        const a = await readAnswer(answer, { checkIn, checkOut, nights, adults, children: ages.length }, { official: ruler(page), rate: fxRate, asked });
         sum.bookingApiStatus = a.status;
         if (a.status !== 'ok') { log.info(`booking service, ${name}: ${a.status}`); return []; }
         const fx = a.currency !== currency.toUpperCase() ? await fxRate(a.currency, currency).catch((e) => { log.warning(e.message); return null; }) : null;
@@ -278,7 +281,7 @@ async function askBookingApi(sum, base, name, page, ages = childrenAges) {
         return rows;
     } catch (e) {
         sum.bookingApiStatus = e.skipped ? 'skipped' : e.status === 422 ? 'not_supported' : e.status === 503 ? 'refused' : 'error';
-        log[e.status === 422 || e.status === 503 ? 'debug' : 'warning'](`${name}: ${e.message}`); return [];
+        log[(e.status === 422 || e.status === 503) && !debugSaveHtml ? 'debug' : 'warning'](`${name}: ${e.message}`); return [];
     }
 }
 

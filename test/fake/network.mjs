@@ -17,7 +17,7 @@ const item = (i) => `<div>${'<i></i>'.repeat(300)}<span aria-label="${nameOf(i)}
 const head = (i) => `<html><title>${nameOf(i)} - Google hotels</title><span>Open ${nameOf(i)} in a new tab.</span>`;
 const page = (i, days, official) => F.prices === 'none' ? `${head(i)}<div>Check availability</div></html>` : F.prices === 'unknown' ? `${head(i)}<div>something new</div></html>` : `<html><title>${nameOf(i)} - Google hotels</title><div data-default-days="${days}"></div>
 <span>Open ${nameOf(i)} in a new tab.</span><span>Website</span><a href="${F.website ? `${F.website}?hotel=${i}&utm_source=google` : F.ownSite && i % 2 === 0 ? `https://www.rosewoodhotels.com/en/${['doha', 'london', 'munich', 'vienna', 'bangkok', 'phuket', 'beijing', 'bermuda', 'sanya', 'jeddah'][i / 2 % 10]}` : F.marriott ? `https://www.marriott.com/hotels/travel/d${1000 + i}-test/` : `https://www.hilton.com/en/hotels/dxb${String(1000 + i)}-test/`}">w</a>
-<div>${official ? nameOf(i) : 'Booking.com'}</div>${official ? '<div>Official Site</div>' : ''}<div>Nightly base price</div><div>Nightly price with taxes + fees</div><div>Stay total with taxes + fees</div><div>$100</div><div>$100</div><div>$120</div><div>$${120 + i}</div></html>`;
+<div>${official ? nameOf(i) : 'Booking.com'}</div>${official ? `${F.bookingLink ? `<a href="/travel/lodging/clk?pc=A&amp;pcurl=${encodeURIComponent(F.bookingLink)}">x</a>` : ''}<div>Official Site</div>` : ''}<div>Nightly base price</div><div>Nightly price with taxes + fees</div><div>Stay total with taxes + fees</div><div>$100</div><div>$100</div><div>$120</div><div>$${120 + i}</div></html>`;
 // Real pages are about 3 million characters long, and most name the hotel in the title only
 const PAD = F.pageChars ? `<div>ع${'x'.repeat(F.pageChars)}</div>` : '';
 const html = (t, status = 200) => new Response(status === 200 ? (PAD ? t.replace(/<span>Open [^<]+<\/span>/, '').replace('</html>', `${PAD}</html>`) : t) : t, { status, headers: { 'content-type': 'text/html' } });
@@ -55,6 +55,7 @@ globalThis.fetch = async (url, opt = {}) => {
     if (u.hostname === 'api.scrapercompany.com') {
         const b = JSON.parse(opt.body); note({ booking: b.url, currency: b.currency });
         if (F.bookingApi === 'refuses') return json({ detail: `refused for ${opt.headers['x-api-key']}` }, 503);
+        if (F.bookingLink && b.url !== F.bookingLink) return json({ detail: 'could not find a supported booking engine' }, 422);
         const out = new Date(Date.parse(b.check_in) + b.nights * 864e5).toISOString().slice(0, 10);
         return new Response(JSON.stringify({ source_url: b.url, booking_url: 'https://be.synxis.example/?hotel=1', check_in: b.check_in, check_out: out, nights: b.nights, search_parameters: { adults: b.adults }, sold_out: false,
             rooms: [{ name: 'Double', available: true, max_occupancy: 2, rates: [{ price: 100, price_total: 112 * b.nights, currency: b.currency, rate_plan: 'Flexible', refundable: true, tax_inclusive: false, access_type: 'public' }, { price: 90, price_total: 100.8 * b.nights, currency: b.currency, rate_plan: 'Flexible', tax_inclusive: false, access_type: 'member' }] }] }), { status: 200, headers: { 'content-type': 'application/json', 'x-credits-charged': '4', 'x-credits-remaining': '80' } });

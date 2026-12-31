@@ -21,7 +21,7 @@ export function createBookingApi(key, { log, spent = 0, onCredits, atOnce = 4, r
                 if (e.name === 'TimeoutError') add(CALL_CREDITS); // the service finishes and counts a call nobody waits for
                 throw new Error(`booking service: ${clean(e.message)}`);
             }
-            if (res.status === 429 && attempt < 3) { await new Promise((r) => setTimeout(r, retryMs)); continue; } // its own speed limit
+            if ((res.status === 429 && attempt < 3) || ([502, 504].includes(res.status) && !attempt)) { await new Promise((r) => setTimeout(r, retryMs)); continue; } // its own speed limit, or a stumble of the service: free, asked once more
             add(Number(res.headers.get('x-credits-charged')) || 0);
             const rest = res.headers.get('x-credits-remaining'); if (rest) left = Number(rest);
             let json = null; try { json = JSON.parse(text); } catch { /* handled below */ }
@@ -54,31 +54,34 @@ const NOT_EVERYONE = /\bresidents?\b|\bresidency\b|\begyptians?\b|\bnationals?\b
 const MEMBER = /\bmembers?('s)?\b|\bmembership\b|\bloyalty\b|\brewards\b/i;
 const NO_NIGHT = /\bday[- ]?(use|room|pass|stay)\b|\bhourly\b|\b\d+ hours?\b/i;
 const NOT_A_ROOM = /\bdorm(itory)?\b|\bbed in\b|\bshared (room|dorm)|\bmeeting room\b|\bconference\b|\bparking\b/i;
-// The booking page of a known system was found. Without one the service read the hotel's website itself; two of two such answers had a wrong basis
+// The service names the hotel's own page instead of a booking page: four of four such answers gave the price of the whole stay as the price of one night, one of them far off
 const sameUrl = (a, b) => { const f = (u) => String(u || '').replace(/^https?:\/\/(www\.)?/i, '').replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase(); return f(a) === f(b); };
+const WHOLE_STAY = /backhotelengine/i;
 const BOOKING_HOST = /synxis|secure-hotel-booking|simplebooking|mirai\.com|travelclick|ihotelier|profitroom|mews|cloudbeds|direct-book|siteminder|webhotelier|reservation|booking|book\./i;
 const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
 
 // stay: { checkIn, checkOut, nights, adults }. official: { total, currency }, the hotel's own price for the same stay on Google when it shows one: only a ruler, never a price in the results.
-// rate(from, to): exchange rate. -> { status, rows, currency, bookingUrl }; status 'ok', 'sold_out' or why the answer is not used
-export async function readAnswer(json, stay, { official = null, rate = async () => null } = {}) {
+// rate(from, to): exchange rate. asked: 'link' when the question was the hotel's booking link instead of its website. -> { status, rows, currency, bookingUrl }; status 'ok', 'sold_out' or why the answer is not used
+export async function readAnswer(json, stay, { official = null, rate = async () => null, asked = 'website' } = {}) {
     const { nights } = stay; const no = (status) => ({ status, rows: [], currency: null, bookingUrl: json?.booking_url || null });
     if (!json || !Array.isArray(json.rooms)) return no('unreadable');
     if (json.check_in !== stay.checkIn || json.check_out !== stay.checkOut || Number(json.nights) !== nights || (json.search_parameters?.adults ?? stay.adults) !== stay.adults) return no('other_stay');
     const all = json.rooms.filter((r) => r.available !== false).flatMap((room) => (room.rates || []).map((r) => ({ room, r })));
-    if (json.sold_out || !all.length) return no('sold_out');
-    let rows = []; let basisUnclear = false; const people = stay.adults + (stay.children || 0);
+    if (json.sold_out) return no('sold_out');
+    if (!all.length) return no('no_answer'); // an empty answer is not the same as a full hotel
+    const ownPage = WHOLE_STAY.test(json.booking_url) || (asked === 'website' && sameUrl(json.source_url, json.booking_url) && !BOOKING_HOST.test(hostOf(json.booking_url)));
+    let rows = []; let basisUnclear = ownPage; let taxUnclear = false; const people = stay.adults + (stay.children || 0);
     for (const { room, r } of all) {
         const plan = String(r.rate_plan || ''); const text = `${room.name || ''} ${plan}`;
         if (!(r.price > 0) || !/^[A-Z]{3}$/.test(r.currency || '') || !/^(public|member)$/.test(r.access_type) || NO_NIGHT.test(text) || NOT_A_ROOM.test(room.name || '')) continue;
         if (room.max_occupancy != null && room.max_occupancy < people) continue;
-        const nightly = r.price * nights; const total = r.price_total > 0 ? r.price_total : null;
+        const nightly = ownPage ? r.price : r.price * nights; const total = r.price_total > 0 ? r.price_total : null;
         // `price` is for one night and `price_total` for the stay. When both are the same for several nights, one of them has another meaning
-        const flat = nights > 1 && total != null && Math.abs(total / r.price - 1) < 0.02;
+        const flat = !ownPage && nights > 1 && total != null && Math.abs(total / r.price - 1) < 0.02;
         if (flat) basisUnclear = true; else if (total != null && (total < nightly * 0.98 || total > nightly * 2.5)) continue;
         // Tax: said to be in the total, or the total is more than the nights cost, or a tax figure of zero
         const withTax = total != null && (r.tax_inclusive === true || total > nightly * 1.001 || r.tax === 0);
-        if (!withTax && r.tax_inclusive == null) continue; // the meaning of the figure is not known
+        if (!withTax && r.tax_inclusive == null) taxUnclear = true;
         const member = r.access_type === 'member' || MEMBER.test(plan);
         rows.push({ roomName: room.name, ratePlan: plan, memberRate: member, priceCondition: member ? 'member' : NOT_EVERYONE.test(text) || /^(qualified|promo_code|corporate)$/.test(r.rate_category || '') ? 'condition_unknown' : 'public', roomGuests: room.max_occupancy ?? null, roomsLeft: room.quantity ?? null,
             mealPlan: r.meal_plan || null, refundable: r.refundable ?? null, priceBeforeTax: flat || r.tax_inclusive ? null : nightly, taxesAndFees: !flat && withTax && !r.tax_inclusive ? total - nightly : null, priceTotalInclTax: withTax ? total : null, currency: r.currency });
@@ -90,11 +93,11 @@ export async function readAnswer(json, stay, { official = null, rate = async () 
     // The ruler: the lowest price for everyone against the hotel's own offer on Google
     const open = rows.filter((x) => x.priceCondition === 'public').map((x) => x.priceTotalInclTax ?? x.priceBeforeTax); let ratio = null;
     if (official?.total > 0 && open.length) { const fx = official.currency === currency ? 1 : (await Promise.resolve(rate(currency, official.currency)).catch(() => null))?.rate; if (fx > 0) ratio = (Math.min(...open) * fx) / official.total; }
-    const ownPage = sameUrl(json.source_url, json.booking_url) && !BOOKING_HOST.test(hostOf(json.booking_url));
-    if (ownPage || basisUnclear) {
-        if (ratio == null || ratio < 0.8 || ratio > 1.03) return no('unproven');
-        // Close, but under the price with everything in it: a tax or fee is missing, so it is not called a total with tax
-        if (ratio < 0.99) rows = rows.map((x) => ({ ...x, priceBeforeTax: x.priceTotalInclTax ?? x.priceBeforeTax, taxesAndFees: null, priceTotalInclTax: null }));
+    if (basisUnclear || taxUnclear) {
+        if (ratio == null || ratio < 0.7 || ratio > 1.03) return no('unproven');
+        // Under the price with everything in it: a tax or fee is missing, so it is not called a total with tax. The same figure as the hotel's full price has it all
+        const full = ratio >= 0.985; const value = (x) => x.priceTotalInclTax ?? x.priceBeforeTax;
+        rows = rows.map((x) => ({ ...x, priceBeforeTax: full ? null : value(x), taxesAndFees: null, priceTotalInclTax: full ? value(x) : null }));
     } else if (ratio != null && (ratio < 0.5 || ratio > 2)) return no('unproven');
     return { status: 'ok', rows: rows.map(({ currency: _, ...x }) => x), currency, bookingUrl: json.booking_url || null };
 }

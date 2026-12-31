@@ -28,6 +28,10 @@ test('member prices and prices for residents only are never the price for everyo
 test('a price with an unclear meaning is given only when the hotel\'s own price elsewhere proves it', async () => {
     assert.equal((await readAnswer(read('flat'), stay)).status, 'unproven');
     const a = await readAnswer(read('flat'), stay, { official: { total: 585, currency: 'EUR' } }); assert.equal(low(a), 532.5); assert.equal(a.rows[0].priceTotalInclTax, null); assert.equal(a.rows[0].priceBeforeTax > 0, true); // the city tax is not in it
+    const unknown = read('taxed'); for (const room of unknown.rooms) for (const r of room.rates) { r.tax_inclusive = null; r.price_total = null; r.tax = null; }
+    assert.equal((await readAnswer(unknown, stay)).status, 'unproven'); const same = await readAnswer(unknown, stay, { official: { total: 1411, currency: 'GBP' } }); assert.equal(low(same), 1415); assert.ok(same.rows.every((r) => r.priceTotalInclTax > 0));
+    const less = await readAnswer(unknown, stay, { official: { total: 1650, currency: 'GBP' } }); assert.equal(low(less), 1415); assert.ok(less.rows.every((r) => r.priceTotalInclTax === null));
+    const whole = read('wrong'); const w = await readAnswer(whole, stay, { official: { total: 2950, currency: 'AED' } }); assert.equal(low(w), 2295.96); // the figure is for the whole stay
     for (const official of [null, { total: 882, currency: 'AED' }]) assert.equal((await readAnswer(read('wrong'), stay, { official })).status, 'unproven');
     assert.equal((await readAnswer(read('taxed'), stay, { official: { total: 400, currency: 'GBP' } })).status, 'unproven');
     assert.equal((await readAnswer(read('taxed'), stay, { official: { total: 1800, currency: 'USD' }, rate: async () => ({ rate: 1.27 }) })).status, 'ok');
@@ -35,9 +39,9 @@ test('a price with an unclear meaning is given only when the hotel\'s own price 
 test('answers for another stay, without rooms or with senseless figures give no price', async () => {
     const g = read('taxed'); const change = async (f) => { const x = structuredClone(g); f(x); return (await readAnswer(x, stay)).status; };
     assert.equal(await change((x) => { x.check_in = '2027-03-11'; }), 'other_stay'); assert.equal(await change((x) => { x.nights = 1; }), 'other_stay'); assert.equal(await change((x) => { x.search_parameters.adults = 1; }), 'other_stay');
-    assert.equal(await change((x) => { x.rooms = []; }), 'sold_out'); assert.equal(await change((x) => { x.sold_out = true; }), 'sold_out'); assert.equal((await readAnswer({ detail: 'x' }, stay)).status, 'unreadable');
+    assert.equal(await change((x) => { x.rooms = []; }), 'no_answer'); assert.equal(await change((x) => { x.sold_out = true; }), 'sold_out'); assert.equal((await readAnswer({ detail: 'x' }, stay)).status, 'unreadable');
     const each = (f) => change((x) => { for (const room of x.rooms) { for (const r of room.rates) f(r, room); } });
-    for (const f of [(r) => { r.price = 0; }, (r) => { r.access_type = 'points_and_cash'; }, (r) => { r.rate_plan = 'Day use 9-17'; }, (r, room) => { room.max_occupancy = 1; }, (r) => { r.price_total = r.price * 9; }, (r) => { r.currency = ''; }, (r) => { r.tax_inclusive = null; r.price_total = null; }]) assert.equal(await each(f), 'no_usable_rate');
+    for (const f of [(r) => { r.price = 0; }, (r) => { r.access_type = 'points_and_cash'; }, (r) => { r.rate_plan = 'Day use 9-17'; }, (r, room) => { room.max_occupancy = 1; }, (r) => { r.price_total = r.price * 9; }, (r) => { r.currency = ''; }]) assert.equal(await each(f), 'no_usable_rate');
 });
 test('the client counts credits, hides its key, does not repeat a refusal and stops when the account is empty', async () => {
     const seen = []; const api = (o) => createBookingApi('sk-secret', { retryMs: 5, onCredits: (n) => seen.push(n), ...o }); const ask = { url: 'https://hotel.example/', checkIn: '2027-03-10', nights: 2, adults: 2, childrenAges: [8], currency: 'KWD' };
