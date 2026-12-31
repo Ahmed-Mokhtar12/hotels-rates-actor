@@ -159,3 +159,16 @@ test('a booking page of a sister hotel is recognised by its name, a shorter or l
     for (const [a, b, at] of [['AthensWas', 'AthensWas Design Hotel', athens], ['Hotel Santa Maria Trastevere', 'Hotel Santa Maria', 'Roma RM, Italy'], ['COCOMAT Hotel Athens', 'COCO-MAT Hotel Athens', athens],
         ['Signature 1 Hotel Dubai', 'Signature 1 Hotel, Barsha Heights', dubai], ['Steigenberger Hotel El Tahrir', 'Steigenberger Hotel El Tahrir Cairo', 'Cairo, Egypt'], [null, 'Any Hotel', dubai]]) assert.equal(anotherHotel(a, b, at), false, a);
 });
+
+test('a hotel with Barcelona in its name is not Barceló', () => {
+    for (const n of ['Hotel Ohla Barcelona', 'Barcelona Princess', 'BARCELONA EDITION Rooftop', 'Hotel Arts Barcelona']) {
+        assert.notEqual(chainOf(n)?.id ?? chainOf(n), 'barcelo', n);
+        assert.ok(!chainProof('barcelo', n, 'https://www.ohlabarcelona.com/'), n);
+    }
+    assert.equal(chainOfSite('https://www.hotelbarcelonaprincess.com/'), null);
+    for (const n of ['Barceló Raval', 'Barcelo Sants', 'Hotel Barceló Bávaro Palace', 'Barceló Raval Barcelona']) {
+        assert.equal(chainOf(n)?.id ?? chainOf(n), 'barcelo', n);
+        assert.ok(chainProof('barcelo', n, 'https://www.barcelo.com/en-gb/'), n);
+    }
+    assert.equal(chainOfSite('https://www.barcelo.com/en-gb/barcelo-raval/'), 'barcelo');
+});
