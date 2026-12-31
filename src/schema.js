@@ -61,8 +61,12 @@ const CHAIN_SAYS = { unproven: ' The prices we can get for this chain did not pa
     over_budget: ' The maximum cost set for this run does not cover another price of this chain. Raise it to get this hotel.', free_plan: ' Prices of this chain cost us money for each hotel, so accounts on the free Apify plan get only a few in a run. Any paid Apify plan gets them all.',
     month_used_up: ' The price service for this chain is used up for this month. Nothing was charged for this hotel.', restricted_los: ' The chain\'s own booking system does not accept a stay of this length on these dates.', error: ' The chain\'s own booking system did not answer for this hotel.', sold_out: ' The chain\'s own booking system says it is sold out.', closed: ' The chain\'s own booking system says it is not open for sale on these dates.' };
 const CHAIN_NO_ROOM = /^(sold_out|closed|restricted_los)$/; // the chain answered: there is nothing to sell, which is not a reading problem
+// The booking service for independent hotels: what it said, when the hotel has no price
+const SERVICE_SAYS = { sold_out: 'The hotel\'s own booking page shows no room for these dates.', unproven: 'The price we got from the hotel\'s own booking page did not pass our checks, so it is not given.', no_usable_rate: 'The hotel\'s own booking page showed no price that every guest can book.',
+    over_budget: 'The maximum cost set for this run does not cover the price of this hotel. Raise it to get this hotel.' };
 export function noPriceReason(f) {
     if (f.googleOfficial != null || f.lowestDirect != null || f.lowestMember != null || f.chainApiOfficial != null) return null;
+    if (SERVICE_SAYS[f.bookingApiStatus]) return SERVICE_SAYS[f.bookingApiStatus];
     if (f.googleStatus === 'not_used' && CHAIN_NO_ROOM.test(f.chainApiStatus)) return CHAIN_SAYS[f.chainApiStatus].trim();
     if (f.googleStatus === 'not_used' || (f.googleStatus === 'not_attempted' && OWN_SITE[f.directStatus])) return (OWN_SITE[f.directStatus] || OWN_SITE.error) + (CHAIN_SAYS[f.chainApiStatus] || '');
     if (!NO_PRICE[f.googleStatus]) return null;
@@ -76,7 +80,7 @@ export function stayStatus(f) {
     if (f.googleOfficial != null || f.lowestDirect != null || f.lowestMember != null || f.chainApiOfficial != null) return 'priced';
     if (/^(ambiguous_name|address_conflict|not_identified|wrong_place|no_hotel_name|unsupported_address)$/.test(f.googleStatus)) return 'check_name';
     if (/^(blocked|error|not_read|layout_unknown|date_mismatch|date_unproven|currency_mismatch|consent)$/.test(f.googleStatus)) return 'not_read';
-    if (f.googleStatus === 'not_used' && CHAIN_NO_ROOM.test(f.chainApiStatus)) return 'no_price';
+    if (f.bookingApiStatus === 'sold_out' || (f.googleStatus === 'not_used' && CHAIN_NO_ROOM.test(f.chainApiStatus))) return 'no_price';
     if (f.googleStatus === 'not_used' && !/^(sold_out|no_availability|min_stay|max_stay|not_on_sale)$/.test(f.directStatus)) return 'not_read';
     return f.otaMin != null ? 'only_booking_sites' : 'no_price';
 }
@@ -100,7 +104,7 @@ export function makeSummary(f) {
         bookingPrice: num(f.bookingPrice), expediaPrice: num(f.expediaPrice), majorSiteMin: num(f.majorSiteMin), majorSiteProvider: str(f.majorSiteProvider), gapMajorSites: num(f.gapMajorSites), gapMajorSitesPct: f.gapMajorSitesPct ?? null, sellersFound: f.sellersFound ?? null,
         roomList: f.roomList || null, roomRatesFound: f.roomRatesFound ?? null, lowestRefundable: num(f.lowestRefundable), refundableUntil: f.refundableUntil || null, lowestWithBreakfast: num(f.lowestWithBreakfast),
         sameTermsOfficial: num(f.sameTermsOfficial), sameTermsSite: num(f.sameTermsSite), sameTermsProvider: str(f.sameTermsProvider), sameTermsBasis: f.sameTermsBasis || null, sameTermsGap: num(f.sameTermsGap), sameTermsGapPct: f.sameTermsGapPct ?? null,
-        chainApiStatus: f.chainApiStatus || null, chainApiOfficial: num(f.chainApiOfficial), chainApiCurrency: f.chainApiCurrency || null, chainApiBasis: f.chainApiBasis || null, charged: !!f.charged, chargedEvent: f.charged ? f.chargedEvent || null : null, publicRateCharged: !!f.publicRateCharged, scrapedAt: new Date().toISOString(),
+        bookingApiStatus: f.bookingApiStatus || null, chainApiStatus: f.chainApiStatus || null, chainApiOfficial: num(f.chainApiOfficial), chainApiCurrency: f.chainApiCurrency || null, chainApiBasis: f.chainApiBasis || null, charged: !!f.charged, chargedEvent: f.charged ? f.chargedEvent || null : null, publicRateCharged: !!f.publicRateCharged, scrapedAt: new Date().toISOString(),
     };
 }
 export function makeError(f) {

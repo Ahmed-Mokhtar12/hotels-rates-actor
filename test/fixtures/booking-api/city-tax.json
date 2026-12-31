@@ -1,0 +1,144 @@
+{
+"source_url": "https://www.hotel.example/en/",
+"booking_url": "https://be.synxis.example/?hotel=1",
+"property_ref": "1",
+"check_in": "2027-03-10",
+"check_out": "2027-03-12",
+"nights": 2,
+"currency": "EUR",
+"sold_out": false,
+"cheapest_rate": 255,
+"search_parameters": {
+"adults": 2
+},
+"rooms": [
+{
+"name": "Room 1",
+"max_occupancy": 2,
+"quantity": 2,
+"available": true,
+"rates": [
+{
+"price": 255,
+"price_total": 543.8,
+"tax": 80.16,
+"fees": null,
+"city_tax": 33.8,
+"currency": "EUR",
+"rate_plan": "Non Refundable Rate",
+"rate_category": "advance_purchase",
+"refundable": false,
+"meal_plan": null,
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 300,
+"price_total": 633.8,
+"tax": 88.34,
+"fees": null,
+"city_tax": 33.8,
+"currency": "EUR",
+"rate_plan": "Flexible rate",
+"rate_category": "bar",
+"refundable": true,
+"meal_plan": null,
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 275,
+"price_total": 583.8,
+"tax": 83.8,
+"fees": null,
+"city_tax": 33.8,
+"currency": "EUR",
+"rate_plan": "Non Refundable Rate with breakfast included",
+"rate_category": "package",
+"refundable": false,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 320,
+"price_total": 673.8,
+"tax": 91.98,
+"fees": null,
+"city_tax": 33.8,
+"currency": "EUR",
+"rate_plan": "Buffet Breakfast Included",
+"rate_category": "package",
+"refundable": true,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+}
+]
+},
+{
+"name": "Room 2",
+"max_occupancy": 2,
+"quantity": 3,
+"available": true,
+"rates": [
+{
+"price": 280,
+"price_total": 593.8,
+"tax": 84.7,
+"fees": null,
+"city_tax": 33.8,
+"currency": "EUR",
+"rate_plan": "Non Refundable Rate",
+"rate_category": "advance_purchase",
+"refundable": false,
+"meal_plan": null,
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 330,
+"price_total": 693.8,
+"tax": 93.8,
+"fees": null,
+"city_tax": 33.8,
+"currency": "EUR",
+"rate_plan": "Flexible rate",
+"rate_category": "bar",
+"refundable": true,
+"meal_plan": null,
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 300,
+"price_total": 633.8,
+"tax": 88.34,
+"fees": null,
+"city_tax": 33.8,
+"currency": "EUR",
+"rate_plan": "Non Refundable Rate with breakfast included",
+"rate_category": "package",
+"refundable": false,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 350,
+"price_total": 733.8,
+"tax": 97.44,
+"fees": null,
+"city_tax": 33.8,
+"currency": "EUR",
+"rate_plan": "Buffet Breakfast Included",
+"rate_category": "package",
+"refundable": true,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+}
+]
+}
+]
+}

@@ -1,0 +1,172 @@
+{
+"source_url": "https://www.hotel.example/en/",
+"booking_url": "https://www.hotel.example/en",
+"property_ref": "1",
+"check_in": "2027-03-10",
+"check_out": "2027-03-12",
+"nights": 2,
+"currency": "EUR",
+"sold_out": false,
+"cheapest_rate": 532.5,
+"search_parameters": {
+"adults": 2
+},
+"rooms": [
+{
+"name": "Room 1",
+"max_occupancy": 2,
+"quantity": 7,
+"available": true,
+"rates": [
+{
+"price": 532.5,
+"price_total": 532.5,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "EUR",
+"rate_plan": "Book & Save - breakfast included — Bed & Breakfast",
+"rate_category": "package",
+"refundable": false,
+"meal_plan": "breakfast",
+"tax_inclusive": true,
+"access_type": "public"
+},
+{
+"price": 505.88,
+"price_total": 505.88,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "EUR",
+"rate_plan": "Book & Save - breakfast included — Bed & Breakfast (Member)",
+"rate_category": "member",
+"refundable": false,
+"meal_plan": "breakfast",
+"tax_inclusive": true,
+"access_type": "member"
+},
+{
+"price": 568,
+"price_total": 568,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "EUR",
+"rate_plan": "Flexible rate - breakfast included — Bed & Breakfast",
+"rate_category": "package",
+"refundable": true,
+"meal_plan": "breakfast",
+"tax_inclusive": true,
+"access_type": "public"
+},
+{
+"price": 539.6,
+"price_total": 539.6,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "EUR",
+"rate_plan": "Flexible rate - breakfast included — Bed & Breakfast (Member)",
+"rate_category": "member",
+"refundable": true,
+"meal_plan": "breakfast",
+"tax_inclusive": true,
+"access_type": "member"
+},
+{
+"price": 710,
+"price_total": 710,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "EUR",
+"rate_plan": "Accommodation and Breakfast Rate without discount — Bed & Breakfast",
+"rate_category": "package",
+"refundable": true,
+"meal_plan": "breakfast",
+"tax_inclusive": true,
+"access_type": "public"
+}
+]
+},
+{
+"name": "Room 2",
+"max_occupancy": 2,
+"quantity": 14,
+"available": true,
+"rates": [
+{
+"price": 592.5,
+"price_total": 592.5,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "EUR",
+"rate_plan": "Book & Save - breakfast included — Bed & Breakfast",
+"rate_category": "package",
+"refundable": false,
+"meal_plan": "breakfast",
+"tax_inclusive": true,
+"access_type": "public"
+},
+{
+"price": 562.88,
+"price_total": 562.88,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "EUR",
+"rate_plan": "Book & Save - breakfast included — Bed & Breakfast (Member)",
+"rate_category": "member",
+"refundable": false,
+"meal_plan": "breakfast",
+"tax_inclusive": true,
+"access_type": "member"
+},
+{
+"price": 632,
+"price_total": 632,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "EUR",
+"rate_plan": "Flexible rate - breakfast included — Bed & Breakfast",
+"rate_category": "package",
+"refundable": true,
+"meal_plan": "breakfast",
+"tax_inclusive": true,
+"access_type": "public"
+},
+{
+"price": 600.4,
+"price_total": 600.4,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "EUR",
+"rate_plan": "Flexible rate - breakfast included — Bed & Breakfast (Member)",
+"rate_category": "member",
+"refundable": true,
+"meal_plan": "breakfast",
+"tax_inclusive": true,
+"access_type": "member"
+},
+{
+"price": 790,
+"price_total": 790,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "EUR",
+"rate_plan": "Accommodation and Breakfast Rate without discount — Bed & Breakfast",
+"rate_category": "package",
+"refundable": true,
+"meal_plan": "breakfast",
+"tax_inclusive": true,
+"access_type": "public"
+}
+]
+}
+]
+}

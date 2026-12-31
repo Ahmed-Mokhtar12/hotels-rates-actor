@@ -1,0 +1,172 @@
+{
+"source_url": "https://www.hotel.example/en/",
+"booking_url": "https://be.synxis.example/?hotel=1",
+"property_ref": "1",
+"check_in": "2027-03-10",
+"check_out": "2027-03-12",
+"nights": 2,
+"currency": "AED",
+"sold_out": false,
+"cheapest_rate": 761.25,
+"search_parameters": {
+"adults": 2
+},
+"rooms": [
+{
+"name": "Room 1",
+"max_occupancy": 3,
+"quantity": 85,
+"available": true,
+"rates": [
+{
+"price": 761.25,
+"price_total": 1895.06,
+"tax": 342.56,
+"fees": 30,
+"city_tax": 30,
+"currency": "AED",
+"rate_plan": "Best Available Rate — Room Only",
+"rate_category": "bar",
+"refundable": true,
+"meal_plan": "room_only",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 871.5,
+"price_total": 2165.18,
+"tax": 392.18,
+"fees": 30,
+"city_tax": 30,
+"currency": "AED",
+"rate_plan": "Best Available Rate — Breakfast Included",
+"rate_category": "package",
+"refundable": true,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 1060.5,
+"price_total": 2628.23,
+"tax": 477.23,
+"fees": 30,
+"city_tax": 30,
+"currency": "AED",
+"rate_plan": "Best Available Rate — Half board (choice of lunch or dinner)",
+"rate_category": "package",
+"refundable": true,
+"meal_plan": "half_board",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 609,
+"price_total": 1522.05,
+"tax": 274.05,
+"fees": 30,
+"city_tax": 30,
+"currency": "AED",
+"rate_plan": "Best Available Rate — Room Only (Example Loyalty Program)",
+"rate_category": "member",
+"refundable": true,
+"meal_plan": "room_only",
+"tax_inclusive": false,
+"access_type": "member"
+},
+{
+"price": 697.2,
+"price_total": 1738.14,
+"tax": 313.74,
+"fees": 30,
+"city_tax": 30,
+"currency": "AED",
+"rate_plan": "Best Available Rate — Breakfast Included (Example Loyalty Program)",
+"rate_category": "member",
+"refundable": true,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "member"
+}
+]
+},
+{
+"name": "Room 2",
+"max_occupancy": 3,
+"quantity": 83,
+"available": true,
+"rates": [
+{
+"price": 787.5,
+"price_total": 1959.38,
+"tax": 354.38,
+"fees": 30,
+"city_tax": 30,
+"currency": "AED",
+"rate_plan": "Best Available Rate — Room Only",
+"rate_category": "bar",
+"refundable": true,
+"meal_plan": "room_only",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 897.75,
+"price_total": 2229.49,
+"tax": 403.99,
+"fees": 30,
+"city_tax": 30,
+"currency": "AED",
+"rate_plan": "Best Available Rate — Breakfast Included",
+"rate_category": "package",
+"refundable": true,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 1086.75,
+"price_total": 2692.54,
+"tax": 489.04,
+"fees": 30,
+"city_tax": 30,
+"currency": "AED",
+"rate_plan": "Best Available Rate — Half board (choice of lunch or dinner)",
+"rate_category": "package",
+"refundable": true,
+"meal_plan": "half_board",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 630,
+"price_total": 1573.5,
+"tax": 283.5,
+"fees": 30,
+"city_tax": 30,
+"currency": "AED",
+"rate_plan": "Best Available Rate — Room Only (Example Loyalty Program)",
+"rate_category": "member",
+"refundable": true,
+"meal_plan": "room_only",
+"tax_inclusive": false,
+"access_type": "member"
+},
+{
+"price": 718.2,
+"price_total": 1789.59,
+"tax": 323.19,
+"fees": 30,
+"city_tax": 30,
+"currency": "AED",
+"rate_plan": "Best Available Rate — Breakfast Included (Example Loyalty Program)",
+"rate_category": "member",
+"refundable": true,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "member"
+}
+]
+}
+]
+}

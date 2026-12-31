@@ -36,7 +36,7 @@ export const CHAINS = [
     { id: 'oberoi', name: 'Oberoi', q: ['The Oberoi', 'Oberoi', 'Trident hotel'], re: /oberoi|trident (hotel|hyderabad|mumbai|bhubaneswar|agra|udaipur|cochin|chennai|gurgaon|jaipur)/i },
     { id: 'aman', name: 'Aman', q: ['Aman', 'Aman resort', 'Janu hotel'], re: /^aman|\baman (new york|tokyo|venice|kyoto|resort)|amangiri|amanpuri|janu /i },
     { id: 'peninsula', name: 'Peninsula Hotels', q: ['The Peninsula', 'Peninsula hotel'], re: /the peninsula|peninsula (london|paris|hong kong|tokyo|new york|beverly|chicago|shanghai|beijing|bangkok|manila|istanbul)/i },
-    { id: 'barcelo', name: 'Barceló', q: ['Barcelo', 'Occidental hotel', 'Royal Hideaway'], re: /barcel[oó]|occidental |royal hideaway|allegro /i },
+    { id: 'barcelo', name: 'Barceló', q: ['Barcelo', 'Occidental hotel', 'Royal Hideaway'], re: /barcel[oó](?!n)|occidental |royal hideaway|allegro /i },
     // Groups added on 28 Dec 2026. They come last: a name that fits one of the chains above stays there.
     { id: 'premierinn', name: "Premier Inn", q: ['Premier Inn'], re: /premier inn/i },
     { id: 'louvre', name: "Louvre Hotels (Golden Tulip, Campanile, Kyriad)", q: ['Golden Tulip', 'Royal Tulip', 'Tulip Inn', 'Campanile hotel', 'Kyriad', 'Premiere Classe hotel'], re: /golden tulip|royal tulip|\btulip inn|campanile|\bkyriad\b|premi[eè]re classe/i },

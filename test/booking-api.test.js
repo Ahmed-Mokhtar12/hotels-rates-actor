@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { bookingPolicy, stayEvent } from '../src/paid.js';
+
+const read = (n) => JSON.parse(readFileSync(new URL(`./fixtures/booking-api/${n}.json`, import.meta.url), 'utf8'));
+const stay = { checkIn: '2027-03-10', checkOut: '2027-03-12', nights: 2, adults: 2 };
+let calls = []; let reply = () => ({ status: 200, body: {} });
+const server = createServer((req, res) => { let b = ''; req.on('data', (d) => { b += d; }).on('end', () => { calls.push({ path: req.url, key: req.headers['x-api-key'], body: b ? JSON.parse(b) : null }); const r = reply(calls.length); res.writeHead(r.status, { 'content-type': 'application/json', ...r.headers }); res.end(JSON.stringify(r.body)); }); });
+await new Promise((r) => server.listen(0, '127.0.0.1', r)); server.unref();
+process.env.TEST_BOOKING_API = `http://127.0.0.1:${server.address().port}`;
+const { readAnswer, createBookingApi, askedCurrency } = await import('../src/booking-api.js');
+const low = (a) => Math.min(...a.rows.filter((r) => r.priceCondition === 'public').map((r) => r.priceTotalInclTax ?? r.priceBeforeTax));
+
+test('prices of the stay, with the tax meaning the hotel gives', async () => {
+    const taxed = await readAnswer(read('taxed'), stay); assert.equal(taxed.status, 'ok'); assert.equal(taxed.currency, 'GBP'); assert.equal(low(taxed), 1415); assert.equal(taxed.rows[0].priceBeforeTax, null);
+    const before = await readAnswer(read('before-tax'), stay); assert.equal(low(before), 1779.68); assert.ok(Math.abs(before.rows[0].priceBeforeTax - 1463.4) < 0.01); assert.ok(Math.abs(before.rows[0].taxesAndFees - 316.28) < 0.01);
+    assert.equal(low(await readAnswer(read('city-tax'), stay)), 543.8);
+});
+test('member prices and prices for residents only are never the price for everyone', async () => {
+    const m = await readAnswer(read('members'), stay); assert.ok(m.rows.some((r) => r.memberRate && r.priceTotalInclTax < low(m)));
+    const r = await readAnswer(read('residents'), stay); const closed = r.rows.filter((x) => x.priceCondition === 'condition_unknown');
+    assert.ok(closed.length && closed.every((x) => /resident|egyptian/i.test(x.ratePlan))); assert.ok(low(r) > Math.min(...closed.map((x) => x.priceTotalInclTax))); assert.equal(r.currency, 'USD');
+    const only = read('residents'); for (const room of only.rooms) room.rates = room.rates.filter((x) => /resident|egyptian/i.test(x.rate_plan));
+    assert.equal((await readAnswer(only, stay)).status, 'no_usable_rate');
+});
+test('a price with an unclear meaning is given only when the hotel\'s own price elsewhere proves it', async () => {
+    assert.equal((await readAnswer(read('flat'), stay)).status, 'unproven');
+    const a = await readAnswer(read('flat'), stay, { official: { total: 585, currency: 'EUR' } }); assert.equal(low(a), 532.5); assert.equal(a.rows[0].priceTotalInclTax, null); assert.equal(a.rows[0].priceBeforeTax > 0, true); // the city tax is not in it
+    for (const official of [null, { total: 882, currency: 'AED' }]) assert.equal((await readAnswer(read('wrong'), stay, { official })).status, 'unproven');
+    assert.equal((await readAnswer(read('taxed'), stay, { official: { total: 400, currency: 'GBP' } })).status, 'unproven');
+    assert.equal((await readAnswer(read('taxed'), stay, { official: { total: 1800, currency: 'USD' }, rate: async () => ({ rate: 1.27 }) })).status, 'ok');
+});
+test('answers for another stay, without rooms or with senseless figures give no price', async () => {
+    const g = read('taxed'); const change = async (f) => { const x = structuredClone(g); f(x); return (await readAnswer(x, stay)).status; };
+    assert.equal(await change((x) => { x.check_in = '2027-03-11'; }), 'other_stay'); assert.equal(await change((x) => { x.nights = 1; }), 'other_stay'); assert.equal(await change((x) => { x.search_parameters.adults = 1; }), 'other_stay');
+    assert.equal(await change((x) => { x.rooms = []; }), 'sold_out'); assert.equal(await change((x) => { x.sold_out = true; }), 'sold_out'); assert.equal((await readAnswer({ detail: 'x' }, stay)).status, 'unreadable');
+    const each = (f) => change((x) => { for (const room of x.rooms) { for (const r of room.rates) f(r, room); } });
+    for (const f of [(r) => { r.price = 0; }, (r) => { r.access_type = 'points_and_cash'; }, (r) => { r.rate_plan = 'Day use 9-17'; }, (r, room) => { room.max_occupancy = 1; }, (r) => { r.price_total = r.price * 9; }, (r) => { r.currency = ''; }, (r) => { r.tax_inclusive = null; r.price_total = null; }]) assert.equal(await each(f), 'no_usable_rate');
+});
+test('the client counts credits, hides its key, does not repeat a refusal and stops when the account is empty', async () => {
+    const seen = []; const api = (o) => createBookingApi('sk-secret', { retryMs: 5, onCredits: (n) => seen.push(n), ...o }); const ask = { url: 'https://hotel.example/', checkIn: '2027-03-10', nights: 2, adults: 2, childrenAges: [8], currency: 'KWD' };
+    calls = []; reply = (n) => (n === 1 ? { status: 429, body: { detail: 'rate limit' } } : { status: 200, headers: { 'x-credits-charged': '4', 'x-credits-remaining': '96' }, body: { ok: 1 } });
+    const a = api({ spent: 8 }); await a.rates(ask); assert.equal(calls.length, 2); assert.equal(a.credits, 12); assert.equal(a.left, 96); assert.deepEqual(seen, [12]); assert.equal(calls[1].body.currency, 'USD'); assert.deepEqual(calls[1].body.children_ages, [8]); assert.equal(a.reserved, 0);
+    calls = []; reply = () => ({ status: 503, body: { detail: 'key sk-secret: the hotel website could not complete this quote' } });
+    await assert.rejects(a.rates(ask), (e) => e.status === 503 && !e.message.includes('sk-secret')); assert.equal(calls.length, 1); assert.equal(a.dead, null);
+    reply = () => ({ status: 402, body: { detail: 'insufficient credits' } }); await assert.rejects(a.rates(ask)); assert.match(a.dead, /insufficient/); calls = []; await assert.rejects(a.rates(ask), (e) => e.skipped); assert.equal(calls.length, 0);
+    let now = 0; let most = 0; const slow = api({ atOnce: 2, guard: { run: async (f) => { most = Math.max(most, ++now); await new Promise((r) => setTimeout(r, 5)); now--; return f; } } }); await Promise.all(Array.from({ length: 6 }, () => slow.rates(ask))); assert.equal(most, 2); assert.equal(slow.reserved, 0);
+    assert.equal(askedCurrency('aed'), 'AED'); assert.equal(askedCurrency('BHD'), 'USD');
+});
+test('the published Actor uses the service only with a key and a sufficient price for it, our own only when told to', () => {
+    const p = (x) => bookingPolicy({ hasKey: true, owner: false, prices: { 'independent-stay': 0.012 }, paying: true, ...x });
+    assert.equal(p({}).on, true); assert.equal(p({ hasKey: false }).on, false); assert.equal(p({ prices: { 'hotel-stay': 0.004 } }).on, false); assert.equal(p({ prices: { 'independent-stay': 0.004 } }).on, false); assert.equal(p({ prices: null }).on, false); assert.equal(p({ wanted: false }).on, false); assert.equal(p({ paying: false }).cap, 12); assert.equal(p({ credits: 8 }).cap, 8);
+    const own = (x) => bookingPolicy({ hasKey: true, owner: true, prices: null, ...x }); assert.equal(own({}).on, false); assert.equal(own({ wanted: true }).cap, 20); assert.equal(own({ wanted: true, credits: 900 }).cap, 900);
+    assert.equal(stayEvent([{ rowType: 'rate', source: 'booking_api' }]), 'independent-stay');
+});

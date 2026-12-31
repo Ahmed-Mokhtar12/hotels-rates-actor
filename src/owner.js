@@ -1,6 +1,7 @@
 // Tools for the owner's private development Actor. The published Actor never runs them, whatever its input says.
 import { Actor, log } from 'apify';
 import { createDirectrate } from './directrate.js';
+import { createBookingApi } from './booking-api.js';
 
 const DEV_ACTOR = '4C0aS4mEYkCKIFHd3';
 // Outside the platform (tests, a developer's computer) there is no Actor id
@@ -14,7 +15,13 @@ export async function recordUsage(client, runCredits) {
 }
 
 // Input { chainApiUsageOnly: true }: record how many chain API credits are left, then end. The check is free.
+// Input { bookingApiAccountOnly: true }: the same for the booking service of independent hotels, also free
 export async function runOwnerTool(input) {
+    if (isOwnerActor() && process.env.SCRAPERCOMPANY_API_KEY && input.bookingApiAccountOnly) {
+        const account = await createBookingApi(process.env.SCRAPERCOMPANY_API_KEY, { log }).account();
+        await Actor.setValue('BOOKING_ACCOUNT', account); log.info(`booking service: ${account.available} credits left (plan ${account.plan}, bought ${account.topup ?? 0})`);
+        return true;
+    }
     if (!isOwnerActor() || !process.env.DIRECTRATE_API_KEY || !input.chainApiUsageOnly) return false;
     await recordUsage(createDirectrate(process.env.DIRECTRATE_API_KEY, { log }));
     return true;

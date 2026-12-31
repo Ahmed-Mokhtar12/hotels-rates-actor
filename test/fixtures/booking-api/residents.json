@@ -1,0 +1,172 @@
+{
+"source_url": "https://www.hotel.example/en/",
+"booking_url": "https://be.synxis.example/?hotel=1",
+"property_ref": "1",
+"check_in": "2027-03-10",
+"check_out": "2027-03-12",
+"nights": 2,
+"currency": "USD",
+"sold_out": false,
+"cheapest_rate": 80,
+"search_parameters": {
+"adults": 2
+},
+"rooms": [
+{
+"name": "Room 1",
+"max_occupancy": 3,
+"quantity": 4,
+"available": true,
+"rates": [
+{
+"price": 205,
+"price_total": 528.08,
+"tax": 118.08,
+"fees": null,
+"city_tax": null,
+"currency": "USD",
+"rate_plan": "Best available rate",
+"rate_category": "unknown",
+"refundable": null,
+"meal_plan": null,
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 231,
+"price_total": 595.06,
+"tax": 133.06,
+"fees": null,
+"city_tax": null,
+"currency": "USD",
+"rate_plan": "Best available rate",
+"rate_category": "package",
+"refundable": null,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 80,
+"price_total": 206.08,
+"tax": 46.08,
+"fees": null,
+"city_tax": null,
+"currency": "USD",
+"rate_plan": "Resident rate, valid for Egyptians and residents",
+"rate_category": "package",
+"refundable": null,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 174.25,
+"price_total": 448.86,
+"tax": 100.36,
+"fees": null,
+"city_tax": null,
+"currency": "USD",
+"rate_plan": "Best available rate",
+"rate_category": "advance_purchase",
+"refundable": false,
+"meal_plan": null,
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 194.25,
+"price_total": 500.39,
+"tax": 111.89,
+"fees": null,
+"city_tax": null,
+"currency": "USD",
+"rate_plan": "Best available rate",
+"rate_category": "package",
+"refundable": false,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+}
+]
+},
+{
+"name": "Room 2",
+"max_occupancy": 3,
+"quantity": 1,
+"available": true,
+"rates": [
+{
+"price": 185,
+"price_total": 476.56,
+"tax": 106.56,
+"fees": null,
+"city_tax": null,
+"currency": "USD",
+"rate_plan": "Best available rate",
+"rate_category": "unknown",
+"refundable": null,
+"meal_plan": null,
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 211,
+"price_total": 543.54,
+"tax": 121.54,
+"fees": null,
+"city_tax": null,
+"currency": "USD",
+"rate_plan": "Best available rate",
+"rate_category": "package",
+"refundable": null,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 168,
+"price_total": 432.76,
+"tax": 96.76,
+"fees": null,
+"city_tax": null,
+"currency": "USD",
+"rate_plan": "Resident rate, valid for Egyptians and residents",
+"rate_category": "package",
+"refundable": null,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 157.25,
+"price_total": 405.08,
+"tax": 90.58,
+"fees": null,
+"city_tax": null,
+"currency": "USD",
+"rate_plan": "Best available rate",
+"rate_category": "advance_purchase",
+"refundable": false,
+"meal_plan": null,
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 177.25,
+"price_total": 456.6,
+"tax": 102.1,
+"fees": null,
+"city_tax": null,
+"currency": "USD",
+"rate_plan": "Best available rate",
+"rate_category": "package",
+"refundable": false,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+}
+]
+}
+]
+}

@@ -15,7 +15,7 @@ function setup(input) {
 }
 function run(dir, fake = {}, env = {}) {
     return new Promise((resolve) => {
-        const p = spawn('node', ['--import', './test/fake/network.mjs', 'src/main.js'], { cwd: ROOT, env: { ...process.env, CRAWLEE_STORAGE_DIR: dir, APIFY_LOCAL_STORAGE_DIR: dir, CRAWLEE_PURGE_ON_START: '0', APIFY_PURGE_ON_START: '0', FAKE: JSON.stringify(fake), FAKE_LOG: path.join(dir, 'requests.log'), DIRECTRATE_API_KEY: 'dr-secret-key', RETRY_DELAY_MS: '20', ...env } });
+        const p = spawn('node', ['--import', './test/fake/network.mjs', 'src/main.js'], { cwd: ROOT, env: { ...process.env, CRAWLEE_STORAGE_DIR: dir, APIFY_LOCAL_STORAGE_DIR: dir, CRAWLEE_PURGE_ON_START: '0', APIFY_PURGE_ON_START: '0', FAKE: JSON.stringify(fake), FAKE_LOG: path.join(dir, 'requests.log'), DIRECTRATE_API_KEY: 'dr-secret-key', SCRAPERCOMPANY_API_KEY: 'sk-secret-key', RETRY_DELAY_MS: '20', ...env } });
         let log = ''; p.stdout.on('data', (d) => { log += d; }); p.stderr.on('data', (d) => { log += d; });
         const t0 = Date.now();
         p.on('close', (code, signal) => {
@@ -33,6 +33,17 @@ const T = { concurrency: true };
 
 test('whole runs', T, async (t) => {
     await Promise.all([
+        t.test('independent hotels: the booking service is asked last, once a hotel, within its limit', async () => {
+            const hotels = [0, 1, 2].map((i) => `google:ChTestHotel000${i}`); const fake = { names: ['Casa Barcelona', 'Casa Test Two', 'Casa Test Three'], website: 'https://www.casa.example/', bookingApi: 'sells' }; const ask = { chains: [], locations: [], hotels, useGooglePrices: false };
+            const on = await run(setup({ ...ask, useBookingApi: true }), fake); const asked = (r) => r.req.filter((x) => x.booking);
+            assert.equal(on.code, 0, on.log); assert.equal(asked(on).length, 3); assert.ok(asked(on).every((x) => /\?hotel=\d$/.test(x.booking))); assert.equal(on.sums.length, 3);
+            for (const s of on.sums) { assert.equal(s.status, 'priced'); assert.equal(s.lowestDirect, 112); assert.equal(s.lowestMember, 100.8); assert.equal(s.bookingApiStatus, 'ok'); assert.equal(s.chargedEvent, 'independent-stay'); }
+            assert.ok(on.rates.every((x) => x.source === 'booking_api')); assert.match(on.log, /12 credits used/); assert.doesNotMatch(JSON.stringify(on.rows) + on.log, /scrapercompany|sk-secret/i);
+            const off = await run(setup(ask), fake); assert.equal(asked(off).length, 0); assert.equal(off.rates.length, 0);
+            const few = await run(setup({ ...ask, useBookingApi: true, bookingApiMaxCredits: 4 }), fake); assert.equal(asked(few).length, 1); assert.equal(few.sums.filter((s) => s.bookingApiStatus === 'skipped').length, 2);
+            const no = await run(setup({ ...ask, useBookingApi: true }), { ...fake, bookingApi: 'refuses' }); assert.equal(asked(no).length, 3); assert.equal(no.rates.length, 0); assert.ok(no.sums.every((s) => s.bookingApiStatus === 'refused' && !s.charged && s.message)); assert.doesNotMatch(JSON.stringify(no.rows) + no.log, /sk-secret/);
+            const chain = await run(setup({ useBookingApi: true, useGooglePrices: false }), { bookingApi: 'sells' }); assert.equal(asked(chain).length, 0, 'never for a chain');
+        }),
         t.test('normal run: every hotel once, with a price', async () => {
             const r = await run(setup({}), {});
             assert.equal(r.code, 0, r.log); assert.equal(r.sums.length, 20); assert.equal(uniq(r), 20); assert.equal(r.rates.length, 20);

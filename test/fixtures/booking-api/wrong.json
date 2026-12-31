@@ -1,0 +1,172 @@
+{
+"source_url": "https://www.hotel.example/en/",
+"booking_url": "https://www.hotel.example/en",
+"property_ref": "1",
+"check_in": "2027-03-10",
+"check_out": "2027-03-12",
+"nights": 2,
+"currency": "AED",
+"sold_out": false,
+"cheapest_rate": 2295.96,
+"search_parameters": {
+"adults": 2
+},
+"rooms": [
+{
+"name": "Room 1",
+"max_occupancy": 3,
+"quantity": 55,
+"available": true,
+"rates": [
+{
+"price": 2295.96,
+"price_total": null,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "AED",
+"rate_plan": "Non-refundable — Room Only",
+"rate_category": "advance_purchase",
+"refundable": false,
+"meal_plan": "room_only",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 1721.97,
+"price_total": null,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "AED",
+"rate_plan": "Non-refundable — Room Only (Member)",
+"rate_category": "member",
+"refundable": false,
+"meal_plan": "room_only",
+"tax_inclusive": false,
+"access_type": "member"
+},
+{
+"price": 2551.07,
+"price_total": null,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "AED",
+"rate_plan": "Non-refundable — Bed & Breakfast",
+"rate_category": "package",
+"refundable": false,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 1913.3,
+"price_total": null,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "AED",
+"rate_plan": "Non-refundable — Bed & Breakfast (Member)",
+"rate_category": "member",
+"refundable": false,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "member"
+},
+{
+"price": 2551.07,
+"price_total": null,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "AED",
+"rate_plan": "Flexible Rate — Room Only",
+"rate_category": "bar",
+"refundable": null,
+"meal_plan": "room_only",
+"tax_inclusive": false,
+"access_type": "public"
+}
+]
+},
+{
+"name": "Room 2",
+"max_occupancy": 3,
+"quantity": 57,
+"available": true,
+"rates": [
+{
+"price": 2410.76,
+"price_total": null,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "AED",
+"rate_plan": "Non-refundable — Room Only",
+"rate_category": "advance_purchase",
+"refundable": false,
+"meal_plan": "room_only",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 1808.07,
+"price_total": null,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "AED",
+"rate_plan": "Non-refundable — Room Only (Member)",
+"rate_category": "member",
+"refundable": false,
+"meal_plan": "room_only",
+"tax_inclusive": false,
+"access_type": "member"
+},
+{
+"price": 2665.87,
+"price_total": null,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "AED",
+"rate_plan": "Non-refundable — Bed & Breakfast",
+"rate_category": "package",
+"refundable": false,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 1999.4,
+"price_total": null,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "AED",
+"rate_plan": "Non-refundable — Bed & Breakfast (Member)",
+"rate_category": "member",
+"refundable": false,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "member"
+},
+{
+"price": 2678.62,
+"price_total": null,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "AED",
+"rate_plan": "Flexible Rate — Room Only",
+"rate_category": "bar",
+"refundable": null,
+"meal_plan": "room_only",
+"tax_inclusive": false,
+"access_type": "public"
+}
+]
+}
+]
+}

@@ -157,7 +157,7 @@ export const CHAIN_DOMAINS = {
     fourseasons: /^fourseasons\.com$/, wyndham: /wyndham|ramada|daysinn|super8/, radisson: /radisson|parkinn|artotel/, minor: /anantara|avani|nh-hotels|nhcollection|tivoli|minorhotels|oakshotels/, kempinski: /^kempinski\.com$/, shangrila: /shangri-?la/,
     millennium: /millenniumhotels|msocial/, mandarin: /mandarinoriental/, rosewood: /rosewoodhotels|khoshotels/, emaar: /addresshotels|vidahotels|rovehotels|armanihotel|emaar/, melia: /melia/, bestwestern: /bestwestern|worldhotels/, choice: /choicehotels|woodspring/,
     ihcl: /^tajhotels\.com$|^taj51buckinghamgate|^stjamescourthotel|ihcl|seleqtions|vivanta|gingerhotels/, kerzner: /^atlantis\.com$|oneandonlyresorts|sirohotels|kerzner/, langham: /langhamhotels|cordishotels/, dusit: /^dusit\.com$/, oberoi: /oberoihotels|tridenthotels/, aman: /^aman\.com$|janu\.com$/,
-    peninsula: /^peninsula\.com$/, barcelo: /barcelo/,
+    peninsula: /^peninsula\.com$/, barcelo: /barcelo(?!n)/,
     premierinn: /premierinn/,
     louvre: /goldentulip|louvrehotels|campanile|kyriad|premiereclasse|tulipinn/,
     ascott: /discoverasr|the-ascott|citadines/,
@@ -191,7 +191,7 @@ export const CHAIN_DOMAINS = {
     apa: /apahotel/,
 };
 // Full brand names that independents do not use. Franchise hotels with their own website are recognised by these.
-const STRONG = /^(clayton|maldron) hotel|^(golden tulip|tulip inn) |^(braira|boudl) |^nobu hotel |marriott|ritz-?carlton|\bst\.? regis|sheraton|westin|(luxury|autograph) collection|tribute portfolio|hilton|waldorf astoria|by ihg|intercontinental|crowne plaza|holiday inn|hotel indigo|kimpton|staybridge|vignette collection|hyatt|sofitel|novotel|\bibis\b|mercure|pullman|swiss[oô]tel|m[oö]venpick|mgallery|wyndham|\bramada\b|days inn|super 8|howard johnson|radisson|park inn|best western|worldhotels (distinctive|luxury|elite|crafted)|by rotana|four seasons|kempinski|shangri-?la|mandarin oriental|a taj hotel|meli[aá]|barcel[oó]|anantara|jumeirah (al|beach|emirates|creekside|gulf|at|messilah|muscat|port|carlton|mina|zabeel|burj)|premier inn|golden tulip|campanile|citymax|motel one|travelodge|scandic|iberostar|steigenberger|extended stay america|\bmotel 6\b|red roof|toyoko inn/i;
+const STRONG = /^(clayton|maldron) hotel|^(golden tulip|tulip inn) |^(braira|boudl) |^nobu hotel |marriott|ritz-?carlton|\bst\.? regis|sheraton|westin|(luxury|autograph) collection|tribute portfolio|hilton|waldorf astoria|by ihg|intercontinental|crowne plaza|holiday inn|hotel indigo|kimpton|staybridge|vignette collection|hyatt|sofitel|novotel|\bibis\b|mercure|pullman|swiss[oô]tel|m[oö]venpick|mgallery|wyndham|\bramada\b|days inn|super 8|howard johnson|radisson|park inn|best western|worldhotels (distinctive|luxury|elite|crafted)|by rotana|four seasons|kempinski|shangri-?la|mandarin oriental|a taj hotel|meli[aá]|barcel[oó](?!n)|anantara|jumeirah (al|beach|emirates|creekside|gulf|at|messilah|muscat|port|carlton|mina|zabeel|burj)|premier inn|golden tulip|campanile|citymax|motel one|travelodge|scandic|iberostar|steigenberger|extended stay america|\bmotel 6\b|red roof|toyoko inn/i;
 const NOT_NOW = /\b(formerly|former|ex-|previously|sales|office|headquarters|corporate|cruise|cruiser|nile ship|dahabiya)\b|^[^,]*hotels? (&|and) resorts$/i; // "Crockfords, LXR Hotels & Resorts" is a hotel, "Wyndham Hotels & Resorts" is a company
 export const siteHost = siteKey;
 

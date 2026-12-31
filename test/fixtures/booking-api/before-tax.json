@@ -1,0 +1,172 @@
+{
+"source_url": "https://www.hotel.example/en/",
+"booking_url": "https://be.synxis.example/?hotel=1",
+"property_ref": "1",
+"check_in": "2027-03-10",
+"check_out": "2027-03-12",
+"nights": 2,
+"currency": "SAR",
+"sold_out": false,
+"cheapest_rate": 731.7,
+"search_parameters": {
+"adults": 2
+},
+"rooms": [
+{
+"name": "Room 1",
+"max_occupancy": 2,
+"quantity": 23,
+"available": true,
+"rates": [
+{
+"price": 731.7,
+"price_total": 1779.68,
+"tax": 316.28,
+"fees": null,
+"city_tax": null,
+"currency": "SAR",
+"rate_plan": "Example Advance Purchase Rate",
+"rate_category": "package",
+"refundable": false,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 813,
+"price_total": 1977.42,
+"tax": 351.42,
+"fees": null,
+"city_tax": null,
+"currency": "SAR",
+"rate_plan": "Best Available Bed and Breakfast Rate",
+"rate_category": "package",
+"refundable": true,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 953,
+"price_total": 2257.42,
+"tax": 351.42,
+"fees": null,
+"city_tax": null,
+"currency": "SAR",
+"rate_plan": "Gourmet by Example",
+"rate_category": "package",
+"refundable": true,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 1215,
+"price_total": 2781.42,
+"tax": 351.42,
+"fees": null,
+"city_tax": null,
+"currency": "SAR",
+"rate_plan": "Honeymoon by Example",
+"rate_category": "package",
+"refundable": true,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 1813,
+"price_total": 3977.42,
+"tax": 351.42,
+"fees": null,
+"city_tax": null,
+"currency": "SAR",
+"rate_plan": "Golf by Example",
+"rate_category": "package",
+"refundable": true,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+}
+]
+},
+{
+"name": "Room 2",
+"max_occupancy": 2,
+"quantity": 15,
+"available": true,
+"rates": [
+{
+"price": 731.7,
+"price_total": 1779.68,
+"tax": 316.28,
+"fees": null,
+"city_tax": null,
+"currency": "SAR",
+"rate_plan": "Example Advance Purchase Rate",
+"rate_category": "package",
+"refundable": false,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 813,
+"price_total": 1977.42,
+"tax": 351.42,
+"fees": null,
+"city_tax": null,
+"currency": "SAR",
+"rate_plan": "Best Available Bed and Breakfast Rate",
+"rate_category": "package",
+"refundable": true,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 953,
+"price_total": 2257.42,
+"tax": 351.42,
+"fees": null,
+"city_tax": null,
+"currency": "SAR",
+"rate_plan": "Gourmet by Example",
+"rate_category": "package",
+"refundable": true,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 1215,
+"price_total": 2781.42,
+"tax": 351.42,
+"fees": null,
+"city_tax": null,
+"currency": "SAR",
+"rate_plan": "Honeymoon by Example",
+"rate_category": "package",
+"refundable": true,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+},
+{
+"price": 1813,
+"price_total": 3977.42,
+"tax": 351.42,
+"fees": null,
+"city_tax": null,
+"currency": "SAR",
+"rate_plan": "Golf by Example",
+"rate_category": "package",
+"refundable": true,
+"meal_plan": "breakfast",
+"tax_inclusive": false,
+"access_type": "public"
+}
+]
+}
+]
+}

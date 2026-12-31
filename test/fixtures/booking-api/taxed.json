@@ -1,0 +1,144 @@
+{
+"source_url": "https://www.hotel.example/en/",
+"booking_url": "https://be.synxis.example/?hotel=1",
+"property_ref": "1",
+"check_in": "2027-03-10",
+"check_out": "2027-03-12",
+"nights": 2,
+"currency": "GBP",
+"sold_out": false,
+"cheapest_rate": 707.5,
+"search_parameters": {
+"adults": 2
+},
+"rooms": [
+{
+"name": "Room 1",
+"max_occupancy": 2,
+"quantity": 16,
+"available": true,
+"rates": [
+{
+"price": 830,
+"price_total": 1660,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "GBP",
+"rate_plan": "The Example Rate",
+"rate_category": "unknown",
+"refundable": true,
+"meal_plan": null,
+"tax_inclusive": true,
+"access_type": "public"
+},
+{
+"price": 884,
+"price_total": 1768,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "GBP",
+"rate_plan": "The Example Rate with breakfast",
+"rate_category": "package",
+"refundable": true,
+"meal_plan": "breakfast",
+"tax_inclusive": true,
+"access_type": "public"
+},
+{
+"price": 1124,
+"price_total": 2248,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "GBP",
+"rate_plan": "Example Dine and Stay",
+"rate_category": "unknown",
+"refundable": true,
+"meal_plan": null,
+"tax_inclusive": true,
+"access_type": "public"
+},
+{
+"price": 707.5,
+"price_total": 1415,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "GBP",
+"rate_plan": "Advance Purchase Rate",
+"rate_category": "advance_purchase",
+"refundable": false,
+"meal_plan": null,
+"tax_inclusive": true,
+"access_type": "public"
+}
+]
+},
+{
+"name": "Room 2",
+"max_occupancy": 3,
+"quantity": 5,
+"available": true,
+"rates": [
+{
+"price": 1282.5,
+"price_total": 2565,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "GBP",
+"rate_plan": "The Example Rate",
+"rate_category": "unknown",
+"refundable": true,
+"meal_plan": null,
+"tax_inclusive": true,
+"access_type": "public"
+},
+{
+"price": 1336.5,
+"price_total": 2673,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "GBP",
+"rate_plan": "The Example Rate with breakfast",
+"rate_category": "package",
+"refundable": true,
+"meal_plan": "breakfast",
+"tax_inclusive": true,
+"access_type": "public"
+},
+{
+"price": 1576.5,
+"price_total": 3153,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "GBP",
+"rate_plan": "Example Dine and Stay",
+"rate_category": "unknown",
+"refundable": true,
+"meal_plan": null,
+"tax_inclusive": true,
+"access_type": "public"
+},
+{
+"price": 1147.5,
+"price_total": 2295,
+"tax": null,
+"fees": null,
+"city_tax": null,
+"currency": "GBP",
+"rate_plan": "Advance Purchase Rate",
+"rate_category": "advance_purchase",
+"refundable": false,
+"meal_plan": null,
+"tax_inclusive": true,
+"access_type": "public"
+}
+]
+}
+]
+}
