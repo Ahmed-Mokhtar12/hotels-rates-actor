@@ -1,6 +1,6 @@
 # Rate suppliers for Accor and independent hotels
-30 Dec 2026. Source: the suppliers' own public pages. No supplier API was called, nothing paid.
-Coverage and price accuracy are therefore the suppliers' claims, not our measurements.
+30 Dec 2026. Source: the suppliers' own public pages. Nothing paid.
+Coverage and price accuracy are the suppliers' claims, except the ScraperCompany test of 31 Dec below.
 
 Decision, 30 Dec: the owner dropped StayAPI as too expensive. Only VistaLink stays open; its letter was sent on 30 Dec with the owner's OK, waiting for the answer. ScraperCompany found the same evening as a second candidate for independents.
 
@@ -44,8 +44,35 @@ Read from public pages only. No account, no key, nothing sent.
 | Free trial | $5 a month | 50 credits (about 12 stays), 500 more with a card | Gone |
 
 - Bluedoor: closed, drop it.
-- ScraperCompany: second candidate for independents, cheaper than VistaLink. It does not replace VistaLink for Accor. Real coverage unknown until tested; its terms do not forbid testing.
+- ScraperCompany: second candidate for independents, cheaper than VistaLink. It does not replace VistaLink for Accor. Tested on 31 Dec, see below.
 - HotelPricesAPI: $0.08 to $0.20 per 1,000, but its prices look like booking sites' prices, not the hotel's own. Does not fit.
+
+## ScraperCompany test, 31 Dec 2026
+17 of the independent hotels we could not read, stay 10 to 12 March 2027, 2 adults, on the free credits. Not a random sample: chosen for a mix of cities and booking systems, so read the share as a rough guide.
+
+- Coverage: 12 of 17 gave an answer, 11 of them usable (65%). First list of 12: 7. Gulf: 3 of 6. Our reader: 0 of these 17, and 10% of all 146 independents.
+- Read: SynXis, D-EDGE, Mirai, Simple Booking and others. Not read: Arabian Courtyard, Majestic City Retreat, Sura Hagia Sophia, Riva Surya, Arthouse (no answer in 90 seconds).
+
+| Hotel | Supplier, cheapest public, stay | Checked against | Result |
+|---|---|---|---|
+| Al Mashreq, Riyadh | SAR 1,779.68 with tax | booking page: 890 x 2 (Google showed 1,977) | Equal; better than Google |
+| Hotel Artemide, Rome | EUR 599.45 with tax | booking page: 599.45 | Equal |
+| The Ludlow, New York | USD 449 a night before tax | booking page: 449 | Equal |
+| Triumph Plaza, Cairo | USD 80 a night before tax | booking page: 160 for 2 nights | Equal, but the rate is for Egyptians and residents only and is marked "public"; came in USD although EGP was asked |
+| The Goring, London | GBP 1,415 | Google official: 1,411 | Equal |
+| Lisboa Pessoa, Lisbon | EUR 401 | Google official: 401 | Equal (needed the booking link, not the home page) |
+| Gevora, Dubai | AED 1,895; member 1,522 | Google official: 1,895; member 1,522 | Equal, both |
+| Hotel Jazz, Barcelona | EUR 356.61 | Google official: 357 | Equal |
+| Hotel Fabric, Paris | EUR 543.80 | Google official: 544 | Equal |
+| Ohla Barcelona | EUR 532.50 | Google official: 585 | Stay total without city tax, and given as the price of one night: needs a correction from us |
+| Al Khoory Atrium, Dubai | AED 2,295.96; member 0 | Google official: 882 | Wrong; it was not charged |
+| Grand Excelsior Deira, Dubai | AED 1,230 | nothing to compare with | Not checked |
+
+- So of 11 prices checked, 9 equal within 1% (one of them a residents-only rate marked public), 1 needs a correction, 1 wrong. Ohla and Al Khoory are the same booking system (bookcore.backhotelengine.com); its pages refused our browser (403), so they were not opened again. Leave that system out or test it apart.
+- Credits: 48 of 50 used for 11 charged answers. The hotel that did not answer within our 90 seconds was charged 4 credits although the site says failed calls are free: ask them, and wait longer than 90 seconds.
+- Before use: reject a price of 0, detect "residents only" rates by name, check currency, check price against total.
+- Still open: they sell the same kind of Actor and their terms (8) forbid a competing API service without written permission; they do not say how they get past sites that refuse automated reading (SynXis, D-EDGE and Mirai refused us). Both need a written answer before any use in the paid Actor.
+- Data: /mnt/project-files/licensed-supplier/scrapercompany-test/ (results.json, google-reference.json).
 
 ## Checked and not chosen
 - Aggregate Intelligence: brand sites included, sold to travel technology firms; price and terms by quote only. Backup.
