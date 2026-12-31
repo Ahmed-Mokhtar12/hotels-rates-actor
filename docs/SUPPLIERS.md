@@ -2,7 +2,7 @@
 30 Dec 2026. Source: the suppliers' own public pages. Nothing paid.
 Coverage and price accuracy are the suppliers' claims, except the ScraperCompany test of 31 Dec below.
 
-Decision, 30 Dec: the owner dropped StayAPI as too expensive. Only VistaLink stays open; its letter was sent on 30 Dec with the owner's OK, waiting for the answer. ScraperCompany found the same evening as a second candidate for independents.
+Decision, 31 Dec: the owner chose ScraperCompany for the hotels we cannot read; it is in use on the dev version only. StayAPI dropped by the owner on 30 Dec (too expensive). VistaLink: letter sent on 30 Dec, no answer yet; now only a backup.
 
 ## Result
 | | 1. VistaLink (London) | 2. StayAPI (Singapore) |
@@ -71,8 +71,28 @@ Read from public pages only. No account, no key, nothing sent.
 - So of 11 prices checked, 9 equal within 1% (one of them a residents-only rate marked public), 1 needs a correction, 1 wrong. Ohla and Al Khoory are the same booking system (bookcore.backhotelengine.com); its pages refused our browser (403), so they were not opened again. Leave that system out or test it apart.
 - Credits: 48 of 50 used for 11 charged answers. The hotel that did not answer within our 90 seconds was charged 4 credits although the site says failed calls are free: ask them, and wait longer than 90 seconds.
 - Before use: reject a price of 0, detect "residents only" rates by name, check currency, check price against total.
-- Still open: they sell the same kind of Actor and their terms (8) forbid a competing API service without written permission; they do not say how they get past sites that refuse automated reading (SynXis, D-EDGE and Mirai refused us). Both need a written answer before any use in the paid Actor. Asked in writing on 31 Dec; answered the same evening: permission given for this one Actor, with conditions, not accepted yet. On bot protection they gave no direct answer. Conditions are kept outside this repository.
+- Still open: they sell the same kind of Actor and their terms (8) forbid a competing API service without written permission; they do not say how they get past sites that refuse automated reading (SynXis, D-EDGE and Mirai refused us). Both need a written answer before any use in the paid Actor. Asked in writing on 31 Dec; answered the same evening: permission given for this one Actor, with conditions, accepted the same evening. On bot protection they gave no direct answer. Conditions are kept outside this repository.
 - Data: /mnt/project-files/licensed-supplier/scrapercompany-test/ (results.json, google-reference.json).
+
+## ScraperCompany on the dev version, 31 Dec 2026 evening
+Built into the dev Actor (branch claude/project-thread-rilcel, build 0.1.147, tag `supplier-test`), asked last: only when our own readers have no price. Nothing published.
+
+### Independent hotels, the full list of 146, stay 10 to 12 March 2027
+- With a price: 79 of 146 (54%), before 14 (10%). 66 through the service, 13 read by ourselves. In the first run 68; 11 more after a second try with the hotel's booking link and better reading of the answers.
+- First run, 40 service prices with the hotel's own price on Google beside them: 33 equal within 1.5%, 1 within 5%, 5 lower (a real cheaper prepaid rate or a price before tax), 1 much higher (Triumph Plaza: Google shows the residents-only rate, ours is the lowest for everyone). 15 had nothing to compare with.
+- The 11 added later: 5 equal, 2 within 5%, 4 before tax and so lower.
+- Not priced, 67: booking system not supported or no rates 26, refused 4, name not identified or two hotels with it 13, closed 4, no website on Google 5, about 9 belong to chains, the rest sold out or not proven.
+
+### Accor (their answer of 31 Dec 21:33: supported, same price)
+- Two dates (10 March 2 nights, 18 May 3 nights), Gulf, Cairo, Paris, London, New York, Miami, Singapore: 41 of 48 hotels asked for came back with a price.
+- 31 of 32 comparable prices equal the hotel's own price on Google within 1.5%, once the tax the site itself adds is counted. The other one had only a member price.
+- Public Accor prices often come before tax and are labelled so; member prices have the tax.
+- Not read: SLS, Delano, Mondrian (own booking sites), some Adagio and Movenpick where the tax is not stated and there is nothing to check against.
+
+### What was learned
+- On the same evening the service stopped naming the booking page in its answers, and one price (Riva Surya) came out twice too high in our test. Fixed: without a total for the stay, a price is given only when the hotel's own price elsewhere proves whether it is for a night or the stay.
+- "No render worker available" is a busy service, not a refusal: we wait and ask again, up to 3 times.
+- 588 credits used in all, 11,912 left. Most hotels 4 credits.
 
 ## Checked and not chosen
 - Aggregate Intelligence: brand sites included, sold to travel technology firms; price and terms by quote only. Backup.

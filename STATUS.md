@@ -1,6 +1,14 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2026-12-31
 
+## 31 Dec, evening — booking service for independents and Accor (dev build 0.1.147, tag `supplier-test`, NOT published)
+- New `src/booking-api.js`: asked last, once per hotel and date, only when no own reader has a price. Own event `independent-stay`; without a price for that event the public Actor never calls it. Owner inputs, dev Actor only: `useBookingApi`, `bookingApiMaxCredits` (default 20), `bookingApiAccountOnly`.
+- Independents: 79 of 146 priced (54%), before 14 (10%). Accor: 41 of 48 asked for; 31 of 32 comparable prices equal the hotel's own. Details: docs/SUPPLIERS.md.
+- Fixed on the way: hotels with "Barcelona" in the name were taken for Barceló (`src/chains.js`, `src/match.js`). The release candidate has the same fault.
+- Tests: 175 of 176; `test/share.test.js` "no storage" fails only under load and passes alone.
+- Dev code put back as it was, `latest` still 0.1.139.
+- Next: the owner's decision on price and publishing. Whole Accor chains by city (chain mode) are not asked yet, only hotels given by name or address.
+
 ## 31 Dec — ScraperCompany test (free credits, dev only)
 - 17 independent hotels we cannot read: 11 usable answers (Gulf 3 of 6). Of 11 prices checked, 9 equal to the hotel's own price, 1 needs a correction, 1 wrong. Table: docs/SUPPLIERS.md.
 - Nothing built into the Actor. Dev code put back as it was: `latest` is still 0.1.139; the test build is 0.1.140 with the tag `supplier-test`.

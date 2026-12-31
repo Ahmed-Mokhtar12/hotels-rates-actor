@@ -70,5 +70,6 @@ test("Accor hotels: Google's address becomes the hotel's page on Accor's website
     const page = 'https://all.accor.com/hotel/B197/index.en.shtml';
     for (const u of ['http://sofitel.accor.com/hotels/B197?merchantid=seo-maps', 'https://all.accor.com/hotel/b197/index.ar.shtml', 'https://all.accor.com/lien_externe.svlt?goto=fiche_hotel&code_hotel=B197&merchantid=x', 'https://www.novotel.com/gb/hotel-B197/index.shtml'.replace('hotel-B197', 'hotel/B197')]) assert.equal(accorPage(u), page);
     assert.equal(accorPage('https://www.raffles.com/doha/?goto=fiche_hotel&code_hotel=B662&merchantid=seo'), 'https://all.accor.com/hotel/B662/index.en.shtml'); assert.equal(accorPage('https://www.adagio-city.com/b0i5?utm_source=x'), 'https://all.accor.com/hotel/B0I5/index.en.shtml');
+    assert.equal(accorPage('https://movenpick.accor.com/en/middle-east/qatar/doha/hotel-doha.html?merchantid=seo-maps-QA-B4N3&sourceid=aw-cen'), 'https://all.accor.com/hotel/B4N3/index.en.shtml');
     for (const u of ['https://www.fairmont.com/en/hotels/doha/fairmont-doha.html', 'https://all.accor.com/', 'https://thehoxton.com/london/shoreditch/', 'https://example.com/hotel/B197/', null]) assert.equal(accorPage(u), null);
 });
