@@ -71,7 +71,7 @@ Read from public pages only. No account, no key, nothing sent.
 - So of 11 prices checked, 9 equal within 1% (one of them a residents-only rate marked public), 1 needs a correction, 1 wrong. Ohla and Al Khoory are the same booking system (bookcore.backhotelengine.com); its pages refused our browser (403), so they were not opened again. Leave that system out or test it apart.
 - Credits: 48 of 50 used for 11 charged answers. The hotel that did not answer within our 90 seconds was charged 4 credits although the site says failed calls are free: ask them, and wait longer than 90 seconds.
 - Before use: reject a price of 0, detect "residents only" rates by name, check currency, check price against total.
-- Still open: they sell the same kind of Actor and their terms (8) forbid a competing API service without written permission; they do not say how they get past sites that refuse automated reading (SynXis, D-EDGE and Mirai refused us). Both need a written answer before any use in the paid Actor.
+- Still open: they sell the same kind of Actor and their terms (8) forbid a competing API service without written permission; they do not say how they get past sites that refuse automated reading (SynXis, D-EDGE and Mirai refused us). Both need a written answer before any use in the paid Actor. Letter with these questions sent to sales@scrapercompany.com on 31 Dec with the owner's OK; waiting for the answer.
 - Data: /mnt/project-files/licensed-supplier/scrapercompany-test/ (results.json, google-reference.json).
 
 ## Checked and not chosen

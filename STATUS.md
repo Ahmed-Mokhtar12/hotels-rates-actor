@@ -4,7 +4,7 @@ Updated: 2026-12-30
 ## 31 Dec — ScraperCompany test (free credits, dev only)
 - 17 independent hotels we cannot read: 11 usable answers (Gulf 3 of 6). Of 11 prices checked, 9 equal to the hotel's own price, 1 needs a correction, 1 wrong. Table: docs/SUPPLIERS.md.
 - Nothing built into the Actor. Dev code put back as it was: `latest` is still 0.1.139; the test build is 0.1.140 with the tag `supplier-test`.
-- Next: their written permission and how they collect prices (owner sees the letter first). VistaLink: no answer yet.
+- Next: their written permission and how they collect prices (letter sent 31 Dec with the owner's OK, waiting). VistaLink: no answer yet.
 
 ## 30 Dec — suppliers for Accor and independent hotels (research, nothing bought)
 - Best two: VistaLink (Accor and independents, live $20 per 1,000, needs a written agreement) and StayAPI (Accor, Radisson, Wyndham, from $149 a month). Details: docs/SUPPLIERS.md.
