@@ -4,6 +4,7 @@ import { Actor, log } from 'apify';
 import { ProxyAgent } from 'undici';
 import { detectFromHtml, bookLinks } from './signatures.js';
 import { replayOne } from './replay.js';
+import { brand } from './brand.js';
 import { googleUrl, parseGooglePage, entityKeys, entityPricesUrl } from './google.js';
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -214,8 +215,15 @@ log.info(`mode=${mode} items=${list.length} proxy=${!!proxy}`);
 if (mode === 'detect') await pool(list, detect);
 else if (mode === 'discover') await discover(list);
 else if (mode === 'render') await render(list);
+else if (mode === 'brand') await brand(input.items || [], { concurrency, waitMs: input.waitMs });
 else if (mode === 'chains') await chains(input.queries || []);
 else if (mode === 'replay') await replay(input.targets || []);
+else if (mode === 'post') { // one plain data request per address, nothing borrowed from a browser visit; a refusal is not tried again
+    for (const it of input.items || []) {
+        const res = await fetch(it.url, { method: 'POST', body: JSON.stringify(it.body), signal: AbortSignal.timeout(30000), headers: { 'content-type': 'application/json', accept: 'application/json' } }).catch((e) => ({ status: 0, text: async () => String(e.message) }));
+        const text = await res.text(); log.info(`${res.status} ${it.url} ${text.length}`); await kv.setValue(keyOf(it.url), `${res.status}\n${text}`, { contentType: 'text/plain' });
+    }
+}
 else if (mode === 'fetch') { for (const u of list) { const r = await get(u, { timeoutMs: 60000 }); log.info(`${r.status} ${u} ${r.text.length}`); await kv.setValue(keyOf(u), `${r.status} ${r.finalUrl}\n${r.text}`, { contentType: 'text/plain' }); } }
 else if (mode === 'google') { for (const q of list) { await google(q); await new Promise((r) => setTimeout(r, 3000)); } }
 await Actor.exit();

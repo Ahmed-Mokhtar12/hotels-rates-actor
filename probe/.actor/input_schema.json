@@ -12,7 +12,10 @@
         "render",
         "discover",
         "replay",
-        "google"
+        "google",
+        "chains",
+        "fetch", "post",
+        "brand"
       ],
       "default": "detect",
       "description": "Mode"
@@ -52,6 +55,12 @@
       "type": "array",
       "editor": "json",
       "description": "[{ci, co, adults, children:[ages]}]"
+    },
+    "items": {
+      "title": "Brand pages",
+      "type": "array",
+      "editor": "json",
+      "description": "brand mode: [{id, hotel, url, resolve}]"
     }
   },
   "required": [

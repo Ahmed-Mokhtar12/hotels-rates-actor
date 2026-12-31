@@ -1,5 +1,23 @@
 # Changelog
 
+## Next: prices from hotel websites (not published yet)
+- **Saved tasks and schedules give other results from this version on.** Without `useGooglePrices: true` there is no Google price and no gap; hotels of the six chains below cost $8 or $15 instead of $4 per 1,000, and `useChainApi: false` leaves them out.
+- The price now comes from the hotel's own website, not from Google. Google's prices, the booking sites and the parity gap are an option: `useGooglePrices`. **If you use the gap, turn it on in your saved input.**
+- Marriott, Hilton, Hyatt, IHG, Choice and Premier Inn come through a paid price service: $8 per 1,000 hotel-stays for 4 or more hotels of one chain on the same date, $15 for fewer, off with `useChainApi: false`. Marriott's public rate beside the member rate: `chainPublicRate`, $18.
+- `chargedEvent` says which price a hotel-stay was charged at.
+- Read directly: Four Seasons, Mandarin Oriental, Rosewood, Aman, Langham, Steigenberger, IntercityHotel, Best Western, Travelodge (UK), Rove, FIVE, and hotels on WebHotelier and iHotelier.
+- `priceFor` says who can book the price: everyone, or members of the group's free programme.
+
+## 0.1.29, 30 December 2026
+- New input page: hotel URLs first, then the dates with a calendar. Everything else is optional, in sections below. Field names did not change, so saved tasks, schedules and API calls keep working.
+- Check-out date (`checkOut`) or number of nights, right below the check-in date, and a choice (`stayMode`): a price for each night, for example the next 7 nights, or one price for the whole stay. Without the new fields everything works as before.
+- An address whose hotel code belongs to another hotel than the name in it gives a free row that says so, never a price.
+- More addresses are understood: Four Seasons, Premier Inn, Accor and page titles such as "Claridge's: Luxury Hotel".
+- A name Google does not answer ("JW Marriott Hotel Riyadh") is asked once more without the word "hotel".
+
+## 0.1.28, 30 December 2026
+- Correct names that were refused are accepted, for example "The Bowery Hotel, New York" and "Hotel de Russie, Rome". Long lists need far less memory.
+
 ## 0.1.27, 29 December 2026
 - FIVE and Central Hotels: every hotel of the group is found, not only those on Google's first list.
 

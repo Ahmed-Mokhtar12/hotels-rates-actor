@@ -1,5 +1,5 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
-Updated: 2026-12-30
+Updated: 2026-12-31
 
 ## 31 Dec — ScraperCompany test (free credits, dev only)
 - 17 independent hotels we cannot read: 11 usable answers (Gulf 3 of 6). Of 11 prices checked, 9 equal to the hotel's own price, 1 needs a correction, 1 wrong. Table: docs/SUPPLIERS.md.
@@ -10,6 +10,255 @@ Updated: 2026-12-30
 - Best two: VistaLink (Accor and independents, live $20 per 1,000, needs a written agreement) and StayAPI (Accor, Radisson, Wyndham, from $149 a month). Details: docs/SUPPLIERS.md.
 - Coverage and accuracy are the suppliers' claims, not tested by us. StayAPI dropped by the owner on 30 Dec (too expensive). The VistaLink letter was sent on 30 Dec with his OK. Next: their written yes, then a small test.
 - Evening of 30 Dec: Bluedoor no longer offers its hotel service. ScraperCompany (over 50 booking systems, $2.39 to $8 per 1,000, Accor not mentioned) is a second candidate for independents; not tested, no account opened. It also sells a competing Actor, so written permission is needed.
+
+## 30 Dec, 15:20 Dubai — big test of the chains and release candidate (dev 0.1.136, NOT published)
+- 16:25 Dubai: check-out date, number of nights and "each night" merged (39ec75c), dev 0.1.137. The form's example (Hilton + Mandarin Oriental, 3 nights one by one) works live: 5 of 6 priced, New Year's Eve sold out at the Hilton; 3 credits a run, so at most about 90 a month for Apify's daily test.
+- 16:50 Dubai, dev 0.1.138 (owner at 16:40: "I agree ... to publish what we have reached at the moment"; prices and lists still to be confirmed by him, so nothing is out):
+  - Group price: event `chain-group-stay` $0.008 when a run asks for 4 or more hotels of one chain for one date, `chain-stay` $0.015 below; Marriott with `chainPublicRate` always $0.015 + $0.003, because there every hotel is a call of its own. New field `chargedEvent`. The count is kept over a restart.
+  - Clean lists: the Hyatt, IHG and Radisson lists of All the Places are out; those hotels are found on Google (names only). Back: `git revert` of that part. City centres in the list were still worked out with them. Berlin: 27 of 30 IHG and Hyatt hotels priced in 161 s.
+  - Dubai 0 of 43: directrate answers 401 "invalid or inactive key" since 16:46 Dubai. The rows are free and say the service could not be used. The owner has to put the new key on the dev and the public Actor.
+- 17:00 Dubai: the owner added the key to the public Actor and a build started in the web Console made public 0.1.30. Checked: all 32 files equal `b7841a0` (0.1.29); a live run that asked for the price service on purpose got Google prices only and never called it (`isOwnerActor()` lets only the dev Actor use the key). The next public build is 0.1.31 or later.
+- 17:00 Dubai: the owner put the new key on dev too; dev 0.1.139 (same code, new key) works. Dubai with clean lists: 38 of 43 IHG and Hyatt hotels priced in 152 s, 9.75 credits, the others closed or without a chain code. Nothing technical is left before publishing; his OK for the prices and the lists is.
+- 17:02 Dubai: the owner approved publishing with the four prices ($15, $8 from 4 hotels of a chain, $18 Marriott public, $4 others) and the clean lists. Apify REFUSED the prices: `403 cannot-modify-actor-pricing-with-immediate-effect`, "startedAt" must be at least 2 weeks away. Nothing changed: price, code, listing and canary of the live Actor are as before (0.1.30, `hotel-stay` $0.004). Apify's guide says the wait does not apply without paying users (ours: 1 user in the statistics); the API does not grant that, the web Console is untried. A submitted change cannot be cancelled, and only one is allowed a month. The owner is asked how to go on. The code must not go out before the prices are in force. The step `pricing` of `publish-brand.py` sends "now" as the start and needs a date 14 days away if the prices are scheduled.
+- 17:29 Dubai: PRICES SCHEDULED. The Console could not be used (the owner's Chrome froze on the page), so the owner agreed to two weeks ("we can postpone 2 weeks"). Apify accepted the four events through the API; they start on **13 January 2027, 18:29 Dubai (14:29:45 UTC)**. It cannot be cancelled and no other price change is possible before that. Until then the live Actor stays as it is: 0.1.30, $0.004, old listing and canary. After the start: changelog heading, then `publish-brand.py` check, code, listing, canary (NOT pricing again), then the live smoke test. The old code keeps working with the new prices, because it charges only `hotel-stay`.
+
+(Earlier, replaced by the approval above) **Owner's card answer, 30 Dec 16:11 Dubai: do not publish now.** The live version is 0.1.29 (the input page alone, his separate OK at 16:32); nothing of this release (code, prices, listing, canary) goes out without a new OK. The letter is not sent.
+
+Owner, 30 Dec 14:10 Dubai, "yes go ahead": big test, then publishing only after he has seen the result; about $15 per 1,000 for chains of the service, $18 with Marriott's public rate; letter to the developer of `boncross` only after he has read it.
+
+**Test.** 12 cities (London, Dubai, Orlando, New York, Jeddah, Paris, Toronto, Barcelona, Berlin, Istanbul, Singapore, Bangkok), two dates each between January and July 2027, one to three nights, seven chains, no price from Google in the output.
+
+| Chain | Priced | Public price with tax against Google's official one |
+|---|---|---|
+| Marriott | 191 of 200 | public rate 2 of 2 equal here, 14 of 14 on 30 Dec morning; the member rate is typically 2 to 5% lower |
+| IHG | 189 of 194 | 85 of 87 equal, 2 within 5% |
+| Hilton | 180 of 184 | 62 of 83 equal, in 18 Google shows the member price (ours gives both), 2 within 5%, 1 off |
+| Hyatt | 143 of 146 | 30 of 32 equal, 2 off by 6% |
+| Choice | 53 of 58 | 28 of 31 equal, 2 within 5%, 1 off by 19% (Coco Key Orlando, second date equal) |
+| Premier Inn | 21 of 46 | 15 of 15 equal; Middle East hotels are on another website the service does not read (14) |
+| **Six chains** | **777 of 828 (94%)** | **222 of 250 equal, 18 member price, 6 within 5%, 4 off** |
+| Melia | 50 of 52 | 9 of 27 equal: 7 of 7 too low in Paris and most of Barcelona (probably the city tax), no facility fee in New York, 27% above in Dubai. LEFT OUT |
+
+- Of the 51 without a price 23 were sold out, closed or had a minimum stay, 14 were Premier Inn Middle East, 9 were beyond the test's cap of 25 credits a run.
+- Bangkok has no comparison (Google answered 3 of its hotels when the count was made). Istanbul: Google shows booking sites only for 25 of 25 hotels, the hotels' own price exists only through us.
+- Raw data and the comparison script: project files `brand-direct/data/bigtest-30dec/`. Credits 372.5 of 1,000 used, project spend $8.2 of $10.
+
+**In the release:** brand prices first, Google only as an option (`useGooglePrices`); events `chain-stay` $0.015 (instead of `hotel-stay`) and `chain-public-rate` $0.003; the new input page (PR 7); README, listing, changelog; canary with one Hilton a day through the service.
+- Rules for the service (`src/paid.js`): 250 credits a run for paying accounts, 3 for free ones (the example of the form: one Hilton, three nights) and only while more than 500 credits are left in the month. Never without a price for the event, never beyond the customer's maximum cost.
+- An independent critic read the candidate: no case of a charge without a price. Fixed after it: two addresses of one chain hotel were charged twice; one unsold hotel could stop the service for the whole run; public rates were bought beyond the budget; the credit cap started again after a restart; the service alarm could never fire; the release script now refuses to publish code before the new prices are in force.
+- Not fixed, known: answers of a date that were bought but not yet delivered are asked again after a crash.
+
+**To publish** (each step only after the owner's OK): he adds the secret `DIRECTRATE_API_KEY` to the public Actor, then `brand-direct/release/publish-brand.py` check, pricing, code, listing, canary, then a smoke test. Apify may ask for 14 days' notice for the new events when there are paying users; the script waits for that. Saved tasks change: no Google price or gap without `useGooglePrices: true`, and $15 instead of $4 for the six chains. Way back: publish commit `b7841a0` (the live code of 0.1.29); it charges only `hotel-stay`.
+**To tell him first:** All the Places collected some of our hotel lists against robots.txt (Hyatt, Radisson) or through a proxy (IHG, Radisson); directrate does not confirm that no bot protection is bypassed.
+**Not covered:** Accor, Radisson, Wyndham, Melia, Kempinski, Jumeirah and about 9 of 10 independent hotels.
+
+## 30 Dec, 14:00 Dubai — Marriott: member rate by default, public rate as a paid extra (dev 0.1.132, not published), and another Actor as a source
+- Owner, 30 Dec: "ok" to member rate by default + public rate as an extra at about $18 per 1,000 stays, prepared on dev only. Final prices wait for the comparison below.
+- Built: `chainPublicRate` (off by default, in the input form). Off: member rate, `priceFor: "members"` and a sentence on every row. On: one `/shop` call per hotel gives both rates (1 credit, was 1.25); second event `chain-public-rate`, charged only when the public rate came, never over the customer's budget, and never bought when no price is set for the event. A price without a currency is refused (`/shop` keeps it in `hotel.currency`; the first live test showed the gap, fixed the same hour).
+- Live on dev: 10 of 10 Marriott hotels with both rates, 14 of 14 in Doha with the default. In QAR, EUR, GBP and USD the amount, currency and conversion are right. `/shop` also returns every room with breakfast and cancellation at no extra credit: not used yet.
+- Profit per 1,000 stays, credits at the renewal price ($10.50 per 1,000), Apify's 20% confirmed in its docs (payout = 80% of sales minus platform cost) and in our own pricing record:
+
+| Case | Our cost | At today's $4 | Break-even price |
+|---|---|---|---|
+| Member rate, 1 hotel of a chain per date | $12.1 | -$8.9 | $15.2 |
+| Member rate, 2 hotels | $6.1 | -$2.9 | $7.6 |
+| Member rate, 3 hotels | $4.1 | -$0.9 | $5.1 |
+| Member rate, 4 or more | $2.7-3.0 | +$0.2 to +$0.5 | $3.4-3.8 |
+| Public + member, any number | $10.7-12.1 | at $18 in total: +$2.3 to +$3.7 | $13.4-15.2 |
+
+- The same small-group loss holds for every chain of the service, not only Marriott: each call costs at least 1 credit. Runs of free-plan users bring no income but use credits, so they need a limit. Lite holds 1,000 credits a month, that is 1,000 public or 4,000 member stays. A new paid event or a higher price: at most one such change a month, 14 days' notice once there are paying users.
+- `boncross/marriott-room-rates` (owner's yes to a 10-hotel test under $0.25): NOT run. Our Creator plan refuses other developers' Actors (`public-actor-disabled`), nothing spent. Leaving that plan is not advised: it can be taken once only.
+  - Its page: public and member rates, all rooms, tax included total, about $3.7-4 per 1,000, 180 stays in 24 s, no proxy or login asked from the user. How it reads Marriott is not said. 802 of 802 public runs in 30 days ended well, 17 users in all, source hidden.
+  - One indirect check: its published sample of New York Marriott Marquis (Nov 2026) and our live answer (Mar 2027) give the same tax structure: 14.75% + $110.28 for two nights. Same tax meaning; prices themselves not compared.
+  - Apify's Standard Actor Contract (applies unless the developer has own terms): use "for your own internal business purposes", no right to "sublicense, resell, or redistribute access to the Actor". So a paid Actor of ours needs its developer's written consent. Technically possible: an Actor with limited permissions may run another such Actor. Who pays the inner run is not stated in the docs we found.
+- Asked the owner: write to its developer, or stay with directrate only.
+
+## 30 Dec, 10:27 Dubai — names fix PUBLISHED as public build 0.1.28 (owner's OK on the card)
+- Live code = default branch commit `bd613b8` + `docs/releases/0.1.28.patch`. Nothing else changed: prices still from Google's official offer, same $0.004, same listing, no directrate, no brand-site readers of this branch. The default branch itself does NOT hold the fix yet.
+- What it does: accepts correct names it used to refuse ("Hotel Montalembert, Paris", "Hotel de Russie, Rome") and uses far less memory on long lists.
+- Checked live: canary 6 of 6; 8 of 8 hotels that 0.1.27 refused now have an official price and were charged once each (10 March 2027, 2 nights); "Hotel Artemide, Dubai" and "The Bowery Hotel, London" are still refused as wrong city and not charged.
+- Way back: publish the default branch (`publish.py code`), that is 0.1.27.
+
+## 30 Dec, morning — big chains through directrate, tested on dev (0.1.129, nothing published)
+- directrate answered in writing on 30 Dec: use inside our paid Actor is allowed when customers get our results only and the key stays secret. It does not confirm that no bot protection is bypassed. Owner, told this, 30 Dec 09:24 Dubai: "I agree" to go on testing on dev; publishing only with his OK.
+- Test: 10 March 2027, 2 nights, 2 adults, five cities, no price from Google in the output. Google's official price for the same stays was collected apart, only to check.
+
+| City | Chains | Hotels | Priced |
+|---|---|---|---|
+| Riyadh | Marriott, Hilton, Hyatt, IHG, Wyndham, Radisson | 51 | 49 |
+| Doha | the same | 45 | 43 |
+| Manchester | Premier Inn, Marriott, Hilton, Melia | 42 | 42 |
+| Madrid | Marriott, Hilton, Melia | 43 | 41 |
+| Nashville | Choice, Hyatt | 56 | 51 |
+| All | 9 chains | 237 | 226 (95%) |
+
+### Are the prices right? (within 1.5% = equal)
+| Chain | Result against Google's official price |
+|---|---|
+| IHG 19, Premier Inn 27, Marriott public rate 14, Hyatt 6, Hilton Manchester 4 | all equal |
+| Melia | 12 of 13 equal, 1 within 5%, after the fix below |
+| Choice | 27 of 30 equal; in 2 Google shows the member price; The Capitol Hotel is $40 lower for 2 nights, probably a hotel fee (guess) |
+| Hilton Madrid | public rate is about 6% above Google in all 10: Google shows the member price there, ours equals it in the member row |
+| Hilton Riyadh and Doha, Radisson | the service gives no total with tax; the row says `beforeTax`. Doha: 11 of 13 Hilton equal to Google (2 are member prices). Riyadh Hilton: always 20 to 21% under Google's total with tax. Radisson: 8 of 11 are 19 to 20% under it, 3 are 28 to 34% under it, not explained |
+| Marriott without the single lookup | member rate only, usually 2 to 3% under the public price |
+| Wyndham | member rate only; 5 of 7 are 3 to 4% ABOVE Google's official price, 2 are 15 to 19% under it, not explained. Its public rate would cost 6 credits a hotel |
+
+- "Sold out / not for sale" answers: 5 of 6 with a comparison agree with Google; Holiday Inn Riyadh Rose Yard is "not sold on these dates" for the service while Google shows an official price.
+- Small sample: one stay, one date.
+
+### Changed in the code
+- Melia prices were doubled for 2 nights: its figure is for the whole stay (239 for 1 night, 641 for 3), the others are per night. Found only by the comparison. Never published: Melia had no hotel codes before today.
+- A member rate goes to `lowestMember` and a row with `memberRate: true`, never to `chainApiOfficial`. When both rates are known both rows are given.
+- Marriott's public rate (one call per hotel) is asked after all groups have an answer, within the run's limit. Input `chainPublicRate` (default true) switches it off.
+- Hotel codes of Premier Inn and Melia are read from the hotel's address on Google; 45 of 45 equal the service's own list.
+- With Google prices off, "no seller on Google" no longer stops the question to the chain. A sold-out answer of the chain now gives `no_price` with that reason instead of "cannot be read".
+- Out of credits or service down: no price, no charge, `chainApiStatus: skipped`, prices already received stay. The key is removed from every error text; tests look for it in rows and log.
+- WoodSpring (Choice) uses its own site without a hotel code: 4 hotels in Nashville without a price.
+- Tests: 148 pass. Credits: 108.75 of 1,000 used (refund limit 250). About 0.28 credits a hotel ($2.8 per 1,000 stays on Lite); Marriott with public rate up to 1.25 ($12.5). Project spend about $7.8 of the $10 cap (estimate).
+- Radisson and Wyndham, second date (21 April 2027, 1 night, with Dubai): left OUT (`DR_UNPROVEN` in `src/directrate.js`, status `unproven`, nothing asked, nothing charged). Radisson over both dates, 31 hotel-stays: 17 equal Google's price before tax, 3 equal its total with tax, 11 neither, and the answer does not say which it is. Wyndham, 24 hotel-stays: 2 equal, others from 4% above to 39% under. Without them the five cities give 208 of 218 hotels (95%).
+- Credits after this: 128.25 of 1,000. Tests: 149; one 40 ms timing test (`no storage`) failed once under load, then passed 6 of 6 alone and 3 of 3 full runs.
+- Next: owner's decisions on Marriott's public rate cost and on publishing. Possible: ask directrate what Radisson's and Wyndham's figures contain.
+
+## 29 Dec, night — hotel names from an open list, more independents, long lists and refused names fixed (dev 0.1.120, nothing published)
+- Owner, 20:45 Dubai, after hearing that Accor and DirectBooker need a contract: "Yes, continue without them. Don't send anything, and let's find a way." Neither is contacted or called.
+
+### Chain hotels found without Google
+- `src/hotel-list.json.gz.b64`, built by `tools/build-hotel-list.py` from All the Places (CC0, 12 Dec 2026): IHG, Marriott, Hyatt, Wyndham, Radisson, Travelodge, 27,949 hotels. Input `useHotelList`, on by default. Other chains, unknown places and places with an unclear name are still searched on Google.
+- Live: Travelodge Manchester 73 of 73 and London 84 of 84 priced, no Google request ($0.27 per 1,000 stays). Hyatt, Wyndham, Radisson in Dubai through directrate: 32 of 33, no Google request, 14.25 credits. Those Manchester and Dubai runs came before the area was narrowed to 40 km.
+- Against Google's list for Travelodge Manchester: 26 of Google's 27 hotels in common, all prices equal, 1 hotel missing from the open list.
+- Open point for the owner before publishing: some of these lists were collected against the site's robots.txt (Hyatt, Radisson) or through a proxy (IHG, Radisson) by the All the Places project.
+
+### Independent hotels
+- iHotelier: any hotel, when the same room and rate in the hotel's own Google booking link proves the currency (`src/currency.js`, must fit exactly one currency within 1%). Google's amount is only the proof, never the price given. 7 of 7 hotels on 2 dates; 4 of 4 booking pages opened show the same currency and amounts.
+- Closed: eZee (`letsbook.me`) and STAAH refuse (403), GuestCentric is behind a CAPTCHA (our rule: none is solved; two of its pages had been opened in Chrome before this was known).
+- 110 independents with a website, by booking system: SynXis 17, none found 17, D-EDGE 12, Mirai 9, derbysoft 8, iHotelier 7, part of a chain 7, GuestCentric 5, Roiback 4, WebHotelier 4, WitBooking 3, 14 other systems or trackers. The large ones are closed, so more readers would add single hotels.
+- Structured data (schema.org) on 93 home pages: 21 describe the hotel, none has a price for a date. No generic reader is built.
+- Whole sample, 146 hotels, one stay, Google prices off: 14 priced (10%), 94 on a system we cannot read, 9 sites refuse us, 9 names not recognised, 20 other. $0.08, 271 s at 4096 MB.
+
+### Defects found with the whole sample and fixed
+- The first run of 146 hotels stopped after 53: out of memory. A short text cut from a page keeps the whole page in memory (62 saved Google pages: 352 MB held by the names alone, 3.4 MB after the fix). What is kept is now a real copy. The live version's exact code finished the same 146 hotels, so this stop was seen in the dev code only.
+- 27 of 146 correct names were refused: the hotel's name is also its street ("The Bowery Hotel, New York") or the address has the city in the local language (Roma, Athina, Lisboa). Now 9 to 10. 54 names with a wrong city: none accepted (51 refused, 3 without an answer from Google).
+- This second defect is in the live version too. Its code with only these two fixes, on dev, prices of Google as today: 88 of 146 priced instead of 81, no hotel changed identity, 1 hotel lost its own price because Google showed only booking sites that time. Patch: `/mnt/project-files/brand-direct/names-fix/names-fix.patch` (base: default branch = live 0.1.27). Publishing waits for the owner.
+- A booking link on a group's website can belong to a sister hotel (Majestic City Retreat links to Majestic Premier). When the booking page names another hotel no price is given (`other_hotel`). Covered by tests, not yet seen live.
+- Tests: 145 pass. Project spend about $7.4 of the $10 cap (estimate).
+- Next (names fix since published, see 30 Dec): directrate after its written answer; licensed supplier or hotels' own consent for the rest of the independents. Before publishing: README rewrite, memory default, owner's OK.
+
+## 29 Dec, evening — independent hotels: WebHotelier added; Shangri-La and Mirai refuse (dev 0.1.110, nothing published)
+- Sample: 146 independent hotels in 12 cities, 80 have an official booking link on Google. That link names the booking system.
+
+| System | Hotels of the 80 | Result |
+|---|---|---|
+| WebHotelier (`reserve-online.net`; Greece, Italy) | 4 | Added, by Chrome: a plain request is refused (403), the page itself is allowed by robots.txt. 40 stays, all read: 34 priced, 6 without a bookable rate. The one of those 6 opened by hand asks for 3 nights (now reported as `min_stay`). 8 pages: 86 of 86 prices equal, in the hotel's own currency. About $1 per 1,000 stays of compute |
+| Mirai (`reservation.mirai.com`; Spain, Portugal, Gulf) | 8 | Closed for good. Plain request refused (403). In Chrome, 3 s between pages: refused at the 12th page (10 stays priced before it). Owner's OK on 29 Dec, 20:14 Dubai, for one more try at a slower pace: 10 s between pages, refused at the 9th page (7 priced before it). Reader kept outside the actor in `/mnt/project-files/brand-direct/unused/` |
+| iHotelier / TravelClick | 5 | Off. Prices are open, but the address that names the hotel's currency refuses (403), and a price without a sure currency is not given |
+| SynXis, D-EDGE, backhotelengine, hopenapi, WitBooking, RateGain | about half | Closed by robots.txt or refused |
+| SiteMinder | 1 | Reader existed; now also understands the older `thebookingbutton.com` links (1 hotel, 2 of 2 stays) |
+
+- Shangri-La: the reader was written, the site opened for the first hotel and answered 403 for the second. Stopped, removed.
+- A hotel's own booking link, when Google's page has it, now leads straight to the right reader. No price is taken from Google.
+- A page that links to the booking pages of several hotels gives no price instead of a guess.
+- Readable now: 5 of the 80 independent hotels (6%). The rest needs the paid service or stays without a price.
+- Defect found in both Mirai runs and fixed: stays already waiting in line still reached the site after its refusal (3 pages in the first run, up to 6 in the second). Now the line is called off at the refusal, for Chrome and for plain requests; covered by tests, not by a live refusal.
+- Tests: 137 pass. Project spend about $6.8 of the $10 cap.
+- Next: directrate for the big groups after its written answer. Before publishing: README rewrite, memory default, owner's OK.
+
+## 29 Dec, afternoon — Mandarin Oriental, Langham, H World and Best Western added; Accor and IHG refuse (dev 0.1.101, nothing published)
+- Owner, 14:17 Dubai, on the four ways competitors work: "lets do same like them". Reading agreed with the coordinator: ask the data address behind the hotel page wherever the site allows it, directrate for the groups that refuse. It does not lift the rule against getting past bot protection, bring Google prices back, or approve a payment.
+- Owner's card answer, 14:32 Dubai: try the open data addresses of Accor and Best Western although robots.txt closes their booking pages; plain request, stop at the first refusal.
+
+| Site | How it is read | Hotel stays | Priced | Check | Compute per 1,000 stays |
+|---|---|---|---|---|---|
+| Mandarin Oriental (50 hotels) | room search of the booking page | 24 | 23, 1 sold out | 4 pages, 65 of 65 prices shown are in our rows | $0.41 |
+| Langham, Cordis (31) | room search of the booking page | 22 | 22 | 4 pages, 114 of 114 | $0.60 |
+| H World: Steigenberger, IntercityHotel, Jaz, Maxx, Zleep (101) | room list + rates of the cheapest room | 24 | 24 | 2 pages, 20 of 20 | $0.46 |
+| Best Western group | data address of the booking page | 58 (London, Riyadh, New York, Miami) | 44; 9 use their own website, 3 no room, 1 closed, 1 without a website on Google | 12 London hotels beside Google's official price: 10 equal, 2 differ because Google links to another booking system there | $0.35 to 0.39 |
+
+- All four are plain requests, no refusal in any run, no key.
+- H World: the room list shows the member price only, so only the cheapest room has a public price next to it; other rooms are rows with `memberRate: true`.
+- Best Western: the answer names no currency. Asked in USD it names the hotel's own currency, the second request is then unconverted. In the US and Saudi Arabia the price is before tax (`priceBeforeTax`, `lowestDirectBasis: beforeTax`), the site gives no total with tax. A resort fee is written in the rate name. Its booking page was not opened, because robots.txt closes it.
+- Refused, one plain request each, not repeated: Accor `api.accor.com/bff/v1/graphql` (401, authentication required) and IHG `apis.ihg.com` (403). Both stay for the paid service or without a price (directrate does not have Accor).
+- Closed by robots.txt including the price address: Kempinski, RIU, Sonesta, JA, Okura. Shangri-La refuses a plain request; Chrome opens it (5 hotels in our sample, last option).
+- Same situation as Accor/Best Western, not tried: Leonardo, Pan Pacific, Taj (25 of 2,578 hotels).
+- Chain search in London, Doha, Dubai, New York for Mandarin, Langham and H World: 10 of 11 priced, 1 closed for good.
+- Coverage: groups with a working reader hold 267 of the 2,578 chain hotels in our sample (10%, was 5%), 12% with partial Rotana. Some Best Western hotels use their own website and are not read.
+- Tests: all pass. Project spend about $6.3 of the $10 cap.
+- Next: Shangri-La in Chrome, eZee, other independents. Before publishing: README rewrite, memory default, owner's OK.
+
+## 29 Dec, noon — Travelodge, Rove and FIVE added; Premier Inn and Jumeirah not (dev 0.1.98, nothing published)
+- Owner's rule, 29 Dec 12:29 Dubai: Chrome is the last option, after trying to get the price from the brand's site in a lighter way. Its extra cost is accepted (12:23 and 12:29 Dubai).
+
+| Site | How it is read | Hotel stays | Priced | Check against the site's page | Compute per 1,000 stays |
+|---|---|---|---|---|---|
+| Travelodge | the hotel page, plain request | 55 (Manchester, 2 dates) | 55 | 3 pages: 20 of 29 prices visible, the other 9 belong to the second bed option, which the page shows after a click | $0.31 |
+| Rove (10 hotels), FIVE (4) | open data address of their booking page, plain request | 28 (2 dates) | 28 | 5 pages: all 58 nightly prices shown on 4 AED pages are in our rows, lowest price equal on each; FIVE Zurich total equal (482 CHF) | $0.26 |
+
+- Rove and FIVE were first built with Chrome ($1.13 per 1,000 stays, 28 of 28). The plain request gave the same 646 of 648 rows; the other 2 differ only in the number of rooms left. Chrome was dropped.
+- Their address with the hotel's details asks for a key (401). It is not used and no key is borrowed: names and currencies of the 14 hotels are kept in `src/engines/ihotelier.js`. Other iHotelier hotels stay unsupported, because the open answer does not name its currency. Rove Al Marjan Island has no booking number yet.
+- Premier Inn: the reader worked for one hotel, then the site answered 403 to the next page. Not switched on. The code is kept outside the actor in `/mnt/project-files/brand-direct/unused/`.
+- Jumeirah: the booking page with dates stayed on "One moment while we find the best rate" for 60 s and never asked for prices. Not supported.
+- Rotana: Google gives short addresses (`rotana.com/{hotel}`); 5 of the 6 Abu Dhabi hotels "without a number" had one and are matched now, only Al Maha Arjaan has none. The site itself refuses after 6 to 7 hotels in a run, at 3 s and at 10 s between pages, so Rotana stays partial (6 of 15 in Abu Dhabi).
+- Four Seasons again, 8 other hotels: 8 of 8 priced.
+- Rove is now searched hotel by hotel in chain mode (Google's list showed 2 of 10). Dubai by chain, 1024 MB, Google prices off: all 10 Rove and 3 FIVE hotels found and priced.
+- SiteMinder and Four Seasons stay on Chrome: their plain requests are refused.
+- Tests: 126 pass. Project spend about $6.1 of the $10 cap.
+- Next: Kempinski, Mandarin, Shangri-La, H World, then eZee; lighter way first, Chrome last. Before publishing: README rewrite, memory default, owner's OK.
+
+## 29 Dec — first readers of the hotels' own sites (BUILT on dev 0.1.92, nothing published)
+- Google prices are off by default on this branch (`useGooglePrices: false`). Google is still used to find which hotels exist and their website address, no prices. A hotel without a price says why.
+- Four new or rebuilt readers, each checked on the site's own page for the same stay:
+
+| Site | How it is read | Hotel stays | Priced | Rest | Page prices found in our rows |
+|---|---|---|---|---|---|
+| Rosewood, Aman | plain data request | 28 | 25 | 3 without rooms, seen on the hotel's page | Rosewood 68 of 68 on 4 pages, Aman 3 of 3 lowest prices |
+| Four Seasons | own page in Chrome | 20 | 20 | - | 123 of 123 on 5 pages |
+| SiteMinder (direct-book.com, independent hotels) | own page in Chrome | 20 | 16 | 4 sold out, in the words of the hotel's page | 86 of 86 on 5 pages |
+
+- No refusals in these runs. Plain requests do not work at two of them: direct-book.com answers with an automatic browser check and Four Seasons with 403. An ordinary Chrome gets the page at the first answer. No proxy, disguise or solving. If a site refuses Chrome, the run leaves it alone.
+- Four Seasons: some hotels show the total with all tax (London), others say tax comes at checkout (Dubai, Paris, Chicago, Doha). The second kind is given as `priceBeforeTax`, `lowestDirectBasis: beforeTax`.
+- Why pages stopped or were slow: Apify limits the processor after the first seconds (measured: 1/8 core at 1024 MB, 1/2 core at 4096 MB). Two windows at once at 1024 MB never finished. Now one window at a time and Chrome's cache is kept between pages: SiteMinder page 27-34 s at 1024 MB, 4-6 s at 4096 MB.
+- Compute cost per 1,000 stays: Four Seasons $2.25 (1024 MB, before the cache change, so probably less now), SiteMinder $1.65 (4096 MB), Rosewood and Aman $0.30.
+- `maxMemoryMbytes` is now 4096 (was 1024: larger memory asked for in earlier tests was silently cut to 1024). Before publishing decide the default: Chrome readers want 4096, the others do not need it.
+- Old SiteMinder mistakes fixed: price labelled with the requested currency instead of the hotel's; rates with 0 rooms left counted as bookable.
+- Whole city by chain, Abu Dhabi, 4 groups, Google prices off: 17 hotels, 8 priced (Rosewood 1 of 1, Four Seasons 1 of 1, Rotana 6 of 15). Rotana: see the correction above. Aman has no hotel there.
+- Project spend about $5.8 of the $10 cap.
+
+## 29 Dec — prices from the brands' own sites, not Google (first test with the private probe)
+- Owner's order: prices must come from the hotels' brand websites, not from Google.
+- An ordinary Chrome on Apify's own address opens most brand booking pages and shows dated prices. The 15 Dec result (17 of 30 refuse) came from plain HTTP through shared proxies.
+- Of 2,578 chain hotels seen in our runs: 15% on sites that show prices and whose robots.txt does not close the page, 37% on sites that close the booking page to robots, 43% on sites that refuse us, 4% not settled.
+- Second visit, 41 pages: 35 with prices on the page, 6 with prices in the page's own data call, 0 refused.
+- Probe: `probe/src/brand.js` (mode `brand`), skips pages closed by robots.txt. Full results, costs and proposal: docs/PLAN-brand-direct.md.
+- Owner's choice, 29 Dec 11:01 Dubai: hotels whose own site refuses us come from the paid service (directrate) instead of Google. Nothing paid yet; before paying, ask directrate in writing about collection and resale.
+- Competitor study done: docs/COMPETITORS-brand-direct.md. Rosewood and Aman answer a plain data request without a browser; SiteMinder and the Four Seasons calendar answer Chrome on the data address alone.
+- Next: build the first site readers on dev, starting with those four.
+- Cost of these tests about $0.41, project about $5.4 of the $10 cap.
+
+## 30 Dec, 16:34 Dubai: new input page PUBLISHED as public build 0.1.29 (owner's OK on the card, 16:32: publish the page alone; price and source of prices unchanged)
+- Contents: the two sections below. The brand-price release is not part of it. Live code = commit b7841a0 on claude/project-thread-xsah9m (PR 7, not merged).
+- After publishing: canary 6 of 6. Example input (2 hotels, next 3 nights) 3 of 6 priced and 3 charged: JW Marriott Marquis every night, Atlantis The Palm no price over New Year. Mixed Marriott address refused free, `+30d` with 2 nights read as 29 to 31 January, 1 charged.
+- Rollback: tag `latest` on build 0.1.28; the old source files are in /mnt/project-files/input-page/rollback/.
+- Not seen: the look of the new fields in the Console, because the owner's Chrome does not answer on Apify pages.
+- Next release: replace Atlantis in the form's example with a hotel that also sells the coming nights.
+
+## 30 Dec, 16:30 Dubai: check-out date, number of nights, price for each night (first private preview build 0.1.3)
+- Ahmed: "You need to put checkout date or number of nights. I want to see the price of those hotels for the upcoming 7 nights, for example. Or upcoming 3 nights". On the publishing card he chose "changes first".
+- Form, top part: hotel URLs, check-in, check-out, number of nights, and `stayMode`: each night one by one, or one price for the whole stay. The form starts with "each night" and 3 nights; in code and in saved inputs the default stays "whole stay", so nothing old changes.
+- Empty check-in = today when each night or a check-out date is asked for; otherwise 30 days from today, as before. A check-out date counts more than the number of nights. A whole stay has at most 30 nights; single nights go up to `maxDates` (60).
+- Reading of his words: "upcoming 7 nights" = 7 prices, one a night; the total for the stay is one click away. Each night with a price is one paid hotel-stay.
+- Real test, 5 hotels: next 7 nights one by one 32 of 35 priced in 142 s (Atlantis had no price for 30 and 31 Dec, London Hilton only booking sites on 31 Dec); one stay of 7 nights 4 of 5; 10 to 13 Feb by check-out date 15 of 15. Rove Downtown: the 7 nights add up to 2,344, the whole stay costs 2,338. Old-style inputs (`+30d` with a second date and 2 nights; no date at all) give the same stays as before.
+- Tests: 123 pass.
+
+## 30 Dec, 14:50 Dubai: new input page, URLs and date first (first private preview Actor `hotels-direct-rates-preview`, build 0.1.2)
+- Owner, 30 Dec: input page like his screenshot of a Marriott scraper, "the user inserts the URL of the hotel", then "The URL and date".
+- Form: `hotels` (title "Hotel URLs", two example addresses), `checkIn` with a calendar (date, or "30 days"), then five closed sections: stay and currency, more dates, more prices, whole chain in a city, advanced. No field was renamed or removed. `checkIn` has no example value on purpose: it would add a paid date to every list of dates.
+- Code = live code (default branch + docs of 0.1.28 patch, now part of this branch) + the fixes below. No directrate, no brand-site prices: prices come from the same place as in 0.1.28.
+- Last test, 55 addresses on build 0.1.2 (stay 10 Feb 2027): 39 priced in 1,063 s, 8 Google requests blocked (another large test ran at the same time). Three address_conflict rows, all correct: two Marriott, and a Best Western test address whose code 33147 is a Brooklyn hotel, not Herald Square (33152).
+- CI: the test "time limit during the search" failed now and then since 29 Dec, also on claude/project-thread-8hkfcu. Its 9 seconds were counted from before the start of the program; with 2 seconds or less left, the hard stop comes before the page being read. Now counted from the start of the program (`TEST_TIMEOUT_MS`, local tests only). 10 of 10 on one busy core.
+- The address in his screenshot (`dxbsi-sheraton-mall-of-the-emirates...`) is mixed: marriott.com opens Sheraton Dubai Creek for it (seen in Chrome), Mall of the Emirates has the code `dxbml`. Build 0.1.28 refused it with `/overview`, and with `/rooms/` gave the Creek price. Now such an address gives a free row (`googleStatus: address_conflict`) with both names.
+- Same 55 addresses, stay 10 Feb 2027: live build 39 priced; first preview build 41 priced (Four Seasons, Accor and Claridge's gained; Atlantis and Grand Hyatt Nashville lost to an unread page that time, Atlantis priced in 4 of 4 runs after it). No address with a known hotel gave another hotel. The second preview build read JW Marriott Riyadh, never answered before.
+- Google was slow and blocked more than usual, because the large chain test ran at the same time.
+- Saved inputs with `+30d`, `tomorrow` and names run as before. Not seen: how the Console form shows an old `+30d` in the calendar field (Chrome stopped answering). Look at it before publishing.
+- Next: owner's OK, then publish as its own release or together with the brand-price release (branch claude/project-thread-8hkfcu merges this form).
 
 ## 29 Dec — groups with an everyday name (PUBLISHED as public build 0.1.27 on 29 Dec, 09:46 Dubai, owner's OK; dev 0.1.84)
 - FIVE in Dubai: chain mode found 3 hotels one evening and 1 of 3 the next morning, on builds 0.1.25 and 0.1.26 alike. Google's list for "FIVE hotel" changes from one search to the next. Now each hotel of FIVE and of Central Hotels is also searched by its own name. FIVE Dubai 3 of 3 on two dates, Zurich 1 of 1, Central 3 of 3, all priced. On the live build: FIVE 3 of 3, Central 3 of 3, 6 charged once each, canary 6 of 6.

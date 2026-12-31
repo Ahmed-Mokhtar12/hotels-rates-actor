@@ -17,7 +17,7 @@ export async function createHttp({ useProxy = true, minDelayMs = 400 } = {}) {
         try { proxyConfig = await Actor.createProxyConfiguration({ groups: ['AUTO'] }) || null; } catch (e) { log.warning(`proxy not available: ${e.message}`); }
     }
     const pacer = createPacer(minDelayMs); let session = 0;
-    async function request(url, { method = 'GET', headers = {}, body, timeoutMs = 30000, allow404 = false, sessionId = null, signal = null, onStart = null } = {}) {
+    async function request(url, { method = 'GET', headers = {}, body, timeoutMs = 30000, allow404 = false, answers = [], sessionId = null, signal = null, onStart = null } = {}) {
         const host = new URL(url).host;
         await pacer.wait(host); signal?.throwIfAborted(); onStart?.();
         for (let attempt = 0; attempt < 2; attempt++) {
@@ -31,7 +31,7 @@ export async function createHttp({ useProxy = true, minDelayMs = 400 } = {}) {
             if (res.status === 503 && attempt === 0) { await sleep(2000); continue; }
             if (BLOCK_STATUS.has(res.status) || res.status === 503 || WAF.test(text.slice(0, 5000))) throw new BlockedError(`${host} returned ${res.status}`, res.status);
             if (res.status === 404 && allow404) return { status: 404, text, data: null, url: res.url };
-            if (res.status >= 400) throw new Error(`${host} HTTP ${res.status}`);
+            if (res.status >= 400 && !answers.includes(res.status)) throw new Error(`${host} HTTP ${res.status}`);
             let data = null; try { data = JSON.parse(text); } catch { /* html */ }
             return { status: res.status, text, data, url: res.url, ms: Date.now() - t0 };
         }

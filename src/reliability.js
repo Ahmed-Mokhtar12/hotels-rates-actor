@@ -61,22 +61,23 @@ export function createDeadline(timeoutAt, now = Date.now()) {
     return { closing: (t = Date.now()) => end - t < reserve, leftMs: (t = Date.now()) => end - t, hardStopInMs: Math.max(1000, total - Math.min(12_000, total * 0.1)) };
 }
 
-// Stops asking a service that is down: after `maxFailures` failures or `budgetMs` spent on it, it is left alone for the rest of the run.
-export function createGuard({ maxFailures = 8, budgetMs = 240_000 } = {}) {
+// Stops asking a service that is down: after `maxFailures` failures in a row or `budgetMs` spent without a quick good answer, it is left alone for the rest
+// of the run. `counts` tells which errors are the service's trouble: "this hotel is not sold" is an answer.
+export function createGuard({ maxFailures = 8, budgetMs = 240_000, quickMs = 20_000, counts = () => true } = {}) {
     let failures = 0; let spent = 0; let dead = null;
     return {
         get dead() { return dead; },
         kill(why) { dead = dead || why; },
         async run(fn) {
             if (dead) throw Object.assign(new Error(`not asked: ${dead}`), { skipped: true });
-            const t = Date.now();
-            try { return await fn(); } catch (e) {
-                failures++;
+            const t = Date.now(); let good = false;
+            try { const answer = await fn(); good = true; failures = 0; return answer; } catch (e) {
+                if (counts(e)) failures++;
                 if ([401, 402, 403].includes(e.status) || e.quota) dead = e.message;
                 throw e;
             } finally {
-                spent += Date.now() - t;
-                if (!dead && failures >= maxFailures) dead = `${failures} failed calls`;
+                spent = good && Date.now() - t < quickMs ? 0 : spent + Date.now() - t;
+                if (!dead && failures >= maxFailures) dead = `${failures} failed calls in a row`;
                 if (!dead && spent >= budgetMs) dead = 'too slow';
             }
         },
@@ -127,4 +128,9 @@ export function createAddressPool(size = 20, { tag = Math.random().toString(36).
         canSwap: swaps > 0,
         rest(a, now = Date.now()) { if (a) { a.until = now + Math.min(maxRestMs, restMs * 2 ** a.blocks); a.blocks++; } },
     };
+}
+
+// The same client, asking `stopped()` again right before each request goes out: stays already waiting in line when a site refuses must not reach it any more.
+export function gated(client, stopped) {
+    return { ...client, request: (url, opts = {}) => client.request(url, { ...opts, onStart: () => { const e = stopped(); if (e) throw e; opts.onStart?.(); } }) };
 }

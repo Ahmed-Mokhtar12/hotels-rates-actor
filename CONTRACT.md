@@ -1,20 +1,22 @@
 # Contract (v1, updated 28 Dec 2026)
-Rules: plain HTTP only (src/http.js), Apify DATACENTER proxy, no stealth / TLS impersonation / CAPTCHA / residential / logins.
+Rules: plain HTTP first (src/http.js). Sites that only answer a browser: an ordinary Chrome, one page at a time, no proxy (src/browser.js, 29 Dec 2026). Google over the Apify DATACENTER proxy. No stealth / TLS impersonation / CAPTCHA / residential / logins.
 Blocked (401/403/405/429/430, WAF page) = BlockedError → `error` row, never loop. 503 = 1 retry after 2s.
 Engine requests reuse only the headers the engine's own public booking page sends (approved by Ahmed 15 Dec).
 
 ## Engine module `src/engines/<id>.js`
 ```js
-export const id;                         // 'cloudbeds' | 'siteminder'
+export const id;                         // 'cloudbeds' | 'siteminder' | ...; `site` = name shown as the price's source; `oneSite` = a refusal counts for every hotel of the run
 export function parseTarget(url)         // -> { engine, code, url } | null
-export async function fetchRates(target, stay, { http, currency })
+export async function fetchRates(target, stay, { http, httpDirect, browser, currency })
 //  stay = { checkIn, checkOut, nights, adults, childrenAges[] }
-//  -> { status: ok|sold_out|engine_not_found|unparseable, rows:[{roomName, ratePlan, priceBeforeTax, taxesAndFees, priceTotalInclTax, roomsLeft}], currency, hotelName, bookingUrl }
+//  -> { status: ok|sold_out|no_availability|min_stay|max_stay|not_on_sale|children_not_supported|engine_not_found|unparseable, rows:[{roomName, ratePlan, priceBeforeTax, taxesAndFees, priceTotalInclTax, roomsLeft}], currency, hotelName, bookingUrl }
 ```
 ## Rows (src/schema.js): `rate`, `hotelSummary`, `error`. Prices are per stay. `currencyReturned` is what the source returned (null if unknown); converted totals go in `priceTotalConverted`.
 - `lowestDirect` = lowest public rate, `lowestMember` = lowest member rate; never mixed (22 Dec 2026).
 - Summary: `status` (priced | only_booking_sites | no_price | check_name | not_read | duplicate) and `message` for people; `googleStatus` / `directStatus` for details (28 Dec 2026).
 - `googleOfficial` = the hotel's own price on Google; `officialCondition` public | condition_unknown (then no gap); `memberPrice` apart, with its own `rate` row (`memberRate: true`).
+- `useGooglePrices` (default false): Google finds hotels and their websites only, `googleStatus: not_used`; prices come from the hotel's own site, then the chain data service. `priceSite` = the site the price was read from (29 Dec 2026).
+- An engine never returns a price for dates it cannot see in the site's own answer, nor a converted price as the hotel's own.
 - Google rows are for adults only: `children: 0`.
 ## Charging (PPE)
 - One event `hotel-stay` per real hotel (Google key and engine hotel code), checkIn, nights, adults, children that has ≥1 priced `rate` row. Another spelling of the same hotel: free summary with `duplicateOf`.

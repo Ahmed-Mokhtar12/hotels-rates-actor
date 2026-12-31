@@ -1,42 +1,55 @@
-// SiteMinder direct-book.com GraphQL (persisted queries as used by its own booking page).
+// SiteMinder's booking page (direct-book.com), used by many independent hotels. The page is opened in a normal Chrome and the prices it loads are read:
+// since Dec 2026 its data address answers other clients with a check page.
+import { freeCancel, priceCondition } from './rateterms.js';
+
 export const id = 'siteminder';
-const GQL = 'https://direct-book.com/api/graphql';
-const HASH = {
-    settings: '619c052cbeda4eb294b40ca27f1e92f88d59ea20ebab13f0bafed6a85305abc7',
-    quoteSets: '88ebdccd2e646afb33792cca97a0a565ece454e6a98da899adf189a92bb12064',
-    roomTypes: '5d5a8b8594b15a3d8fc0b564ee08e5315654468e1a4b9ab0690e4c94616c7cc9',
-};
-const gq = (op, vars) => `${GQL}?operationName=${op}&variables=${encodeURIComponent(JSON.stringify(vars))}&extensions=${encodeURIComponent(JSON.stringify({ persistedQuery: { version: 1, sha256Hash: HASH[op] } }))}`;
+export const site = 'direct-book.com';
+export const oneSite = true;
 export function parseTarget(url) {
-    const m = String(url).match(/direct-book\.com\/properties\/([\w-]+)/i);
+    const m = String(url).match(/(?:direct-book|app\.thebookingbutton)\.com\/(?:api\/)?properties\/([\w-]+)/i);
     return m ? { engine: id, code: m[1], url: `https://direct-book.com/properties/${m[1]}` } : null;
 }
-export function parseQuotes(data, roomNames = {}) {
+const r2 = (x) => Math.round(x * 100) / 100;
+// names: { rooms: id → name, rates: id → rate }. Only for answers in the hotel's own currency: converted ones mix two currencies in one price.
+export function parseQuotes(data, { rooms = {}, rates = {} } = {}, stay = {}) {
     const rows = [];
     for (const set of data?.data?.quoteSets || []) {
         for (const q of set.quotes || []) {
             const p = q.price || {}; const s = q.summary?.price || {};
-            if (!(p.amount > 0)) continue;
-            rows.push({ roomName: roomNames[set.roomTypeId] || `roomType ${set.roomTypeId}`, ratePlan: `rate ${q.roomRateId}${q.deal ? ` (${q.deal})` : ''}`,
-                priceBeforeTax: s.net ?? (p.tax != null ? p.amount - p.tax : null), taxesAndFees: p.tax ?? null, priceTotalInclTax: s.gross ?? p.amount, roomsLeft: set.available ?? null });
+            if (!(p.amount > 0) || q.available === 0 || q.errors?.length) continue; // 0 rooms: the page shows the rate as not available
+            // The shown amount has the tax in it, unless it equals the net price
+            const taxOnTop = s.net != null && s.gross > s.net + 0.01 && Math.abs(p.amount - s.net) < 0.01;
+            const total = taxOnTop ? s.gross : p.amount; const tax = p.tax ?? null; const rate = rates[q.roomRateId] || {}; const plan = rate.name || `rate ${q.roomRateId}`;
+            const text = `${plan} ${rate.description || ''}`;
+            rows.push({ roomName: rooms[set.roomTypeId] || `roomType ${set.roomTypeId}`, ratePlan: plan, memberRate: q.memberDiscountApplies === true, priceCondition: priceCondition(plan),
+                priceBeforeTax: tax == null ? null : r2(total - tax), taxesAndFees: tax == null ? null : r2(tax), priceTotalInclTax: r2(total), roomsLeft: q.available ?? set.available ?? null,
+                refundable: freeCancel(text, stay.checkIn, stay.today), mealPlan: rate.breakfastIncluded ? 'breakfast' : null });
         }
     }
     return rows;
 }
-export async function fetchRates(target, stay, { http, currency }) {
-    const headers = { accept: '*/*', 'content-type': 'application/json', origin: 'https://direct-book.com', referer: target.url };
-    if (!target.pid) {
-        const s = await http.request(gq('settings', { channelCode: target.code }), { headers });
-        target.pid = s.data?.data?.settings?.uuid; target.name = s.data?.data?.settings?.name || null;
-        if (!target.pid) return { status: 'engine_not_found', rows: [] };
+const own = new Map(); // hotel → its own currency
+const asked = (url) => { try { return JSON.parse(new URL(url).searchParams.get('variables')); } catch { return {}; } };
+
+export async function fetchRates(target, stay, { browser, currency }) {
+    const { checkIn, checkOut, adults, childrenAges = [] } = stay;
+    const op = (name) => (u) => u.includes('/api/graphql') && u.includes(`operationName=${name}&`);
+    const wants = { settings: op('settings'), quotes: op('quoteSets'), roomTypes: op('roomTypes') };
+    const page = (cur) => `${target.url}?locale=en&items[0][adults]=${adults}&items[0][children]=${childrenAges.length}&items[0][infants]=0&currency=${cur}&checkInDate=${checkIn}&checkOutDate=${checkOut}`;
+    let cur = own.get(target.code) || currency; let bookingUrl; let answers; let v = {}; let name = null;
+    for (let n = 0; n < 2; n++) {
+        bookingUrl = page(cur); let status; ({ status, answers } = await browser.read(bookingUrl, { wants }));
+        name = answers.settings?.data?.data?.settings?.name || name;
+        if (status === 404) return { status: 'engine_not_found', rows: [], bookingUrl };
+        v = asked(answers.quotes?.url || '');
+        if (!v.currencyFrom) return { status: 'unparseable', rows: [], hotelName: name, bookingUrl };
+        own.set(target.code, v.currencyFrom);
+        if (v.currencyFrom === v.currencyTo) break;
+        cur = v.currencyFrom; // ask again in the hotel's own currency
     }
-    const r = await http.request(gq('quoteSets', { propertyId: Number(target.pid), promocode: '', checkInDate: stay.checkIn, checkOutDate: stay.checkOut, adults: stay.adults, children: stay.childrenAges.length, infants: 0, currencyFrom: currency, currencyTo: currency, showMemberDiscount: false }), { headers });
-    if (!Array.isArray(r.data?.data?.quoteSets)) return { status: 'unparseable', rows: [] };
-    let names = {};
-    try {
-        const t = await http.request(gq('roomTypes', { channelCode: target.code, checkInDate: stay.checkIn, checkOutDate: stay.checkOut, locale: 'en' }), { headers });
-        for (const x of t.data?.data?.roomTypes || []) names[x.uuid] = x.name;
-    } catch { names = {}; }
-    const rows = parseQuotes(r.data, names);
-    return { status: rows.length ? 'ok' : 'sold_out', rows, currency, hotelName: target.name, bookingUrl: `${target.url}?checkInDate=${stay.checkIn}&checkOutDate=${stay.checkOut}&items[0][adults]=${stay.adults}&currency=${currency}` };
+    const none = (status) => ({ status, rows: [], hotelName: name, bookingUrl });
+    if (v.currencyFrom !== v.currencyTo || v.checkInDate !== checkIn || v.checkOutDate !== checkOut || v.adults !== adults || !Array.isArray(answers.quotes.data?.data?.quoteSets)) return none('unparseable');
+    const types = answers.roomTypes?.data?.data?.roomTypes || [];
+    const rows = parseQuotes(answers.quotes.data, { rooms: Object.fromEntries(types.map((x) => [x.uuid, String(x.name || '').trim()])), rates: Object.fromEntries(types.flatMap((x) => x.rates || []).map((x) => [x.uuid, x])) }, stay);
+    return { ...none(rows.length ? 'ok' : 'no_availability'), rows, currency: v.currencyFrom };
 }

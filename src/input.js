@@ -1,9 +1,10 @@
 // Input checks that need no network.
-const KNOWN = ['hotels', 'chains', 'locations', 'maxHotelsPerChainLocation', 'maxDistanceKm', 'brandsPerChain', 'checkIn', 'checkInDates', 'dateFrom', 'dateTo', 'maxDates', 'includeAllOffers', 'includeRooms', 'nights', 'adults', 'childrenAges', 'currency',
-    'includeGoogle', 'googleMode', 'googleCountry', 'googleCountryFallbacks', 'googleDevice', 'maxConcurrency', 'useProxy', 'debugSaveHtml', 'useChainApi', 'chainApiMaxCredits', 'minGoogleDelayMs'];
+import { dateProblem } from './match.js';
+const KNOWN = ['hotels', 'chains', 'locations', 'maxHotelsPerChainLocation', 'maxDistanceKm', 'brandsPerChain', 'checkIn', 'checkInDates', 'dateFrom', 'dateTo', 'maxDates', 'includeAllOffers', 'includeRooms', 'nights', 'checkOut', 'stayMode', 'adults', 'childrenAges', 'currency',
+    'useGooglePrices', 'useHotelList', 'includeGoogle', 'googleMode', 'googleCountry', 'googleCountryFallbacks', 'googleDevice', 'maxConcurrency', 'useProxy', 'debugSaveHtml', 'useChainApi', 'chainApiMaxCredits', 'chainPublicRate', 'minGoogleDelayMs'];
 const OWNER = ['chainApiUsageOnly', 'directrateTest', 'trackChainApiUsage'];
 // Fields people expect from other tools that would change the stay: ignoring them would give a price for the wrong stay
-const MEANT = { checkout: 'nights', checkoutdate: 'nights', enddate: 'nights', startdate: 'checkIn', arrival: 'checkIn', departure: 'nights', date: 'checkIn', dates: 'checkInDates', guests: 'adults', children: 'childrenAges', hotel: 'hotels', urls: 'hotels', starturls: 'hotels', city: 'locations', location: 'locations', chain: 'chains', los: 'nights' };
+const MEANT = { checkoutdate: 'checkOut', enddate: 'checkOut', startdate: 'checkIn', arrival: 'checkIn', departure: 'checkOut', date: 'checkIn', dates: 'checkInDates', guests: 'adults', children: 'childrenAges', hotel: 'hotels', urls: 'hotels', starturls: 'hotels', city: 'locations', location: 'locations', chain: 'chains', los: 'nights' };
 const flat = (s) => String(s).toLowerCase().replace(/[^a-z]/g, '');
 function edits(a, b) {
     let row = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -42,4 +43,28 @@ export function readDate(value, today) {
     if (!m || !(m[1] || m[3])) return text; // a bare number is not a date
     const n = Number(m[2]); const unit = (m[3] || 'd')[0];
     return unit === 'm' ? add(0, n) : add(unit === 'w' ? n * 7 : n);
+}
+
+const plusDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+export const MAX_STAY = 30;
+// Which stays are asked for: { starts, nights } or { problem }.
+// whole_stay (default): one price for all nights. each_night: every night is a stay of its own, "the next 7 nights" gives 7 prices.
+// A check-out date counts more than `nights`, because the form always sends a number of nights.
+export function planStays({ checkIn, checkOut, checkInDates, nights = 1, stayMode = 'whole_stay', hasRange = false }, today) {
+    if (!['whole_stay', 'each_night'].includes(stayMode)) return { problem: `stayMode "${stayMode}" is not known. Use "each_night" or "whole_stay"` };
+    const each = stayMode === 'each_night';
+    const more = (checkInDates || []).map((d) => readDate(d, today)).filter(Boolean);
+    let first = readDate(checkIn, today); const out = readDate(checkOut, today);
+    if (out && !first && (more.length || hasRange)) return { problem: 'a check-out date needs a check-in date. For several dates give the number of nights instead' };
+    if (!first && (out || (each && !more.length && !hasRange))) first = today;
+    if (out) {
+        const problem = dateProblem(first) || dateProblem(out);
+        if (problem) return { problem: `check-in / check-out date ${problem}` };
+        if (out <= first) return { problem: `the check-out date (${out}) must be after the check-in date (${first})` };
+        nights = Math.round((Date.parse(out) - Date.parse(first)) / 864e5);
+    }
+    if (!each && nights > MAX_STAY) return { problem: `a stay can have at most ${MAX_STAY} nights, this one has ${nights}. For the price of each night use stayMode "each_night"` };
+    const starts = [first, ...more].filter(Boolean);
+    if (!each) return { starts, nights };
+    return { starts: starts.flatMap((d) => (dateProblem(d, new Date(today)) && !/in the past$/.test(dateProblem(d, new Date(today))) ? [d] : Array.from({ length: Math.min(nights, 400) }, (_, i) => plusDays(d, i)))), nights: 1 };
 }

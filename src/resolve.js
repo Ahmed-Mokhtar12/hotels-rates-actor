@@ -1,7 +1,7 @@
 // Which Google hotel does a typed name or a web address mean? Every listed hotel is compared before one is accepted,
 // and an answer is kept for the whole run, so a hotel never changes between dates.
 import { nameFit, similar, distanceKm, placeArea, chainOfSite, splitCountry, norm, placePhrase, searchText } from './match.js';
-import { siteKey } from './detect.js';
+import { siteKey, nameFromUrl } from './detect.js';
 import { chainCodeFromUrl } from './directrate.js';
 import { geoList } from './google.js';
 import { listFromSearch, chainOf } from './chains.js';
@@ -46,7 +46,7 @@ export function sameHotelSite(a, b) {
 /**
  * read(url) -> { p: parsed page, text }; urls: { search(query), hotel(key) }. BlockedError passes through.
  * -> { ok: true, key, name, confidence, page, url }
- *  | { ok: false, status: 'ambiguous_name' | 'not_identified' | 'not_read' | 'wrong_place' | 'consent', options, final }  final: asking again in this run gives the same answer
+ *  | { ok: false, status: 'ambiguous_name' | 'address_conflict' | 'not_identified' | 'not_read' | 'wrong_place' | 'consent', options, final }  final: asking again in this run gives the same answer
  */
 export function createResolver({ read, urls, maxPages = 3 }) {
     const listOf = ({ p, text }) => {
@@ -68,12 +68,17 @@ export function createResolver({ read, urls, maxPages = 3 }) {
     const names = (list) => [...new Set(list.map((x) => x.name))].slice(0, 5);
     const done = (c, confidence) => ({ ok: true, key: c.key, name: c.name, confidence, page: c.page, url: c.url });
 
+    // Google sometimes never finishes the page of one spelling ("JW Marriott Hotel Riyadh") and answers the same name without the word "hotel" at once.
+    const withoutHotel = (n) => { const w = String(n || '').replace(/\bhotel\b/gi, ' ').replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim(); return w !== String(n).trim() && norm(w).length > 1 ? w : null; };
+
     async function byName(input) {
         const words = splitCountry(input).text.split(' ');
         const withoutPlace = input.includes(',') ? input.slice(0, input.indexOf(',')).trim() : null;
-        const queries = [...new Set([searchText(input), input, withoutPlace && norm(withoutPlace).length > 1 ? withoutPlace : null, words.length > 4 ? words.slice(0, 4).join(' ') : null, words.length >= 4 ? words.slice(0, 3).join(' ') : null].filter(Boolean))];
+        const spare = withoutHotel(searchText(input));
+        const queries = [...new Set([searchText(input), input, spare, withoutPlace && norm(withoutPlace).length > 1 ? withoutPlace : null, words.length > 4 ? words.slice(0, 4).join(' ') : null, words.length >= 4 ? words.slice(0, 3).join(' ') : null].filter(Boolean))];
         const seen = []; let shells = 0; let unread = 0; let noAnswer = 0;
         for (const q of queries) {
+            if (q === spare && !shells && !noAnswer) continue; // only when Google did not answer the full name
             const found = await read(urls.search(q));
             if (found.p.status === 'consent') return { ok: false, status: 'consent', options: [], final: false };
             const { list, opened } = listOf(found);
@@ -128,12 +133,20 @@ export function createResolver({ read, urls, maxPages = 3 }) {
         const shorter = (n) => { const w = fullBrand(cands[0] || '').split(/\s+/); return w.length - n >= 3 ? cut(w.slice(0, -n)) : null; };
         // "the cura hotel kensington london a tribute portfolio hotel": the group's name at the end only disturbs the search
         const noTail = (cands[0] || '').replace(/ (an? )?(autograph|curio|tapestry|luxury|tribute|unbound|vignette|trademark|registry|ascend)( hotel)?( collection| portfolio).*$/i, '');
-        const queries = [...new Set([norm(noTail).length > 1 ? searchText(noTail) : null, ...cands.slice(0, 2).flatMap((c) => [searchText(fullBrand(c)), c]), shorter(1), w0.length > 4 ? cut(w0.slice(0, 4)) : null, w0.length >= 4 ? cut(w0.slice(0, 3)) : null, ...cands.slice(2)].filter(Boolean))].slice(0, 6);
+        const spare = withoutHotel(searchText(fullBrand(cands[0] || '')));
+        const queries = [...new Set([norm(noTail).length > 1 ? searchText(noTail) : null, ...cands.slice(0, 2).flatMap((c) => [searchText(fullBrand(c)), c]), spare, shorter(1), w0.length > 4 ? cut(w0.slice(0, 4)) : null, w0.length >= 4 ? cut(w0.slice(0, 3)) : null, ...cands.slice(2)].filter(Boolean))].slice(0, 7);
         // A web address often has the name in one word: "thegoring" is The Goring
         const oneWord = (c, n) => compact(c).length >= 6 && compact(n).includes(compact(c).replace(/^the/, '')) ? 0.6 : 0;
         const sim = (n) => Math.max(0, ...cands.map((c) => Math.max(similar(c, n), oneWord(c, n))));
         const seen = []; const tried = new Set(); let unread = 0; let noAnswer = 0;
+        // The code in the address belongs to one hotel and the name in it to another: which one is meant is a guess, so no price.
+        // Example: marriott.com/en-us/hotels/dxbsi-sheraton-mall-of-the-emirates-hotel-dubai, DXBSI is Sheraton Dubai Creek.
+        let named = null; // hotel of the name, with another code
+        const urlName = code ? nameFromUrl(url) : null;
+        const byItsName = (c) => (urlName && chainOf(urlName) ? nameFit(urlName, c.name, c.page?.address, chainOf) : { confidence: 'none', unplaced: [] });
+        const conflict = (...cs) => ({ ok: false, status: 'address_conflict', options: names(cs), final: true });
         for (const q of queries) {
+            if (q === spare && !noAnswer && seen.length) continue;
             const found = await read(urls.search(q));
             if (found.p.status === 'consent') return { ok: false, status: 'consent', options: [], final: false };
             const { list, opened } = listOf(found);
@@ -148,8 +161,16 @@ export function createResolver({ read, urls, maxPages = 3 }) {
                 const c = await load(x);
                 if (!isHotelPage(c.page)) { unread++; continue; }
                 const site = sameHotelSite(url, c.page.website);
-                if (site === 'same') return done(c, 'high');
-                if (site === 'other') continue;
+                const mine = byItsName(c);
+                if (site === 'same') {
+                    if (rank(mine) >= 0 || !urlName || !chainOf(urlName)) return done(c, 'high');
+                    // The name in the address is not this hotel's. An old name is fine, the name of another hotel is not: one search tells.
+                    const fitsName = (x) => x.name !== c.name && rank(byItsName(x)) >= 2 && !byItsName(x).unplaced.length;
+                    let other = named || seen.find(fitsName);
+                    if (!other) { const l = listOf(await read(urls.search(urlName))); other = [...(l.opened ? [l.opened] : []), ...l.list].find(fitsName); }
+                    return other ? conflict(other, c) : done(c, 'high');
+                }
+                if (site === 'other') { if (rank(mine) >= 2 && !mine.unplaced.length) named ||= c; continue; }
                 // No proof from the address: the name read from the site or typed next to it must fit, word for word
                 const f = cands.map((n) => nameFit(n, c.name, c.page.address, chainOf)).sort((a, b) => rank(b) - rank(a))[0];
                 if (f && rank(f) >= 2 && !f.unplaced.length) fits.push({ c, f });
@@ -158,6 +179,7 @@ export function createResolver({ read, urls, maxPages = 3 }) {
             if (fits.length > 1 && rank(fits[0].f) === rank(fits[1].f) && fits[0].f.untyped === fits[1].f.untyped) return { ok: false, status: 'ambiguous_name', options: names(fits.map((x) => x.c)), final: true };
             if (fits.length) return done(fits[0].c, fits[0].f.confidence === 'exact' ? 'high' : 'medium');
         }
+        if (named) return conflict(named);
         if (!queries.length) return { ok: false, status: 'no_hotel_name', options: [], final: true };
         if (unread || noAnswer || !seen.length) return { ok: false, status: 'not_read', options: names(seen), final: false };
         return { ok: false, status: 'not_identified', options: names(seen.filter((x) => sim(x.name) >= 0.34).sort((x, y) => sim(y.name) - sim(x.name))), final: true };

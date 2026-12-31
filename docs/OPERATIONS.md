@@ -2,6 +2,7 @@
 
 ## Watch
 - **Canary** (`canary/`, private Actor `hotels-rates-canary`): reads 6 well-known hotels 30 days ahead with the published Actor, 4 times a day.
+  From the brand-price release on it also asks one Hilton hotel through the price service once a day (1 credit), with its own count of bad checks.
   Two bad checks in a row make its run fail, and the schedule sends an email. State: key-value store `hotels-rates-canary`.
 - **Inside a run:** 10 unreadable hotel pages and none readable → two reference hotels are read; if they fail too, the run ends as FAILED and says why. Nothing is charged for unread hotels.
 - **Weekly look:** outside users, returning users, paid stays, open issues, Apify cost.

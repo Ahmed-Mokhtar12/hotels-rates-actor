@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isTransient, withRetry, createPacer, createDeadline, createGuard, createBlockWatch, createAddressPool, askTwice } from '../src/reliability.js';
+import { isTransient, withRetry, createPacer, createDeadline, createGuard, createBlockWatch, createAddressPool, askTwice, gated } from '../src/reliability.js';
 import { BlockedError } from '../src/http.js';
 
 test('network trouble is retried, a block never', async () => {
@@ -22,6 +22,11 @@ test('a dead service is left alone', async () => {
     const g = createGuard({ maxFailures: 3 }); let calls = 0; const bad = () => g.run(async () => { calls++; throw new Error('down'); });
     for (let i = 0; i < 10; i++) await assert.rejects(bad()); assert.equal(calls, 3);
     const q = createGuard(); await assert.rejects(q.run(async () => { throw Object.assign(new Error('x'), { quota: true }); })); assert.ok(q.dead);
+    // "not sold" is an answer, and a good answer starts the count again
+    const n = createGuard({ maxFailures: 3, counts: (e) => e.message !== 'not sold' }); const fail = (m) => assert.rejects(n.run(async () => { throw new Error(m); }));
+    for (let i = 0; i < 9; i++) await fail('not sold'); assert.ok(!n.dead);
+    for (let i = 0; i < 4; i++) { await fail('down'); await fail('down'); await n.run(async () => 1); } assert.ok(!n.dead);
+    for (let i = 0; i < 3; i++) await fail('down'); assert.match(n.dead, /3 failed calls in a row/);
 });
 test('blocks: longer waits, stop only when widespread', () => {
     const w = createBlockWatch(); assert.deepEqual([w.blocked(), w.blocked(), w.blocked(), w.blocked(), w.blocked()], [10000, 20000, 30000, 60000, 60000]); assert.equal(w.tripped, false);
@@ -55,4 +60,13 @@ test('a slow page is asked a second time: the first good answer wins, the other 
     await assert.rejects(askTwice(plan(wait(5, new Error('fetch failed'))), { afterMs: 50 }), /fetch failed/); assert.equal(calls.length, 1);
     assert.equal(await askTwice(plan(wait(20, 'a')), { afterMs: null }), 'a');
     assert.equal(await askTwice(plan(wait(60, 'a', 50)), { afterMs: 30 }), 'a'); assert.equal(calls.length, 1, 'waiting for a free slot is not lateness');
+});
+
+test('requests waiting in line when a site refuses are called off, not sent', async () => {
+    const pacer = createPacer(20); let off = null; const sent = []; const refusal = new Error('refused');
+    const client = { hasProxy: false, request: async (url, { onStart }) => { await pacer.wait('one.example'); onStart?.(); sent.push(url); off = refusal; throw refusal; } };
+    const g = gated(client, () => off); assert.equal(g.hasProxy, false);
+    const all = await Promise.allSettled(['a', 'b', 'c', 'd', 'e'].map((u) => g.request(u)));
+    assert.deepEqual(sent, ['a']); assert.ok(all.every((x) => x.reason === refusal));
+    off = null; let started = 0; await assert.rejects(g.request('f', { onStart: () => { started++; } })); assert.equal(started, 1); // the caller's own onStart still runs
 });

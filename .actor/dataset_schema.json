@@ -4,7 +4,7 @@
   "views": {
     "rates": { "title": "Rates", "transformation": { "fields": ["rowType", "hotelName", "source", "engine", "provider", "roomName", "bedType", "mealPlan", "freeCancellationUntil", "ratePlan", "memberRate", "priceCondition", "priceBeforeTax", "taxesAndFees", "priceTotalInclTax", "currencyReturned", "checkIn", "checkOut", "adults", "roomsLeft", "bookingUrl"] },
       "display": { "component": "table" } },
-    "summary": { "title": "Hotel summary", "transformation": { "fields": ["rowType", "hotelName", "checkIn", "nights", "currency", "googleOfficial", "lowestDirect", "otaMin", "otaMinProvider", "parityDiff", "gapPct", "bookingPrice", "expediaPrice", "gapMajorSites", "gapMajorSitesPct", "sameTermsGap", "sameTermsGapPct", "lowestRefundable", "refundableUntil", "lowestWithBreakfast", "roomRatesFound", "status", "message", "memberPrice", "officialCondition", "address", "website", "matchConfidence", "googleEntityKey", "charged"] },
+    "summary": { "title": "Hotel summary", "transformation": { "fields": ["rowType", "hotelName", "checkIn", "nights", "currency", "googleOfficial", "lowestDirect", "chainApiOfficial", "lowestMember", "priceFor", "otaMin", "otaMinProvider", "parityDiff", "gapPct", "bookingPrice", "expediaPrice", "gapMajorSites", "gapMajorSitesPct", "sameTermsGap", "sameTermsGapPct", "lowestRefundable", "refundableUntil", "lowestWithBreakfast", "roomRatesFound", "status", "message", "memberPrice", "officialCondition", "address", "website", "matchConfidence", "googleEntityKey", "charged"] },
       "display": { "component": "table" } }
   }
 }
