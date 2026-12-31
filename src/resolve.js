@@ -18,6 +18,13 @@ const FULL_BRAND = [[/^courtyard( by marriott)?/, 'Courtyard by Marriott'], [/^r
     [/^embassy suites( by hilton)?/, 'Embassy Suites by Hilton'], [/^la quinta( inn)?( and suites)?( by wyndham)?/, 'La Quinta Inn & Suites by Wyndham']];
 export const fullBrand = (name) => { const n = name.toLowerCase(); const hit = FULL_BRAND.find(([re]) => re.test(n)); return hit ? n.replace(hit[0], hit[1]) : name.replace(/ and /gi, ' & '); };
 const accorCode = (url) => { try { const u = new URL(url); return /(^|\.)(accor|accorhotels|ibis|novotel|mercure|sofitel|pullmanhotels|fairmont|movenpick|swissotel|raffles)\.com$/i.test(u.hostname) ? u.pathname.match(/\/hotel\/([A-Z0-9]{4})(?:\/|$)/i)?.[1].toUpperCase() || null : null; } catch { return null; } };
+// The hotel's page on Accor's website, whatever form Google lists it in (sofitel.accor.com/hotels/B197?..., lien_externe.svlt?code_hotel=6541)
+export function accorPage(url) {
+    try {
+        const u = new URL(url); if (!/(^|\.)(accor|accorhotels|ibis|novotel|mercure|sofitel|pullmanhotels|movenpick|swissotel)\.com$/i.test(u.hostname)) return null;
+        const code = (u.pathname.match(/\/hotels?\/([A-Z0-9]{4})(?:[/.]|$)/i) || (u.searchParams.get('code_hotel') || '').match(/^([A-Z0-9]{4})$/i))?.[1]; return code ? `https://all.accor.com/hotel/${code.toUpperCase()}/index.en.shtml` : null;
+    } catch { return null; }
+}
 export const hotelCode = (url) => { const c = chainOfSite(url); return (c && chainCodeFromUrl(c, url)) || accorCode(url); };
 const compact = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
 const NOT_A_NAME = /^(www|en|ar|fr|de|es|us|uk|gb|ae|sa|html?|php|aspx?|overview|index|home|homepage|hotels?|resorts?|hoteldetail|details?|destinations?|our|the|find|rooms?|offers?|dining|book|booking|reservations?|gallery|photos|location|contact)$/;

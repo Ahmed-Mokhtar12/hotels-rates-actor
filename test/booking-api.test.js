@@ -64,3 +64,9 @@ test('the published Actor uses the service only with a key and a sufficient pric
     const own = (x) => bookingPolicy({ hasKey: true, owner: true, prices: null, ...x }); assert.equal(own({}).on, false); assert.equal(own({ wanted: true }).cap, 20); assert.equal(own({ wanted: true, credits: 900 }).cap, 900);
     assert.equal(stayEvent([{ rowType: 'rate', source: 'booking_api' }]), 'independent-stay');
 });
+
+test("Accor hotels: Google's address becomes the hotel's page on Accor's website", () => {
+    const page = 'https://all.accor.com/hotel/B197/index.en.shtml';
+    for (const u of ['http://sofitel.accor.com/hotels/B197?merchantid=seo-maps', 'https://all.accor.com/hotel/b197/index.ar.shtml', 'https://all.accor.com/lien_externe.svlt?goto=fiche_hotel&code_hotel=B197&merchantid=x', 'https://www.novotel.com/gb/hotel-B197/index.shtml'.replace('hotel-B197', 'hotel/B197')]) assert.equal(accorPage(u), page);
+    for (const u of ['https://all.accor.com/', 'https://thehoxton.com/london/shoreditch/', 'https://example.com/hotel/B197/', null]) assert.equal(accorPage(u), null);
+});
