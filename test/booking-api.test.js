@@ -31,7 +31,10 @@ test('a price with an unclear meaning is given only when the hotel\'s own price 
     const unknown = read('taxed'); for (const room of unknown.rooms) for (const r of room.rates) { r.tax_inclusive = null; r.price_total = null; r.tax = null; }
     assert.equal((await readAnswer(unknown, stay)).status, 'unproven'); const same = await readAnswer(unknown, stay, { official: { total: 1411, currency: 'GBP' } }); assert.equal(low(same), 1415); assert.ok(same.rows.every((r) => r.priceTotalInclTax > 0));
     const less = await readAnswer(unknown, stay, { official: { total: 1650, currency: 'GBP' } }); assert.equal(low(less), 1415); assert.ok(less.rows.every((r) => r.priceTotalInclTax === null));
-    const whole = read('wrong'); const w = await readAnswer(whole, stay, { official: { total: 2950, currency: 'AED' } }); assert.equal(low(w), 2295.96); // the figure is for the whole stay
+    for (const drop of [false, true]) { // since the evening of 31 Dec the service no longer names the booking page
+        const whole = read('wrong'); if (drop) delete whole.booking_url; const w = await readAnswer(whole, stay, { official: { total: 2950, currency: 'AED' } }); assert.equal(low(w), 2295.96); // the figure is for the whole stay
+        assert.equal((await readAnswer(whole, stay)).status, 'unproven');
+    }
     for (const official of [null, { total: 882, currency: 'AED' }]) assert.equal((await readAnswer(read('wrong'), stay, { official })).status, 'unproven');
     assert.equal((await readAnswer(read('taxed'), stay, { official: { total: 400, currency: 'GBP' } })).status, 'unproven');
     assert.equal((await readAnswer(read('taxed'), stay, { official: { total: 1800, currency: 'USD' }, rate: async () => ({ rate: 1.27 }) })).status, 'ok');
@@ -47,6 +50,8 @@ test('the client counts credits, hides its key, does not repeat a refusal and st
     const seen = []; const api = (o) => createBookingApi('sk-secret', { retryMs: 5, onCredits: (n) => seen.push(n), ...o }); const ask = { url: 'https://hotel.example/', checkIn: '2027-03-10', nights: 2, adults: 2, childrenAges: [8], currency: 'KWD' };
     calls = []; reply = (n) => (n === 1 ? { status: 429, body: { detail: 'rate limit' } } : { status: 200, headers: { 'x-credits-charged': '4', 'x-credits-remaining': '96' }, body: { ok: 1 } });
     const a = api({ spent: 8 }); await a.rates(ask); assert.equal(calls.length, 2); assert.equal(a.credits, 12); assert.equal(a.left, 96); assert.deepEqual(seen, [12]); assert.equal(calls[1].body.currency, 'USD'); assert.deepEqual(calls[1].body.children_ages, [8]); assert.equal(a.reserved, 0);
+    calls = []; reply = (n) => (n < 3 ? { status: 503, body: { detail: 'no render worker available, retry shortly' } } : { status: 200, body: { ok: 1 } });
+    assert.deepEqual(await a.rates(ask), { ok: 1 }); assert.equal(calls.length, 3); // all its workers in use: a wait, not a refusal
     calls = []; reply = () => ({ status: 503, body: { detail: 'key sk-secret: the hotel website could not complete this quote' } });
     await assert.rejects(a.rates(ask), (e) => e.status === 503 && !e.message.includes('sk-secret')); assert.equal(calls.length, 1); assert.equal(a.dead, null);
     reply = () => ({ status: 402, body: { detail: 'insufficient credits' } }); await assert.rejects(a.rates(ask)); assert.match(a.dead, /insufficient/); calls = []; await assert.rejects(a.rates(ask), (e) => e.skipped); assert.equal(calls.length, 0);

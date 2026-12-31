@@ -265,23 +265,23 @@ async function askBookingApi(sum, base, name, page, ages = childrenAges) {
         bookingOpen++; sum.bookingOpen = true;
         const ask = (address) => ba.rates({ url: address, checkIn, nights, adults, childrenAges: ages, currency });
         // No booking page found on the website: the hotel's own booking link, when Google's page has it, names that page. A refusal is never asked again
-        const link = page?.officialUrl; bookingAnswers.set(id, ask(url).then((json) => ({ json, asked: 'website' })).catch((e) => { if (e.status !== 422 || !link || link === url || halted() || deadline.leftMs() < 150_000) throw e; log.debug(`${name}: ${e.message}; asking with its booking link`); return ask(link).then((json) => ({ json, asked: 'link' })); }));
+        const link = page?.officialUrl; bookingAnswers.set(id, ask(url).then((json) => ({ json, address: url })).catch((e) => { if (e.status !== 422 || !link || link === url || halted() || deadline.leftMs() < 150_000) throw e; log.debug(`${name}: ${e.message}; asking with its booking link`); return ask(link).then((json) => ({ json, address: link })); }));
     }
     try {
-        const { json: answer, asked } = await bookingAnswers.get(id); if (debugSaveHtml && isOwnerActor()) await Actor.setValue(`BOOKING-${id.replace(/[^\w-]/g, '_').slice(0, 200)}`, answer);
-        const a = await readAnswer(answer, { checkIn, checkOut, nights, adults, children: ages.length }, { official: ruler(page), rate: fxRate, asked });
+        const { json: answer, address } = await bookingAnswers.get(id); if (debugSaveHtml && isOwnerActor()) await Actor.setValue(`BOOKING-${id.replace(/[^\w-]/g, '_').slice(0, 200)}`, answer);
+        const a = await readAnswer(answer, { checkIn, checkOut, nights, adults, children: ages.length }, { official: ruler(page), rate: fxRate });
         sum.bookingApiStatus = a.status;
         if (a.status !== 'ok') { log.info(`booking service, ${name}: ${a.status}`); return []; }
         const fx = a.currency !== currency.toUpperCase() ? await fxRate(a.currency, currency).catch((e) => { log.warning(e.message); return null; }) : null;
         const rows = a.rows.map((r) => {
-            const row = makeRate({ ...base, ...r, source: 'booking_api', engine: 'booking_page', provider: 'official_booking_engine', currencyReturned: a.currency, bookingUrl: a.bookingUrl, sourceUrl: sum.website, pricePerNightInclTax: r.priceTotalInclTax != null ? r.priceTotalInclTax / nights : null });
+            const row = makeRate({ ...base, ...r, source: 'booking_api', engine: 'booking_page', provider: 'official_booking_engine', currencyReturned: a.currency, bookingUrl: a.bookingUrl || page?.officialUrl || address, sourceUrl: sum.website, pricePerNightInclTax: r.priceTotalInclTax != null ? r.priceTotalInclTax / nights : null });
             return fx ? applyFx(row, fx, currency) : row;
         });
-        setLowestDirect(sum, rows, currency); sum.priceSite = hostOf(a.bookingUrl) || hostOf(sum.website);
+        setLowestDirect(sum, rows, currency); sum.priceSite = hostOf(a.bookingUrl || page?.officialUrl) || hostOf(sum.website);
         return rows;
     } catch (e) {
-        sum.bookingApiStatus = e.skipped ? 'skipped' : e.status === 422 ? 'not_supported' : e.status === 503 ? 'refused' : 'error';
-        log[(e.status === 422 || e.status === 503) && !debugSaveHtml ? 'debug' : 'warning'](`${name}: ${e.message}`); return [];
+        sum.bookingApiStatus = e.skipped ? 'skipped' : e.status === 422 ? 'not_supported' : e.status === 503 && !e.busy ? 'refused' : 'error';
+        log[(e.status === 422 || (e.status === 503 && !e.busy)) && !debugSaveHtml ? 'debug' : 'warning'](`${name}: ${e.message}`); return [];
     }
 }
 
