@@ -256,9 +256,10 @@ function ruler(p) {
 }
 const withoutTracking = (url) => { try { const u = new URL(url); for (const k of [...u.searchParams.keys()]) if (/^(utm_|gclid|fbclid|gad_)/i.test(k)) u.searchParams.delete(k); return u.href; } catch { return url; } };
 async function askBookingApi(sum, base, name, page, ages = childrenAges) {
+    const accor = !!sum.website && (!!accorPage(sum.website) || chainOf(name) === 'accor'); // the one chain the service reads that this Actor cannot
     const several = [siteInfo.get(sum.hotelKey), siteInfo.get(sum.website)].some((x) => /several hotels/.test(x?.unsupported || ''));
-    if (!ba || sum.lowestDirect != null || sum.googleOfficial != null || !sum.website || sum.notOnSale || several || NOTHING_TO_ASK.test(sum.directStatus) || !/^(not_used|not_attempted|no_official_price|no_rates_on_google|no_prices)$/.test(sum.googleStatus) || !(independent(name, sum.website) || accorPage(sum.website))) return [];
-    const { checkIn, checkOut } = day(); const url = accorPage(sum.website) || withoutTracking(sum.website); const id = `${sum.googleEntityKey || url}|${checkIn}`;
+    if (!ba || sum.lowestDirect != null || sum.googleOfficial != null || !sum.website || sum.notOnSale || several || NOTHING_TO_ASK.test(sum.directStatus) || !/^(not_used|not_attempted|no_official_price|no_rates_on_google|no_prices)$/.test(sum.googleStatus) || !(independent(name, sum.website) || accor)) return [];
+    const { checkIn, checkOut } = day(); const url = accorPage(sum.website) || (accor && accorPage(page?.officialUrl)) || withoutTracking(sum.website); const id = `${sum.googleEntityKey || url}|${checkIn}`;
     if (!bookingAnswers.has(id)) {
         if (ba.dead || deadline.closing() || deadline.leftMs() < 150_000 || halted() || ba.credits + ba.reserved + CALL_CREDITS > booking.cap) { sum.bookingApiStatus = 'skipped'; return []; }
         if (eventsLeft(BOOKING_STAY) <= bookingOpen) { sum.bookingApiStatus = 'over_budget'; return []; } // never ask for a hotel that cannot be paid for

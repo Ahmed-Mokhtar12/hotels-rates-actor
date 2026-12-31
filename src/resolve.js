@@ -21,8 +21,8 @@ const accorCode = (url) => { try { const u = new URL(url); return /(^|\.)(accor|
 // The hotel's page on Accor's website, whatever form Google lists it in (sofitel.accor.com/hotels/B197?..., lien_externe.svlt?code_hotel=6541)
 export function accorPage(url) {
     try {
-        const u = new URL(url); if (!/(^|\.)(accor|accorhotels|ibis|novotel|mercure|sofitel|pullmanhotels|movenpick|swissotel)\.com$/i.test(u.hostname)) return null;
-        const code = (u.pathname.match(/\/hotels?\/([A-Z0-9]{4})(?:[/.]|$)/i) || (u.searchParams.get('code_hotel') || '').match(/^([A-Z0-9]{4})$/i))?.[1]; return code ? `https://all.accor.com/hotel/${code.toUpperCase()}/index.en.shtml` : null;
+        const u = new URL(url); if (!/(^|\.)(accor|accorhotels|ibis|novotel|mercure|sofitel|pullmanhotels|movenpick|swissotel|raffles|fairmont|adagio-city)\.com$/i.test(u.hostname)) return null;
+        const code = (/adagio-city/i.test(u.hostname) ? u.pathname.match(/^\/(?:[a-z]{2}\/)?([a-z][0-9][a-z0-9]{2})(?:\/|$)/i) : u.pathname.match(/\/hotels?\/([A-Z0-9]{4})(?:[/.]|$)/i) || (u.searchParams.get('code_hotel') || '').match(/^([A-Z0-9]{4})$/i))?.[1]; return code ? `https://all.accor.com/hotel/${code.toUpperCase()}/index.en.shtml` : null;
     } catch { return null; }
 }
 export const hotelCode = (url) => { const c = chainOfSite(url); return (c && chainCodeFromUrl(c, url)) || accorCode(url); };
