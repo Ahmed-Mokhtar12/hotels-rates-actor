@@ -4,7 +4,7 @@ Updated: 2027-01-01
 ## 1 Jan 2027, 23:25 Dubai — immediate start of the prices refused again, nothing published
 - The owner chose at 23:20 to start the new prices now and publish chains, independents and Accor if Apify accepts them. Apify's API answered `403 cannot-modify-actor-pricing-with-immediate-effect` (at least 2 weeks), although its support assistant had confirmed that the wait does not apply without paying users.
 - Read back after the try: the price list is exactly as before. In force `hotel-stay` $0.004; the four events start on 13 Jan 2027, 14:29:45 UTC. Live code is still 0.1.30.
-- A letter to a person at Apify support is ready and waits for the owner. If they start the prices: last dev test, then publish from this branch (the release candidate cdcf8eb is merged in). If not: the chains go out on 13 Jan as planned, independents and Accor after `independent-stay` is entered.
+- A letter asking for a person at Apify support was sent at 23:25 with the owner's OK; no answer yet. If they start the prices: last dev test, then publish from this branch (the release candidate cdcf8eb is merged in). If not: the chains go out on 13 Jan as planned, independents and Accor after `independent-stay` is entered.
 - Trap: an entry added now in front of the one of 13 January would lose `independent-stay` on that day, because the scheduled list holds four events only. Ask Apify to replace it, not to add to it.
 
 ## 31 Dec, evening — booking service for independents and Accor (dev build 0.1.147, tag `supplier-test`, NOT published)
