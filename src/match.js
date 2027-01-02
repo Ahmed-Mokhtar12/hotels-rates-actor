@@ -50,6 +50,14 @@ function cityWords(address) {
     return new Set();
 }
 
+// One hotel's address, used to judge its neighbours: without the hotel's own name, which some addresses carry ("Pyramisa Hotel, 60 Giza St, Giza") and which would vouch for every hotel nearby
+export function areaAround(address, name) {
+    const city = cityWords(address); const own = norm(name).filter((w) => !city.has(w) && !GENERIC.has(w) && !FILLER.has(w));
+    return own.length && address ? String(address).split(/([\s,،]+)/).filter((w) => !norm(w).some((x) => own.includes(x))).join('') : address;
+}
+// Words that only say what kind of house it is: "Witt Istanbul Suites" and "Witt Istanbul Hotel" can be one hotel
+export const placeWords = (words) => words.filter((w) => !GENERIC.has(w) && !FILLER.has(w));
+
 // The place a typed word belongs to: the whole part between commas, or "new york" for "york"
 const PLACE_START = /^(new|las|los|san|santa|sao|saint|el|al|abu|ras|sharm|umm|fort|port|north|south|east|west|kuala|rio|tel|hong|long|salt|cape|den|la|le)$/;
 export function placePhrase(input, words) {

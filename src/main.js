@@ -209,7 +209,7 @@ async function ownSite(sum, base, name, ages = childrenAges, page = null) {
         // The hotel's own booking link, when Google's page of the hotel has it, names the booking page without a search on the website
         let info = siteInfo.get(sum.website) || { target: targetFromUrl(sum.website) || targetFromUrl(page?.officialUrl) };
         // An independent hotel can use a booking engine this Actor reads: look for its link on the hotel's page. Chain sites have their own.
-        if (!info.target && !info.unsupported && !info.none) info = !useGooglePrices && independent(name, sum.website) ? { none: true, ...await detect(sum.website, { http }) } : { none: true };
+        if (!info.target && !info.unsupported && !info.none) info = !useGooglePrices && independent(name, sum.website) ? { none: true, ...await detect(sum.website, { http, browser }) } : { none: true };
         siteInfo.set(sum.website, info);
         if (!info.target) { sum.directStatus = 'engine_unsupported'; return []; }
         // a link found on the website can belong to a sister hotel; an address of the hotel itself cannot
@@ -331,7 +331,7 @@ async function processHotel(raw) {
                 const target = targetFromUrl(inputStr);
                 if (target) return { target };
                 if (/(^|\.)rotana\.com\//i.test(inputStr.replace(/^https?:\/\//, ''))) return { unsupported: 'rotana (hotel not in id map yet)' };
-                return detect(inputStr, { http });
+                return detect(inputStr, { http, browser });
             })();
             siteInfo.set(hotelKey, info); siteName = info.name || null;
             if (info.target) { const own = await ownEngine(info.target, sum, base, nameHint); siteName ||= own.hotelName; out.push(...own.rows); } else {

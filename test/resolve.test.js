@@ -39,6 +39,14 @@ test('the right name with the wrong city is refused, with the right one accepted
     const wrong = await g.byName('Atlantis The Palm Riyadh'); assert.equal(wrong.ok, false); assert.equal(wrong.status, 'wrong_place');
     assert.equal((await g.byName('Atlantis The Palm, Dubai, UAE')).key, 'ChAtlantisPalm1');
 });
+test('a hotel whose address carries its own name is not confused with its neighbours', async () => {
+    HOTELS.ChPyramisa00001 = { name: 'Pyramisa Suites Hotel', address: 'Pyramisa Hotel, 60 Giza St, Dokki, Giza Governorate, Egypt', geo: [30.04, 31.21] }; HOTELS.ChNovotelBorg01 = { name: 'Novotel Cairo El Borg', address: 'Cairo, Egypt', geo: [30.04, 31.22] };
+    const r = await google({ 'hotels in': ['ChNovotelBorg01', 'ChPyramisa00001'], pyramisa: ['ChPyramisa00001', 'ChNovotelBorg01'] }).byName('Pyramisa Suites Hotel, Cairo'); assert.equal(r.key, 'ChPyramisa00001');
+});
+test('"suites" typed for a hotel that now calls itself a hotel is not a place far away', async () => {
+    HOTELS.ChWitt00000001 = { name: 'Witt Istanbul Hotels', address: 'Defterdar Ykş. No:26, 34433 Beyoğlu/İstanbul, Türkiye', geo: [41.03, 28.98] };
+    const r = await google({ 'hotels in': [1, 2, 3, 4, 5].map((n) => `ChRiyadhHotel0${n}`), witt: ['ChWitt00000001'] }).byName('Witt Istanbul Suites, Istanbul'); assert.equal(r.key, 'ChWitt00000001');
+});
 test('an empty search page is not "no such hotel"', async () => {
     const r = await google({}).byName('Fairmont Dubai'); assert.equal(r.status, 'not_read'); assert.equal(r.final, false);
 });

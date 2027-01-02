@@ -13,8 +13,12 @@ import * as langham from './engines/langham.js';
 import * as hworld from './engines/hworld.js';
 import * as bestwestern from './engines/bestwestern.js';
 import * as webhotelier from './engines/webhotelier.js';
+import * as pegasus from './engines/pegasus.js';
+import * as hotelrunner from './engines/hotelrunner.js';
+import * as easyreservations from './engines/easyreservations.js';
+import * as istbooking from './engines/istbooking.js';
 
-export const SUPPORTED = { cloudbeds, siteminder, rotana, rosewood, aman, fourseasons, travelodge, ihotelier, mandarin, langham, hworld, bestwestern, webhotelier };
+export const SUPPORTED = { cloudbeds, siteminder, rotana, rosewood, aman, fourseasons, travelodge, ihotelier, mandarin, langham, hworld, bestwestern, webhotelier, pegasus, hotelrunner, easyreservations, istbooking };
 const OTHER = [['synxis', /be\.synxis\.com/i], ['dedge', /secure-hotel-booking\.com|availpro/i], ['ihotelier', /travelclick\.com|ihotelier/i], ['profitroom', /profitroom\.com/i],
     ['mews', /app\.mews\.com\/distributor|mews\.li/i], ['ezee', /ipms247\.com/i], ['mirai', /mirai\.com/i], ['simplotel', /simplotel/i], ['staah', /staah/i]];
 const CHAIN = /marriott\.com|hilton\.com|accor\.com|ihg\.com|hyatt\.com\/.*book|radissonhotels\.com|wyndhamhotels\.com|fourseasons\.com|kempinski\.com|jumeirah\.com\/.*book/i;
@@ -122,19 +126,34 @@ export function bookingPages(html, base) {
     return new Set(top.map((x) => x.name)).size === 1 || (top.length === 1) ? top.slice(0, 2).map((x) => x.url) : [];
 }
 export const detect = async (website, tools) => ownCopy(await readSite(website, tools));
-async function readSite(website, { http }) {
+async function readSite(website, { http, browser = null }) {
     const home = await http.request(website);
     const name = hotelNameFromHtml(home.text);
     let r = scanHtml(home.text); const pages = bookingPages(home.text, home.url || website);
-    if (r.target) return { ...r, name };
+    const withPages = (x) => ({ ...x, name, ...(pages.length ? { pages } : {}) }); // the links stay known: another reader may be asked when ours finds no price
+    if (r.target) return withPages(r);
     for (const link of bookLinks(home.text, home.url)) {
-        const t = targetFromUrl(link); if (t) return { target: t, name };
+        const t = targetFromUrl(link); if (t) return withPages({ target: t });
         if (new URL(link).host !== new URL(home.url).host) continue;
-        try { const p = await http.request(link); const r2 = scanHtml(p.text); if (r2.target) return { ...r2, name }; r = r.unsupported ? r : r2; if (!pages.length) pages.push(...bookingPages(p.text, p.url)); } catch { /* ignore hop errors */ }
+        try { const p = await http.request(link); const r2 = scanHtml(p.text); if (r2.target) return withPages(r2); r = r.unsupported ? r : r2; if (!pages.length) pages.push(...bookingPages(p.text, p.url)); } catch { /* ignore hop errors */ }
         break;
     }
-    return { ...r, name, ...(pages.length ? { pages } : {}) };
+    const group = (x) => /several hotels|chain_own/.test(x.unsupported || ''); if (!pages.length && !group(r) && browser) {
+        // Many sites write their booking link with a script: the same page, opened once in a normal Chrome, has it
+        const base = home.url || website; const links = (html) => { const s = scanHtml(html); const p = group(s) ? [] : bookingPages(html, base); return s.target || p.length ? { target: s.target, pages: p } : null; };
+        const seen = (await browser.read(base, { shown: links, timeoutMs: 20000 }).catch(() => null))?.shown;
+        pages.push(...(seen?.pages || [])); if (seen?.target) return withPages({ target: seen.target });
+    }
+    // reservations.hotel.com: the front door of a booking system under the hotel's own name. Opened once, it shows which system and which hotel number it is
+    const door = browser && pages.length === 1 && isFrontDoor(pages[0]) ? pages[0] : null;
+    if (door) {
+        const at = await browser.read(door, { wants: { ihotelier: (u) => IHOTELIER_HOTEL.test(u) }, timeoutMs: 20000 }).catch(() => null); const code = at?.answers.ihotelier?.url.match(IHOTELIER_HOTEL)?.[1];
+        const t = code ? { engine: 'ihotelier', code, host: new URL(door).host, site: siteKey(door) } : at ? targetFromUrl(at.url) : null; if (t) return withPages({ target: t });
+    }
+    return withPages(r);
 }
+const IHOTELIER_HOTEL = /^https:\/\/api\.amd\.galaxy\.tf\/be5-entity\/v\d\/hotels\/(\d+)\//;
+const isFrontDoor = (url) => { const u = new URL(url); return !BOOKING_HOST.test(u.hostname) && OWN_BOOKING_HOST.test(u.hostname) && u.pathname.length < 2 && !u.search; };
 
 // Fallback name from a URL when the site blocks us: last meaningful path slug, else domain words.
 const BRAND = /^(jw|hyatt|andaz|alila|hilton|doubletree|conrad|waldorf|hampton|canopy|curio|marriott|sheraton|westin|ritz|courtyard|fairfield|renaissance|aloft|moxy|ihg|intercontinental|crowne|holiday|staybridge|kimpton|indigo|voco|novotel|ibis|mercure|sofitel|pullman|movenpick|fairmont|swissotel|raffles|radisson|park|ramada|wyndham|rotana|jumeirah|shangri|kempinski|anantara|millennium|copthorne|rove|citymax|grand|the)$/i;

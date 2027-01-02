@@ -1,6 +1,6 @@
 // Which Google hotel does a typed name or a web address mean? Every listed hotel is compared before one is accepted,
 // and an answer is kept for the whole run, so a hotel never changes between dates.
-import { nameFit, similar, distanceKm, placeArea, chainOfSite, splitCountry, norm, placePhrase, searchText } from './match.js';
+import { nameFit, similar, distanceKm, placeArea, chainOfSite, splitCountry, norm, placePhrase, searchText, areaAround, placeWords } from './match.js';
 import { siteKey, nameFromUrl } from './detect.js';
 import { chainCodeFromUrl } from './directrate.js';
 import { geoList } from './google.js';
@@ -105,7 +105,7 @@ export function createResolver({ read, urls, maxPages = 3 }) {
             for (let n = 0; n < maxPages; n++) {
                 pick = await load(pick); read1.set(pick.key || pick.name, pick);
                 if (!isHotelPage(pick.page)) { unread++; read1.get(pick.key || pick.name).bad = true; }
-                fits = all.map((x) => { const y = read1.get(x.key || x.name) || x; return { c: y, f: nameFit(input, y.name, y.page?.address || pick.page.address, chainOf) }; }).filter((x) => !x.c.bad);
+                fits = all.map((x) => { const y = read1.get(x.key || x.name) || x; return { c: y, f: nameFit(input, y.name, y.page?.address || areaAround(pick.page.address, pick.name), chainOf) }; }).filter((x) => !x.c.bad);
                 fits.sort((x, y) => rank(y.f) - rank(x.f) || x.f.unplaced.length - y.f.unplaced.length || x.f.untyped - y.f.untyped);
                 if (!fits.length || fits[0].c.page) break;
                 pick = fits[0].c;
@@ -116,7 +116,7 @@ export function createResolver({ read, urls, maxPages = 3 }) {
             const others = all.length > 1 ? fits.slice(1) : opened ? await rivals(input, opened, best) : [];
             const tie = others.filter((x) => rank(x.f) >= Math.min(1, rank(best.f)) && rank(x.f) >= rank(best.f) && (best.f.confidence === 'medium' || x.f.untyped <= best.f.untyped) && x.f.unplaced.length <= best.f.unplaced.length && x.c.name !== best.c.name);
             if (best.f.confidence === 'ambiguous' || (tie.length && best.f.confidence !== 'exact')) return { ok: false, status: 'ambiguous_name', options: names([best.c, ...tie.map((x) => x.c), ...others.map((x) => x.c)]), final: true };
-            const far = best.f.unplaced.length ? await isFar(placePhrase(input, best.f.unplaced), best.c.geo) : false;
+            const away = placeWords(best.f.unplaced); const far = away.length ? await isFar(placePhrase(input, away), best.c.geo) : false;
             if (far === null) return { ok: false, status: 'not_read', options: names([best.c]), final: false };
             if (far) return { ok: false, status: 'wrong_place', options: names([best.c]), final: true };
             return done(best.c, best.f.confidence);
@@ -131,7 +131,7 @@ export function createResolver({ read, urls, maxPages = 3 }) {
         const near = (opened.page.nearby || []).map((x) => ({ ...x, geo: null }));
         const more = chainOf(input) && norm(splitCountry(input).text).length <= 3 ? listOf(await read(urls.search(`${input} hotels`))).list : [];
         const byKey = new Map([...near, ...more].filter((x) => x.key !== opened.key && x.name !== opened.name).map((x) => [x.key, x]));
-        return [...byKey.values()].map((c) => ({ c, f: nameFit(input, c.name, opened.page.address, chainOf) })).filter((x) => rank(x.f) >= 1);
+        return [...byKey.values()].map((c) => ({ c, f: nameFit(input, c.name, areaAround(opened.page.address, opened.name), chainOf) })).filter((x) => rank(x.f) >= 1);
     }
 
     async function byUrl(url, candidates) {
