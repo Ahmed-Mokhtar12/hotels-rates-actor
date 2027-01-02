@@ -1,6 +1,10 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2026-12-30
 
+## 2 Jan 2027 — PUBLISHED as public build 0.1.31 (from branch claude/project-thread-rilcel)
+- Live code = this branch's cdcf8eb with changelog and listing dates (checked: of 50 files only the changelog differs). Newer status: STATUS.md on claude/project-thread-rilcel. The 13 January plan below is void: Apify support started the prices on 1 Jan, 19:58 UTC.
+- Canary 0.1.2: its first run failed only because it was started with an empty input. Run again with `{"actorId":"9Ffh7ZOXuMvzqkfKX","service":true}`: 6 of 6 hotels, price service ok. The schedule has the right input.
+
 ## 30 Dec, 15:20 Dubai — big test of the chains and release candidate (dev 0.1.136, NOT published)
 - 16:25 Dubai: check-out date, number of nights and "each night" merged (39ec75c), dev 0.1.137. The form's example (Hilton + Mandarin Oriental, 3 nights one by one) works live: 5 of 6 priced, New Year's Eve sold out at the Hilton; 3 credits a run, so at most about 90 a month for Apify's daily test.
 - 16:50 Dubai, dev 0.1.138 (owner at 16:40: "I agree ... to publish what we have reached at the moment"; prices and lists still to be confirmed by him, so nothing is out):
