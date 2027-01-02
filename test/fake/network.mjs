@@ -55,12 +55,12 @@ globalThis.fetch = async (url, opt = {}) => {
     if (u.hostname === 'api.scrapercompany.com') {
         const b = JSON.parse(opt.body); note({ booking: b.url, currency: b.currency });
         if (F.bookingApi === 'refuses') return json({ detail: `refused for ${opt.headers['x-api-key']}` }, 503);
-        if (F.bookingLink && b.url !== F.bookingLink) return json({ detail: 'could not find a supported booking engine' }, 422);
+        if ((F.siteLink || F.bookingLink) && b.url !== (F.siteLink || F.bookingLink)) return json({ detail: 'could not find a supported booking engine' }, 422);
         const out = new Date(Date.parse(b.check_in) + b.nights * 864e5).toISOString().slice(0, 10);
         return new Response(JSON.stringify({ source_url: b.url, booking_url: 'https://be.synxis.example/?hotel=1', check_in: b.check_in, check_out: out, nights: b.nights, search_parameters: { adults: b.adults }, sold_out: false,
             rooms: [{ name: 'Double', available: true, max_occupancy: 2, rates: [{ price: 100, price_total: 112 * b.nights, currency: b.currency, rate_plan: 'Flexible', refundable: true, tax_inclusive: false, access_type: 'public' }, { price: 90, price_total: 100.8 * b.nights, currency: b.currency, rate_plan: 'Flexible', tax_inclusive: false, access_type: 'member' }] }] }), { status: 200, headers: { 'content-type': 'application/json', 'x-credits-charged': '4', 'x-credits-remaining': '80' } });
     }
-    if (F.website && u.hostname === new URL(F.website).hostname) { note({ site: u.href }); return html('<html><title>Casa</title></html>'); }
+    if (F.website && u.hostname === new URL(F.website).hostname) { note({ site: u.href }); return html(`<html><title>Casa</title>${F.siteLink ? `<a href="${F.siteLink}">Book now</a>` : ''}</html>`); }
     if (u.hostname === 'www.rosewoodhotels.com') {
         note({ own: u.searchParams.get('hotelId') });
         if (F.ownSite === 'refuses') return html('no', 403);

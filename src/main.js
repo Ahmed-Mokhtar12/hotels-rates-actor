@@ -269,8 +269,17 @@ async function askBookingApi(sum, base, name, page, ages = childrenAges) {
         if (eventsLeft(BOOKING_STAY) <= bookingOpen) { sum.independentApiStatus = 'over_budget'; return []; } // never ask for a hotel that cannot be paid for
         bookingOpen++; sum.bookingOpen = true;
         const ask = (address) => ba.rates({ url: address, checkIn, nights, adults, childrenAges: ages, currency });
-        // No booking page found on the website: the hotel's own booking link, when Google's page has it, names that page. A refusal is never asked again
-        const link = page?.officialUrl; bookingAnswers.set(id, ask(url).then((json) => ({ json, address: url })).catch((e) => { if (e.status !== 422 || !link || link === url || halted() || deadline.leftMs() < 150_000) throw e; log.debug(`${name}: ${e.message}; asking with its booking link`); return ask(link).then((json) => ({ json, address: link })); }));
+        // No booking page found on the website (422, free): the booking link the website itself has, then the one on Google's page of the hotel. A refusal is never asked again
+        const pages = [siteInfo.get(sum.hotelKey), siteInfo.get(sum.website)].flatMap((x) => x?.pages || []);
+        const addresses = [...new Set([url, ...pages, page?.officialUrl].filter(Boolean))].slice(0, 4);
+        bookingAnswers.set(id, (async () => {
+            for (let i = 0; ; i++) {
+                try { return { json: await ask(addresses[i]), address: addresses[i] }; } catch (e) {
+                    if (e.status !== 422 || i + 1 >= addresses.length || halted() || deadline.leftMs() < 150_000) throw e;
+                    log.debug(`${name}: ${e.message}; asking with its booking link`);
+                }
+            }
+        })());
     }
     try {
         const { json: answer, address } = await bookingAnswers.get(id); if (debugSaveHtml && isOwnerActor()) await Actor.setValue(`BOOKING-${id.replace(/[^\w-]/g, '_').slice(0, 200)}`, answer);

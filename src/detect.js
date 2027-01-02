@@ -81,19 +81,48 @@ function bookLinks(html, base) {
     }
     return [...new Set(out)];
 }
+// The hotel's own booking page, as its website links to it: an address of a known booking system, or a part of the hotel's own site made for booking (book.hotel.com).
+// Only the address is read here, nothing is opened. Two different hotels' booking pages and no way to tell them apart: none.
+const BOOKING_HOST = /(^|\.)(synxis\.com|secure-hotel-booking\.com|d-edge\.com|travelclick\.com|ihotelier\.com|profitroom\.com|mews\.com|mews\.li|ipms247\.com|mirai\.com|simplotel\.com|simplebooking\.(it|com)|blastness(booking)?\.com|istbooking\.com|pegsbe\.com|reztrip\.com|hotelrunner\.com|resavenue\.com|sabeeapp\.com|heytravel\.net|bookassist\.(com|org)|roiback\.com|hotetec\.com|omnibees\.com|guestcentric\.(net|com)|verticalbooking\.com|staah\.(net|com)|cloudbeds\.com|direct-book\.com|thebookingbutton\.com|book-directonline\.com|reserve-online\.net|hopenapi\.com|reservhotel\.com|rategain\.com|avvio\.com|windsurfercrs\.com|webrezpro\.com|littlehotelier\.com)$/i;
+const OWN_BOOKING_HOST = /^(book|booking|bookings|reserve|reservas?|reservations?|reservation|rez|ibe|be|bookdirect)\./i;
+const NOT_ROOMS = /restaurant|dining|table|spa\b|gift|voucher|giftpro|zenchef|sevenrooms|opentable|resy\.com|thefork|policy|politique|conditions|privacy|legal|accessib|trattament|static|cdn|\.(js|css|png|jpe?g|svg|ico|woff2?)(\?|$)/i;
+const OWN_BOOKING_PATH = /\/(property)?ibe\d?(\/|$)|\/booking-?engine(\/|$)/i;
+const label = (h) => h.replace(OWN_BOOKING_HOST, '').replace(/^www\./i, '').split('.')[0].replace(/[^a-z0-9]/gi, '').toLowerCase();
+export function bookingPages(html, base) {
+    const found = new Map(); const shared = new Map(); let home; try { home = new URL(base); } catch { return []; }
+    // memmohotels.com/alfama and book.memmoalfama.com: a word of the page's address counts too
+    const mine = label(home.hostname); const words = home.pathname.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 4 && !/^(hotels?|index|home|overview)$/.test(w));
+    const named = (h) => { const x = label(h); const hits = words.filter((w) => x.includes(w)).length; return x.length > 3 && (x === mine || (mine.includes(x) && !/^hotels?$/.test(x)) || (x.includes(mine) && x.length - mine.length < 8) || (hits && hits === words.length)) ? 2 + hits / 10 : 0; };
+    for (const m of decode(String(html).replace(/\\\//g, '/').replace(/\\u0026/gi, '&')).matchAll(/https?:\/\/[^\s"'<>\\)\]}|]+/g)) {
+        let u; try { u = new URL(m[0].replace(/[\u200b-\u200f\ufeff]|%E2%80%8B/g, '')); } catch { continue; }
+        const own = siteKey(u.href) === siteKey(home.href); const known = BOOKING_HOST.test(u.hostname);
+        if (!(known || OWN_BOOKING_HOST.test(u.hostname) || (own && OWN_BOOKING_PATH.test(u.pathname))) || NOT_ROOMS.test(u.href) || u.hostname === home.hostname) continue;
+        for (const [k, v] of [...u.searchParams]) if (!v || /^(offer|promo|utm_|gclid|fbclid|gad_|_g[la]|arrive|depart|check_?(in|out)|date|start)/i.test(k)) u.searchParams.delete(k);
+        if (/promo|offer/i.test(u.pathname)) { u.pathname = '/'; u.search = ''; } // one offer's page: the front page has every rate
+        const bare = u.pathname.length < 2 && !u.search;
+        if (known && bare && /^(www|be|app|book|booking|static)\./i.test(u.hostname)) continue; // the system's front door names no hotel
+        // An address that carries the hotel's own web name is its own, another one may be a sister hotel's
+        const score = Math.max(own ? 2 + words.filter((w) => u.hostname.replace(/-/g, '').includes(w)).length / 10 : 0, named(u.hostname));
+        // Several hotels behind one address of a booking system: the page of a group
+        const hotel = [...u.searchParams].find(([k]) => /^(hotel(_?id)?|id_albergo|regcode|property(_?id)?|id)$/i.test(k))?.[1] || u.pathname; if (known && score < 2) { const seen = shared.get(u.hostname) || new Set(); shared.set(u.hostname, seen.add(hotel)); }
+        const was = found.get(u.hostname); if (!was || score > was.score || (score === was.score && !was.full && !bare)) found.set(u.hostname, { url: u.href, score, full: !bare });
+    }
+    const all = [...found.entries()].filter(([h]) => !(shared.get(h)?.size > 1)).map(([h, x]) => ({ ...x, name: label(h) })).sort((x, y) => y.score - x.score); const top = all.filter((x) => x.score === all[0].score);
+    return new Set(top.map((x) => x.name)).size === 1 || (top.length === 1) ? top.slice(0, 2).map((x) => x.url) : [];
+}
 export const detect = async (website, tools) => ownCopy(await readSite(website, tools));
 async function readSite(website, { http }) {
     const home = await http.request(website);
     const name = hotelNameFromHtml(home.text);
-    let r = scanHtml(home.text);
+    let r = scanHtml(home.text); const pages = bookingPages(home.text, home.url || website);
     if (r.target) return { ...r, name };
     for (const link of bookLinks(home.text, home.url)) {
         const t = targetFromUrl(link); if (t) return { target: t, name };
         if (new URL(link).host !== new URL(home.url).host) continue;
-        try { const p = await http.request(link); const r2 = scanHtml(p.text); if (r2.target) return { ...r2, name }; r = r.unsupported ? r : r2; } catch { /* ignore hop errors */ }
+        try { const p = await http.request(link); const r2 = scanHtml(p.text); if (r2.target) return { ...r2, name }; r = r.unsupported ? r : r2; if (!pages.length) pages.push(...bookingPages(p.text, p.url)); } catch { /* ignore hop errors */ }
         break;
     }
-    return { ...r, name };
+    return { ...r, name, ...(pages.length ? { pages } : {}) };
 }
 
 // Fallback name from a URL when the site blocks us: last meaningful path slug, else domain words.
