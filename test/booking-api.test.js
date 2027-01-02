@@ -11,7 +11,7 @@ let calls = []; let reply = () => ({ status: 200, body: {} });
 const server = createServer((req, res) => { let b = ''; req.on('data', (d) => { b += d; }).on('end', () => { calls.push({ path: req.url, key: req.headers['x-api-key'], body: b ? JSON.parse(b) : null }); const r = reply(calls.length); res.writeHead(r.status, { 'content-type': 'application/json', ...r.headers }); res.end(JSON.stringify(r.body)); }); });
 await new Promise((r) => server.listen(0, '127.0.0.1', r)); server.unref();
 process.env.TEST_BOOKING_API = `http://127.0.0.1:${server.address().port}`;
-const { readAnswer, createBookingApi, askedCurrency } = await import('../src/booking-api.js');
+const { readAnswer, createBookingApi, enoughLeft, askedCurrency } = await import('../src/booking-api.js');
 const low = (a) => Math.min(...a.rows.filter((r) => r.priceCondition === 'public').map((r) => r.priceTotalInclTax ?? r.priceBeforeTax));
 
 test('prices of the stay, with the tax meaning the hotel gives', async () => {
@@ -62,8 +62,9 @@ test('the client counts credits, hides its key, does not repeat a refusal and st
 test('the published Actor uses the service only with a key and a sufficient price for it, our own only when told to', () => {
     const p = (x) => bookingPolicy({ hasKey: true, owner: false, prices: { 'independent-stay': 0.012 }, paying: true, ...x });
     assert.equal(p({}).on, true); assert.equal(p({ hasKey: false }).on, false); assert.equal(p({ prices: { 'hotel-stay': 0.004 } }).on, false); assert.equal(p({ prices: { 'independent-stay': 0.004 } }).on, false); assert.equal(p({ prices: null }).on, false); assert.equal(p({ wanted: false }).on, false); assert.equal(p({ paying: false }).cap, 12); assert.equal(p({ credits: 8 }).cap, 8);
+    assert.equal(p({}).reserve, 0); assert.equal(p({ paying: false }).reserve, 2000); assert.equal(p({ paying: false }).trial, true);
     const own = (x) => bookingPolicy({ hasKey: true, owner: true, prices: null, ...x }); assert.equal(own({}).on, false); assert.equal(own({ wanted: true }).cap, 20); assert.equal(own({ wanted: true, credits: 900 }).cap, 900);
-    assert.equal(stayEvent([{ rowType: 'rate', source: 'booking_api' }]), 'independent-stay');
+    assert.equal(stayEvent([{ rowType: 'rate', source: 'independent_api' }]), 'independent-stay');
 });
 
 test("Accor hotels: Google's address becomes the hotel's page on Accor's website", () => {
@@ -72,4 +73,10 @@ test("Accor hotels: Google's address becomes the hotel's page on Accor's website
     assert.equal(accorPage('https://www.raffles.com/doha/?goto=fiche_hotel&code_hotel=B662&merchantid=seo'), 'https://all.accor.com/hotel/B662/index.en.shtml'); assert.equal(accorPage('https://www.adagio-city.com/b0i5?utm_source=x'), 'https://all.accor.com/hotel/B0I5/index.en.shtml');
     assert.equal(accorPage('https://movenpick.accor.com/en/middle-east/qatar/doha/hotel-doha.html?merchantid=seo-maps-QA-B4N3&sourceid=aw-cen'), 'https://all.accor.com/hotel/B4N3/index.en.shtml');
     for (const u of ['https://www.fairmont.com/en/hotels/doha/fairmont-doha.html', 'https://all.accor.com/', 'https://thehoxton.com/london/shoreditch/', 'https://example.com/hotel/B197/', null]) assert.equal(accorPage(u), null);
+});
+
+test('free accounts are served only while more credits are left than the reserve', async () => {
+    const has = (available) => ({ account: async () => ({ available }) }); const asked = () => { throw new Error('must not be asked'); };
+    assert.equal(await enoughLeft(has(5000), 2000), true); assert.equal(await enoughLeft(has(2000), 2000), false); assert.equal(await enoughLeft(has(undefined), 2000), false);
+    assert.equal(await enoughLeft({ account: async () => { throw new Error('down'); } }, 2000), false); assert.equal(await enoughLeft({ account: asked }, 0), true);
 });

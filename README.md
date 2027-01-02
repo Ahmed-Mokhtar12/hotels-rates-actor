@@ -35,6 +35,7 @@ One hotel-stay is one hotel, one check-in date and one occupancy. You pay only f
 | Marriott, Hilton, Hyatt, IHG, Choice, Premier Inn (UK, Germany): 4 or more hotels of one chain for the same date in one run | **$8** |
 | The same chains: 1 to 3 hotels of the chain | **$15** |
 | Marriott's public rate beside the member rate (`chainPublicRate`), any number of hotels | $18 |
+| Independent hotels and Accor hotels whose booking page this Actor cannot read itself | **$15** |
 
 | Example | Most you pay |
 |---|---|
@@ -44,10 +45,13 @@ One hotel-stay is one hotel, one check-in date and one occupancy. You pay only f
 | 6 Hilton hotels, 14 dates | $0.68 |
 | 50 Marriott hotels, 1 date, member rate | $0.40 |
 | 50 Marriott hotels, 1 date, public and member rate | $0.90 |
+| 10 independent hotels, 7 dates | $1.05 |
 
 The websites of these six chains do not answer automatic reading. Their prices come through a paid service that reads what the chain quotes online to guests who are not signed in. Turn them off with `"useChainApi": false`. Sold out, closed, not readable, not found and duplicate hotels are free. Set a maximum cost per run in Apify: the Actor does not ask for hotels it does not cover.
 
-Accounts on Apify's free plan get a few hotels of the six chains per run as a trial. The service has a monthly limit shared by all users: when it is used up, these hotels come back as a free row that says so.
+Independent hotels and Accor hotels work the same way: this Actor tries the hotel's own booking page first, for $4. Only when it cannot read it, a second paid service reads that page. Turn it off with `"useIndependentApi": false`.
+
+Accounts on Apify's free plan get a few hotels of the six chains and a few independent hotels per run as a trial. The services have a limit shared by all users: when it is used up, these hotels come back as a free row that says so.
 
 ## Which hotels work
 
@@ -57,9 +61,11 @@ Accounts on Apify's free plan get a few hotels of the six chains per run as a tr
 | Four Seasons, Mandarin Oriental, Rosewood, Aman, Langham and Cordis, Steigenberger, IntercityHotel, Best Western, Travelodge (UK), Rove, FIVE | the hotel's own booking page |
 | Rotana | the hotel's own booking page, a few hotels per run |
 | Independent hotels on Cloudbeds, SiteMinder (direct-book.com), WebHotelier or iHotelier | the hotel's own booking page |
-| Accor, Radisson, Wyndham, Meliá, Kempinski, Jumeirah, Address and most independent hotels | **not readable today.** You get a free row with the reason, or Google's price if you turn on `useGooglePrices` |
+| Other independent hotels | the hotel's own booking page, read by a price service. About half of them have a price |
+| Accor (Sofitel, Pullman, Novotel, Mercure, ibis and more), by hotel address or name | the hotel's page on Accor's website, read by the price service. Not yet by chain and city |
+| Radisson, Wyndham, Meliá, Kempinski, Jumeirah, Address | **not readable today.** You get a free row with the reason, or Google's price if you turn on `useGooglePrices` |
 
-About 1 in 10 independent hotels uses a booking system this Actor can read. We say so because a wrong or invented price is worse than none.
+In our test of 146 independent hotels 79 came back with a price. The others were sold out, closed, on a booking system that is not supported yet, or their price did not pass our check. We say so because a wrong or invented price is worse than none.
 
 ## Two ways to use it
 
@@ -135,6 +141,7 @@ Prices are for the whole stay in one room.
 ## How accurate is it?
 
 - **Compared with the official price.** On 30 December 2026 we asked for 828 hotel-stays of the six chains in 12 cities on 4 continents and got a price for 777; most of the others were sold out, closed or beyond that test's own limit. For 250 public prices we could look up what Google shows as the hotel's official price for the same stay: 222 were equal (within 1.5%), in 18 more Google showed the member price, which the Actor gives as `lowestMember`, 6 were within 5% and 4 were further off.
+- **Independent hotels and Accor.** On 31 December 2026 we compared them with the hotel's own price on Google. Independent hotels: 41 of 51 equal or within 5%; most of the others were lower, a cheaper prepaid rate or a price before tax. Accor: 31 of 32 within 1.5%. A price before tax is marked `beforeTax`.
 - **Chains that fail the check are left out.** Radisson, Wyndham and Meliá did not pass it, so the Actor gives no price for them instead of a doubtful one.
 - **A member price is never shown as the public price.** Marriott comes with the member rate, marked as such, unless you ask for the public one.
 - **Right hotel or no price.** A name that fits several hotels gets a free row that asks which one. 54 names with a wrong city: none got a price. When the hotel code in an address belongs to one hotel and the name in it to another, you get a free row that says so.
@@ -154,6 +161,7 @@ Prices are for the whole stay in one room.
 | `checkInDates`, `dateFrom`, `dateTo`, `maxDates` | Many dates |
 | `currency` | The currency for converted prices and for Google: USD, EUR, GBP, AED, SAR, KWD, QAR, BHD, OMR, EGP, JOD, TRY, INR, CHF, JPY, CNY |
 | `useChainApi` | The six chains at $8 or $15 per 1,000. On by default |
+| `useIndependentApi` | Independent hotels and Accor hotels at $15 per 1,000, when this Actor cannot read them itself. On by default |
 | `chainPublicRate` | Marriott: also the public rate, $3 more per 1,000 |
 | `useGooglePrices` | Also booking sites and the price the hotel gives to Google. Off by default |
 | `includeRooms`, `includeAllOffers` | One row for each room rate, one for each booking site |
@@ -176,7 +184,7 @@ The synchronous call waits up to 5 minutes, enough for a list of hotels. For who
 
 **Do you use Google?** To find a hotel when you give only its name, and to list hotels of some chains in a city. A price from Google is given only when you turn on `useGooglePrices`, and then in its own fields.
 
-**Why does my hotel have no price?** The `message` says it: sold out, a longer stay needed, or a website that refuses automatic reading. The Actor does not log in, solve CAPTCHAs or retry against a refusal.
+**Why does my hotel have no price?** The `message` says it: sold out, a longer stay needed, or a website that refuses automatic reading. The Actor itself does not log in, solve CAPTCHAs or retry against a refusal. The price service for independent hotels and Accor does not log in either; when a website does not answer, it may ask again from another network.
 
 **Why is Marriott marked `members`?** The group answer of Marriott holds the price for Marriott Bonvoy members; joining is free. Set `chainPublicRate` for the price everyone can book.
 

@@ -286,13 +286,13 @@ test('whole runs', T, async (t) => {
 
 test('independent hotels: the booking service is asked last, once a hotel, within its limit', async () => {
     const hotels = [0, 1, 2].map((i) => `google:ChTestHotel000${i}`); const fake = { names: ['Casa Barcelona', 'Casa Test Two', 'Casa Test Three'], website: 'https://www.casa.example/', bookingApi: 'sells' }; const ask = { chains: [], locations: [], hotels, useGooglePrices: false };
-    const on = await run(setup({ ...ask, useBookingApi: true }), fake); const asked = (r) => r.req.filter((x) => x.booking);
+    const on = await run(setup({ ...ask, useIndependentApi: true }), fake); const asked = (r) => r.req.filter((x) => x.booking);
     assert.equal(on.code, 0, on.log); assert.equal(asked(on).length, 3); assert.ok(asked(on).every((x) => /\?hotel=\d$/.test(x.booking))); assert.equal(on.sums.length, 3);
-    for (const s of on.sums) { assert.equal(s.status, 'priced'); assert.equal(s.lowestDirect, 112); assert.equal(s.lowestMember, 100.8); assert.equal(s.bookingApiStatus, 'ok'); assert.equal(s.chargedEvent, 'independent-stay'); }
-    assert.ok(on.rates.every((x) => x.source === 'booking_api')); assert.match(on.log, /12 credits used/); assert.doesNotMatch(JSON.stringify(on.rows) + on.log, /scrapercompany|sk-secret/i);
-    const off = await run(setup(ask), fake); assert.equal(asked(off).length, 0); assert.equal(off.rates.length, 0);
-    const few = await run(setup({ ...ask, useBookingApi: true, bookingApiMaxCredits: 4 }), fake); assert.equal(asked(few).length, 1); assert.equal(few.sums.filter((s) => s.bookingApiStatus === 'skipped').length, 2);
-    const no = await run(setup({ ...ask, useBookingApi: true }), { ...fake, bookingApi: 'refuses' }); assert.equal(asked(no).length, 3); assert.equal(no.rates.length, 0); assert.ok(no.sums.every((s) => s.bookingApiStatus === 'refused' && !s.charged && s.message)); assert.doesNotMatch(JSON.stringify(no.rows) + no.log, /sk-secret/);
-    const link = 'https://book.casa.example/?hotel=1'; const second = await run(setup({ ...ask, hotels: hotels.slice(0, 1), useBookingApi: true }), { ...fake, bookingLink: link }); assert.deepEqual(asked(second).map((x) => x.booking), ['https://www.casa.example/?hotel=0', link]); assert.equal(second.sums[0].status, 'priced');
-    const chain = await run(setup({ useBookingApi: true, useGooglePrices: false }), { bookingApi: 'sells' }); assert.equal(asked(chain).length, 0, 'never for a chain');
+    for (const s of on.sums) { assert.equal(s.status, 'priced'); assert.equal(s.lowestDirect, 112); assert.equal(s.lowestMember, 100.8); assert.equal(s.independentApiStatus, 'ok'); assert.equal(s.chargedEvent, 'independent-stay'); }
+    assert.ok(on.rates.every((x) => x.source === 'independent_api')); assert.match(on.log, /12 credits used/); assert.doesNotMatch(JSON.stringify(on.rows) + on.log, /scrapercompany|sk-secret/i);
+    const off = await run(setup({ ...ask, useIndependentApi: false }), fake); assert.equal(asked(off).length, 0); assert.equal(off.rates.length, 0);
+    const few = await run(setup({ ...ask, useIndependentApi: true, bookingApiMaxCredits: 4 }), fake); assert.equal(asked(few).length, 1); assert.equal(few.sums.filter((s) => s.independentApiStatus === 'skipped').length, 2);
+    const no = await run(setup({ ...ask, useIndependentApi: true }), { ...fake, bookingApi: 'refuses' }); assert.equal(asked(no).length, 3); assert.equal(no.rates.length, 0); assert.ok(no.sums.every((s) => s.independentApiStatus === 'refused' && !s.charged && s.message)); assert.doesNotMatch(JSON.stringify(no.rows) + no.log, /sk-secret/);
+    const link = 'https://book.casa.example/?hotel=1'; const second = await run(setup({ ...ask, hotels: hotels.slice(0, 1), useIndependentApi: true }), { ...fake, bookingLink: link }); assert.deepEqual(asked(second).map((x) => x.booking), ['https://www.casa.example/?hotel=0', link]); assert.equal(second.sums[0].status, 'priced');
+    const chain = await run(setup({ useIndependentApi: true, useGooglePrices: false }), { bookingApi: 'sells' }); assert.equal(asked(chain).length, 0, 'never for a chain');
 });

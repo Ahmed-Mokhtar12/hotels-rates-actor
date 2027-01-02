@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.32, 2 January 2027: independent hotels and Accor
+- Independent hotels and Accor hotels that this Actor cannot read itself now come through a paid price service: $15 per 1,000 hotel-stays, only for hotels with a price. **They were free rows without a price before.** Off with `useIndependentApi: false`.
+- In our test 79 of 146 independent hotels had a price (14 before), and 41 of 48 Accor hotels.
+- Accor works by hotel address or name, not yet by chain and city.
+
 ## 0.1.31, 2 January 2027: prices from hotel websites
 - **Saved tasks and schedules give other results from this version on.** Without `useGooglePrices: true` there is no Google price and no gap; hotels of the six chains below cost $8 or $15 instead of $4 per 1,000, and `useChainApi: false` leaves them out.
 - The price now comes from the hotel's own website, not from Google. Google's prices, the booking sites and the parity gap are an option: `useGooglePrices`. **If you use the gap, turn it on in your saved input.**

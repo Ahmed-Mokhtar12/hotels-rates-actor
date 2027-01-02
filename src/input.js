@@ -1,8 +1,8 @@
 // Input checks that need no network.
 import { dateProblem } from './match.js';
 const KNOWN = ['hotels', 'chains', 'locations', 'maxHotelsPerChainLocation', 'maxDistanceKm', 'brandsPerChain', 'checkIn', 'checkInDates', 'dateFrom', 'dateTo', 'maxDates', 'includeAllOffers', 'includeRooms', 'nights', 'checkOut', 'stayMode', 'adults', 'childrenAges', 'currency',
-    'useGooglePrices', 'useHotelList', 'includeGoogle', 'googleMode', 'googleCountry', 'googleCountryFallbacks', 'googleDevice', 'maxConcurrency', 'useProxy', 'debugSaveHtml', 'useChainApi', 'chainApiMaxCredits', 'chainPublicRate', 'minGoogleDelayMs'];
-const OWNER = ['chainApiUsageOnly', 'directrateTest', 'trackChainApiUsage', 'useBookingApi', 'bookingApiMaxCredits', 'bookingApiAccountOnly'];
+    'useGooglePrices', 'useHotelList', 'includeGoogle', 'googleMode', 'googleCountry', 'googleCountryFallbacks', 'googleDevice', 'maxConcurrency', 'useProxy', 'debugSaveHtml', 'useChainApi', 'useIndependentApi', 'chainApiMaxCredits', 'chainPublicRate', 'minGoogleDelayMs'];
+const OWNER = ['chainApiUsageOnly', 'directrateTest', 'trackChainApiUsage', 'bookingApiMaxCredits', 'bookingApiAccountOnly'];
 // Fields people expect from other tools that would change the stay: ignoring them would give a price for the wrong stay
 const MEANT = { checkoutdate: 'checkOut', enddate: 'checkOut', startdate: 'checkIn', arrival: 'checkIn', departure: 'checkOut', date: 'checkIn', dates: 'checkInDates', guests: 'adults', children: 'childrenAges', hotel: 'hotels', urls: 'hotels', starturls: 'hotels', city: 'locations', location: 'locations', chain: 'chains', los: 'nights' };
 const flat = (s) => String(s).toLowerCase().replace(/[^a-z]/g, '');

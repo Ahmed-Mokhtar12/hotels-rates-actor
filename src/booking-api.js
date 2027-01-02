@@ -50,6 +50,9 @@ export function createBookingApi(key, { log, spent = 0, onCredits, atOnce = 4, r
     };
 }
 
+// Are more credits left than the reserve kept for paying customers? Asked only when there is a reserve; not known counts as no
+export const enoughLeft = async (api, reserve) => !reserve || api.account().then((a) => a.available > reserve).catch(() => false);
+
 // ---- What an answer is worth. Rules from the test of 31 Dec 2026 (17 hotels): no price is better than a doubtful one.
 // Rates not everyone can book although the service calls them public
 const NOT_EVERYONE = /\bresidents?\b|\bresidency\b|\begyptians?\b|\bnationals?\b|\bcitizens?\b|\blocals? (only|rate|offer)|\bgcc\b|\bcorporate\b|\bcompany rate\b|\bgovernment\b|\bmilitary\b|\bveterans?\b|\bsenior|\baaa\b|\baarp\b|\bstudents?\b|\bteachers?\b|\bemployees?\b|\bstaff\b|\bfriends (and|&) family\b|\bpromo(tional)? code|\bcoupon|\bvoucher|\bcrew\b|\bmobile only\b|\btravel agents?\b/i;

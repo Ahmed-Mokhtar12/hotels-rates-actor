@@ -336,6 +336,12 @@
       "sectionCaption": "Advanced settings (optional)",
       "sectionDescription": "You normally do not need to change these."
     },
+    "useIndependentApi": {
+      "title": "Independent hotels and Accor",
+      "type": "boolean",
+      "default": true,
+      "description": "When this Actor cannot read the booking page of an independent hotel or an Accor hotel itself, a paid price service reads it, at a higher price per hotel-stay (see Pricing). Off: these hotels come back as a free row without a price."
+    },
     "useHotelList": {
       "title": "Find chain hotels in the open hotel list",
       "type": "boolean",

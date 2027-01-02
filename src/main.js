@@ -15,7 +15,7 @@ import { isOwnerActor, runOwnerTool, recordUsage } from './owner.js';
 import { servicePolicy, stayEvent, groupChains, bookingPolicy, STAY, BOOKING_STAY, CHAIN_STAY, CHAIN_GROUP, PUBLIC_RATE } from './paid.js';
 import { fxRate, applyFx } from './fx.js';
 import { createDirectrate, chainCodeFromUrl, perNightRate, DR_CHAINS, DR_MEMBER_ONLY, DR_SHOP_CREDITS, DR_UNPROVEN, NOT_SOLD, compsetCredits } from './directrate.js';
-import { createBookingApi, readAnswer, CALL_CREDITS } from './booking-api.js';
+import { createBookingApi, enoughLeft, readAnswer, CALL_CREDITS } from './booking-api.js';
 import { withRetry, createDeadline, createBlockWatch, createAddressPool, askTwice, gated } from './reliability.js';
 import { findPlace, listedHotels, listDate } from './hotel-list.js';
 import { createShare, storeName } from './share.js';
@@ -25,7 +25,7 @@ await Actor.init();
 const input = Object.fromEntries(Object.entries((await Actor.getInput()) || {}).filter(([, v]) => v != null)); // null = not given
 const {
     hotels = [], chains = [], locations = [], maxHotelsPerChainLocation = 100, maxDistanceKm = null, brandsPerChain = 25, checkIn: checkIn0, checkInDates = [], dateFrom: dateFrom0, dateTo: dateTo0, maxDates = 60, includeAllOffers = false, includeRooms = false, nights: nights0 = 1, checkOut: checkOut0, stayMode, adults = 2, childrenAges: childrenAges0 = [], currency = 'USD',
-    useGooglePrices = false, useHotelList = true, chainPublicRate = false, includeGoogle = true, googleMode = 'fallback', googleCountry: googleCountry0 = 'ae', googleCountryFallbacks = ['us', 'gb'], googleDevice = 'desktop', maxConcurrency = 8, useProxy = true, debugSaveHtml = false, useChainApi, chainApiMaxCredits, useBookingApi, bookingApiMaxCredits,
+    useGooglePrices = false, useHotelList = true, chainPublicRate = false, includeGoogle = true, googleMode = 'fallback', googleCountry: googleCountry0 = 'ae', googleCountryFallbacks = ['us', 'gb'], googleDevice = 'desktop', maxConcurrency = 8, useProxy = true, debugSaveHtml = false, useChainApi, chainApiMaxCredits, useIndependentApi, bookingApiMaxCredits,
 } = input;
 const googleCountry = /^[a-z]{2}$/i.test(String(googleCountry0).trim()) ? String(googleCountry0).trim().toLowerCase() : 'ae';
 if (googleCountry !== String(googleCountry0).trim().toLowerCase()) log.warning(`googleCountry "${googleCountry0}" is not a two-letter country code, using "ae".`);
@@ -243,8 +243,10 @@ const notHotelSite = (url) => { try { const h = new URL(url).hostname; return OT
 
 // ---- Independent hotels whose booking page this Actor cannot read: a paid service reads it. Asked last, once per hotel and date.
 const eventPrices = () => { const info = Actor.getChargingManager().getPricingInfo(); return info.isPayPerEvent ? info.perEventPrices : null; };
-const booking = bookingPolicy({ hasKey: !!process.env.SCRAPERCOMPANY_API_KEY, owner: isOwnerActor(), paying: process.env.APIFY_USER_IS_PAYING === '1', wanted: useBookingApi, credits: bookingApiMaxCredits, prices: eventPrices() });
+const booking = bookingPolicy({ hasKey: !!process.env.SCRAPERCOMPANY_API_KEY, owner: isOwnerActor(), paying: process.env.APIFY_USER_IS_PAYING === '1', wanted: useIndependentApi, credits: bookingApiMaxCredits, prices: eventPrices() });
 const ba = booking.on ? createBookingApi(process.env.SCRAPERCOMPANY_API_KEY, { log, spent: state.bookingCredits || 0, onCredits: (n) => { state.bookingCredits = n; saveState(); } }) : null;
+// Free accounts bring no income: asked once, before the first hotel, whether enough credits are left for them. Not known counts as no
+let bookingReserve; const reserveKept = () => (bookingReserve ??= enoughLeft(ba, booking.reserve));
 const bookingAnswers = new Map(); let bookingOpen = 0; // answers of this run; hotels asked for and not charged yet
 const NOTHING_TO_ASK = /^(sold_out|no_availability|min_stay|max_stay|not_on_sale|other_hotel)$/; // the hotel's own page has answered, or it leads to another hotel
 const independent = (name, website) => !chainOfSite(website) && !(chainOf(name) && chainProof(chainOf(name), name, website));
@@ -260,9 +262,11 @@ async function askBookingApi(sum, base, name, page, ages = childrenAges) {
     const several = [siteInfo.get(sum.hotelKey), siteInfo.get(sum.website)].some((x) => /several hotels/.test(x?.unsupported || ''));
     if (!ba || sum.lowestDirect != null || sum.googleOfficial != null || !sum.website || sum.notOnSale || several || NOTHING_TO_ASK.test(sum.directStatus) || !/^(not_used|not_attempted|no_official_price|no_rates_on_google|no_prices)$/.test(sum.googleStatus) || !(independent(name, sum.website) || accor)) return [];
     const { checkIn, checkOut } = day(); const url = accorPage(sum.website) || (accor && accorPage(page?.officialUrl)) || withoutTracking(sum.website); const id = `${sum.googleEntityKey || url}|${checkIn}`;
+    if (!(await reserveKept())) { sum.independentApiStatus = 'free_plan'; return []; }
     if (!bookingAnswers.has(id)) {
-        if (ba.dead || deadline.closing() || deadline.leftMs() < 150_000 || halted() || ba.credits + ba.reserved + CALL_CREDITS > booking.cap) { sum.bookingApiStatus = 'skipped'; return []; }
-        if (eventsLeft(BOOKING_STAY) <= bookingOpen) { sum.bookingApiStatus = 'over_budget'; return []; } // never ask for a hotel that cannot be paid for
+        if (ba.dead || deadline.closing() || deadline.leftMs() < 150_000 || halted()) { sum.independentApiStatus = 'skipped'; return []; }
+        if (ba.credits + ba.reserved + CALL_CREDITS > booking.cap) { sum.independentApiStatus = booking.trial ? 'free_plan' : 'skipped'; return []; }
+        if (eventsLeft(BOOKING_STAY) <= bookingOpen) { sum.independentApiStatus = 'over_budget'; return []; } // never ask for a hotel that cannot be paid for
         bookingOpen++; sum.bookingOpen = true;
         const ask = (address) => ba.rates({ url: address, checkIn, nights, adults, childrenAges: ages, currency });
         // No booking page found on the website: the hotel's own booking link, when Google's page has it, names that page. A refusal is never asked again
@@ -271,17 +275,17 @@ async function askBookingApi(sum, base, name, page, ages = childrenAges) {
     try {
         const { json: answer, address } = await bookingAnswers.get(id); if (debugSaveHtml && isOwnerActor()) await Actor.setValue(`BOOKING-${id.replace(/[^\w-]/g, '_').slice(0, 200)}`, answer);
         const a = await readAnswer(answer, { checkIn, checkOut, nights, adults, children: ages.length }, { official: ruler(page), rate: fxRate });
-        sum.bookingApiStatus = a.status;
+        sum.independentApiStatus = a.status;
         if (a.status !== 'ok') { log.info(`booking service, ${name}: ${a.status}`); return []; }
         const fx = a.currency !== currency.toUpperCase() ? await fxRate(a.currency, currency).catch((e) => { log.warning(e.message); return null; }) : null;
         const rows = a.rows.map((r) => {
-            const row = makeRate({ ...base, ...r, source: 'booking_api', engine: 'booking_page', provider: 'official_booking_engine', currencyReturned: a.currency, bookingUrl: a.bookingUrl || page?.officialUrl || address, sourceUrl: sum.website, pricePerNightInclTax: r.priceTotalInclTax != null ? r.priceTotalInclTax / nights : null });
+            const row = makeRate({ ...base, ...r, source: 'independent_api', engine: 'booking_page', provider: 'official_booking_engine', currencyReturned: a.currency, bookingUrl: a.bookingUrl || page?.officialUrl || address, sourceUrl: sum.website, pricePerNightInclTax: r.priceTotalInclTax != null ? r.priceTotalInclTax / nights : null });
             return fx ? applyFx(row, fx, currency) : row;
         });
         setLowestDirect(sum, rows, currency); sum.priceSite = hostOf(a.bookingUrl || page?.officialUrl) || hostOf(sum.website);
         return rows;
     } catch (e) {
-        sum.bookingApiStatus = e.skipped ? 'skipped' : e.status === 422 ? 'not_supported' : e.status === 503 && !e.busy ? 'refused' : 'error';
+        sum.independentApiStatus = e.skipped ? 'skipped' : e.status === 422 ? 'not_supported' : e.status === 503 && !e.busy ? 'refused' : 'error';
         log[(e.status === 422 || (e.status === 503 && !e.busy)) && !debugSaveHtml ? 'debug' : 'warning'](`${name}: ${e.message}`); return [];
     }
 }
