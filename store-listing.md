@@ -6,7 +6,7 @@
 Hotel Direct Rates Scraper: Prices from Hotel Websites
 
 ## Description
-Get the price hotels ask on their own websites: Marriott, Hilton, Hyatt, IHG, Four Seasons, Mandarin Oriental, Best Western and more. One hotel, a comp set, or every hotel of a chain in a city, for many dates. Optional: Booking.com, Expedia and Agoda prices with the rate parity gap. Pay only for priced stays.
+Get the price hotels ask on their own websites: Marriott, Hilton, Hyatt, IHG, Four Seasons, Mandarin Oriental, Best Western and more. One hotel, a comp set or a whole chain in a city, for many dates. Optional: Booking.com, Expedia and Agoda prices with the rate parity gap. Pay only for priced stays.
 
 ## SEO title
 Hotel Rates API: Prices from Hotels' Own Websites
