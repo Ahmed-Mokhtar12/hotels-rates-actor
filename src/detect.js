@@ -88,12 +88,23 @@ const OWN_BOOKING_HOST = /^(book|booking|bookings|reserve|reservas?|reservations
 const NOT_ROOMS = /restaurant|dining|table|spa\b|gift|voucher|giftpro|zenchef|sevenrooms|opentable|resy\.com|thefork|policy|politique|conditions|privacy|legal|accessib|trattament|static|cdn|\.(js|css|png|jpe?g|svg|ico|woff2?)(\?|$)/i;
 const OWN_BOOKING_PATH = /\/(property)?ibe\d?(\/|$)|\/booking-?engine(\/|$)/i;
 const label = (h) => h.replace(OWN_BOOKING_HOST, '').replace(/^www\./i, '').split('.')[0].replace(/[^a-z0-9]/gi, '').toLowerCase();
+// A search box that sends the guest to the booking page: the hotel's number stands in its hidden fields
+function formLinks(html) {
+    const out = [];
+    for (const [, tag, body] of String(html).matchAll(/<form\b([^>]*)>([\s\S]{0,8000}?)<\/form>/gi)) {
+        const attr = (t, n) => decode(t.match(new RegExp(`\\b${n}=["']([^"']*)`, 'i'))?.[1] || '');
+        let u; try { u = new URL(attr(tag, 'action')); } catch { continue; }
+        for (const [i] of body.matchAll(/<input\b[^>]*>/gi)) { const [n, v] = [attr(i, 'name'), attr(i, 'value')]; if (/type=["']?hidden/i.test(i) && n && v && v.length < 80) u.searchParams.set(n, v); }
+        out.push(u.href);
+    }
+    return out;
+}
 export function bookingPages(html, base) {
     const found = new Map(); const shared = new Map(); let home; try { home = new URL(base); } catch { return []; }
     // memmohotels.com/alfama and book.memmoalfama.com: a word of the page's address counts too
     const mine = label(home.hostname); const words = home.pathname.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 4 && !/^(hotels?|index|home|overview)$/.test(w));
     const named = (h) => { const x = label(h); const hits = words.filter((w) => x.includes(w)).length; return x.length > 3 && (x === mine || (mine.includes(x) && !/^hotels?$/.test(x)) || (x.includes(mine) && x.length - mine.length < 8) || (hits && hits === words.length)) ? 2 + hits / 10 : 0; };
-    for (const m of decode(String(html).replace(/\\\//g, '/').replace(/\\u0026/gi, '&')).matchAll(/https?:\/\/[^\s"'<>\\)\]}|]+/g)) {
+    for (const m of `${decode(String(html).replace(/\\\//g, '/').replace(/\\u0026/gi, '&'))} ${formLinks(html).join(' ')}`.matchAll(/https?:\/\/[^\s"'<>\\)\]}|]+/g)) {
         let u; try { u = new URL(m[0].replace(/[\u200b-\u200f\ufeff]|%E2%80%8B/g, '')); } catch { continue; }
         const own = siteKey(u.href) === siteKey(home.href); const known = BOOKING_HOST.test(u.hostname);
         if (!(known || OWN_BOOKING_HOST.test(u.hostname) || (own && OWN_BOOKING_PATH.test(u.pathname))) || NOT_ROOMS.test(u.href) || u.hostname === home.hostname) continue;

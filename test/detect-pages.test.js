@@ -11,6 +11,8 @@ test('the booking page a hotel\'s website links to', () => {
     assert.deepEqual(of('https://www.memmohotels.com/alfama/', 'https://book.memmoalfama.com/?gc=9a7be'), ['https://book.memmoalfama.com/?gc=9a7be']);
     assert.deepEqual(bookingPages('{"url":"https:\\/\\/salarattanakosin.salahospitality.com\\/propertyibe2\\/?propertyId=1105"}', 'https://www.salahospitality.com/rattanakosin-bangkok/'), ['https://salarattanakosin.salahospitality.com/propertyibe2/?propertyId=1105']);
     assert.deepEqual(of('https://www.hotelgiraffe.com/', 'https://libraryhotelcollection.reztrip.com/', 'https://hotelgiraffe.reztrip.com/ext/promoRate?property=975&pm=true', 'https://hotelgiraffe.book.pegsbe.com/'), ['https://hotelgiraffe.reztrip.com/', 'https://hotelgiraffe.book.pegsbe.com/']);
+    const form = '<form action="https://be.synxis.com/" method="get"><input type="hidden" name="Hotel" value="26074" /><input type="hidden" name="Chain" value="10237" /><input type="text" name="arrive" value="x"></form>';
+    assert.deepEqual(bookingPages(form, 'https://www.biohotelraphael.com/'), ['https://be.synxis.com/?Hotel=26074&Chain=10237']);
 });
 test('never a sister hotel\'s booking page, nor a page that is not for rooms', () => {
     const group = a('https://book.battylangleys.com/?gc=1', 'https://book.hazlittshotel.com/?gc=2', 'https://book.rookeryhotel.com/?gc=3');
