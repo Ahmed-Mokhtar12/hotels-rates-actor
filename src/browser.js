@@ -6,7 +6,7 @@ import { createPacer } from './reliability.js';
 
 const REFUSED = new Set([401, 403, 405, 429, 430]);
 // Not needed for a price: pictures, and the hosts of adverts and visitor statistics. Set on Chrome itself, because request interception switches its cache off.
-const ADS = ['*.doubleclick.net', '*.googletagmanager.com', '*.google-analytics.com', '*.googleadservices.com', '*.googlesyndication.com', '*.facebook.net', '*.facebook.com', '*.snapchat.com', '*.pinterest.com', '*.pinimg.com', '*.demdex.net', '*.qualtrics.com', '*.tiktok.com', '*.hotjar.com', '*.clarity.ms', '*.adsrvr.org', '*.bing.com', '*.criteo.com', '*.optimizely.com'];
+const ADS = ['*.doubleclick.net', '*.google-analytics.com', '*.googleadservices.com', '*.googlesyndication.com', '*.facebook.net', '*.facebook.com', '*.snapchat.com', '*.pinterest.com', '*.pinimg.com', '*.demdex.net', '*.qualtrics.com', '*.tiktok.com', '*.hotjar.com', '*.clarity.ms', '*.adsrvr.org', '*.bing.com', '*.criteo.com', '*.optimizely.com'];
 const ARGS = ['--blink-settings=imagesEnabled=false', `--host-resolver-rules=${ADS.map((h) => `MAP ${h} ~NOTFOUND`).join(', ')}`];
 
 const siteOf = (u) => new URL(u).hostname.split('.').slice(-2).join('.');
@@ -54,10 +54,10 @@ export function createBrowser({ maxPages = 1, minDelayMs = 3000, launch = null }
             const status = main?.status() || 0;
             if (REFUSED.has(status)) refusal = status;
             if (shown && !refusal && status < 400) (async () => {
-                let size = -1; let since = Date.now(); let turns = 0;
+                let size = -1; let since = Date.now(); let turns = 0; let loaded = !quietMs; if (!loaded) page.waitForLoadState('load', { timeout: timeoutMs }).then(() => { loaded = true; since = Date.now(); }, () => {}); // while scripts are still on their way, a page that does not change is not finished
                 while (!over && !found) {
                     await new Promise((r) => setTimeout(r, 500)); if (scroll && (++turns === 2 || turns === 5)) await within(page.mouse.wheel(0, 500), 2000, null); const html = await within(page.content(), 5000, ''); found = (html && shown(html, answers)) || null;
-                    if (html.length !== size) { size = html.length; since = Date.now(); } else if (quietMs && html && Date.now() - since >= quietMs) break;
+                    if (html.length !== size) { size = html.length; since = Date.now(); } else if (quietMs && loaded && html && Date.now() - since >= quietMs) break;
                 }
                 wake();
             })().catch(() => {});

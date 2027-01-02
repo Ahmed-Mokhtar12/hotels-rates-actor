@@ -1,6 +1,17 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2027-01-02
 
+## 2 Jan 2027, evening — independents: 107 of 146 priced, before 79 (branch `claude/project-thread-uc023m`, dev tag `coverage-test`, NOT published)
+- Goal (owner, 2 Jan): every hotel that publishes its rate on its own website. Stay used: 10 to 12 March 2027.
+- New readers of our own, no credits: Pegasus, HotelRunner, Hotel Easy Reservations, istbooking; iHotelier under the hotel's own name; SiteMinder's second address (book-directonline.com). Booking links are found on the page a normal Chrome shows, also when Google's tag script writes them, so `googletagmanager.com` is no longer blocked there.
+- Faults found and fixed. In 0.1.32, which is LIVE: (1) a found hotel was lost when a second Google page came back unfinished; (2) a price in the hotel's own currency named as US dollars (Chillax Bangkok, 4,810 baht as 4,810 dollars; charged); (3) "tax included" repeated although the hotel's full price is 29% higher (Pyramisa Cairo); (4) a busy price service was not asked again.
+- Check used for (2): the lowest price any site shows on Google for the same stay. A ruler only, never given out. Far from it (2.5 times): the price gets the currency of the hotel's country when that fits, else it is refused.
+- The new prices beside the hotel's own price on Google, where it has one (19 hotels): 9 within 3%, 3 within 6%, 4 lower because they are before tax, 2 higher by 11% (Majestic Barcelona, Sala Rattanakosin), 1 with the wrong tax label (fixed). The one with the wrong currency had no such price; the market's showed it.
+- Of the 39 without a price, 16 are open hotels whose own site is refused or not supported, so 107 of 123 (87%) of the hotels that can have a price. List in docs/SUPPLIERS.md.
+- Old results: 7 of a sample of 8 came back (5 the same price, The Goring 1,380 instead of 1,415 GBP, Al Mashreq 1,977 instead of 1,780 SAR); the eighth met a fault of the price service that evening. The 79 were not all asked again.
+- Tests: 194 pass. Credits used: 188 of the service since the afternoon (11,704 left at 18:05 Dubai, customers included), 5 at most of the chain service.
+- Next: the owner's OK to publish; the list of unsupported booking systems for the supplier (letter needs his OK).
+
 ## 2 Jan 2027, 16:12 Dubai — PUBLISHED: 0.1.32, independent hotels and Accor
 - Live code = commit 349a6a2. The owner added the secret at 16:08. Listing updated. Way back: f2f9adb (0.1.31, chains only), or switch the source off for everyone by removing the secret `SCRAPERCOMPANY_API_KEY`.
 - Smoke test, 3 runs: an Accor hotel and an independent one priced and charged `independent-stay`; one hotel not supported, free; with `useIndependentApi: false` nothing asked and nothing charged; Hilton and Mandarin Oriental as before. No key and no supplier name in rows or logs. 8 credits, 11,892 left (about 2,970 hotels).

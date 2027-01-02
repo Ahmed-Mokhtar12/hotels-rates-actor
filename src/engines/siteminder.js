@@ -6,8 +6,9 @@ export const id = 'siteminder';
 export const site = 'direct-book.com';
 export const oneSite = true;
 export function parseTarget(url) {
-    const m = String(url).match(/(?:direct-book|app\.thebookingbutton)\.com\/(?:api\/)?properties\/([\w-]+)/i);
-    return m ? { engine: id, code: m[1], url: `https://direct-book.com/properties/${m[1]}` } : null;
+    const m = String(url).match(/(?:direct-book|book-directonline|app\.thebookingbutton)\.com\/(?:api\/)?properties\/([\w-]+)/i);
+    // book-directonline.com is a second address with hotels of its own: the first one does not know them
+    return m ? { engine: id, code: m[1], url: `https://${/book-directonline/i.test(m[0]) ? 'book-directonline' : 'direct-book'}.com/properties/${m[1]}` } : null;
 }
 const r2 = (x) => Math.round(x * 100) / 100;
 // names: { rooms: id → name, rates: id → rate }. Only for answers in the hotel's own currency: converted ones mix two currencies in one price.

@@ -4,6 +4,8 @@
 const OF = { AED: 'ae', SAR: 'sa', QAR: 'qa', KWD: 'kw', BHD: 'bh', OMR: 'om', EGP: 'eg', JOD: 'jo', LBP: 'lb', MAD: 'ma', TND: 'tn', TRY: 'tr', ILS: 'il', GBP: 'gb', CHF: 'ch li', SEK: 'se', NOK: 'no', DKK: 'dk', ISK: 'is', PLN: 'pl', CZK: 'cz', HUF: 'hu', RON: 'ro', RSD: 'rs', ALL: 'al', GEL: 'ge', AMD: 'am', AZN: 'az', KZT: 'kz',
     CAD: 'ca', MXN: 'mx', BRL: 'br', ARS: 'ar', CLP: 'cl', COP: 'co', PEN: 'pe', CRC: 'cr', DOP: 'do', JMD: 'jm', THB: 'th', VND: 'vn', IDR: 'id', MYR: 'my', SGD: 'sg', PHP: 'ph', INR: 'in', LKR: 'lk', NPR: 'np', MVR: 'mv', PKR: 'pk', BDT: 'bd', JPY: 'jp', KRW: 'kr', CNY: 'cn', HKD: 'hk', MOP: 'mo', TWD: 'tw', AUD: 'au', NZD: 'nz', FJD: 'fj', ZAR: 'za', KES: 'ke', TZS: 'tz', NGN: 'ng', GHS: 'gh', MUR: 'mu' };
 const CURRENCY = Object.fromEntries(Object.entries(OF).flatMap(([cur, cc]) => cc.split(' ').map((c) => [c, cur])));
+// Country code -> its currency. null for the euro and the dollar countries: those are never the surprise
+export const currencyOf = (country) => CURRENCY[country] || null;
 
 // own: { after, before } the hotel's amounts for the stay. clue: { total, base, currency, country } Google's amounts with and before tax, and the hotel's country code.
 // Returns { currency, inclTax } or null. A difference of 1% is allowed, because the day's rate and Google's whole numbers are not exact.

@@ -8,6 +8,7 @@ import { makeRate, makeSummary, makeError, rowPrice } from './schema.js';
 import { detect, targetFromUrl, SUPPORTED, nameFromUrl } from './detect.js';
 import { googleUrl, parseGooglePage, entityPricesUrl, geoList, wrongSymbol, OTA_HOST } from './google.js';
 import { anotherHotel, chainProof, chainOfSite, similar, distanceKm, placeArea, dateProblem, countryCode } from './match.js';
+import { currencyOf } from './currency.js';
 import { createResolver, isHotelPage, accorPage } from './resolve.js';
 import { googleStay, pageProblem, setLowestDirect, setGap } from './stay.js';
 import { checkFields, readAges, readDate, planStays } from './input.js';
@@ -256,6 +257,12 @@ function ruler(p) {
     const totals = p.offers.filter((o) => o.official && o.stayTotalInclTax > 0 && !wrongSymbol(o.currencySymbol, currency)).map((o) => o.stayTotalInclTax);
     return totals.length ? { total: Math.min(...totals), currency: currency.toUpperCase() } : null;
 }
+// The lowest price of any site for the stay, for the same use
+function anyRuler(p) {
+    if (!p || pageProblem(p, { ...day(), currency }) !== 'ok') return null;
+    const totals = p.offers.filter((o) => o.stayTotalInclTax > 0 && !wrongSymbol(o.currencySymbol, currency)).map((o) => o.stayTotalInclTax);
+    return totals.length ? { total: Math.min(...totals), currency: currency.toUpperCase() } : null;
+}
 const withoutTracking = (url) => { try { const u = new URL(url); for (const k of [...u.searchParams.keys()]) if (/^(utm_|gclid|fbclid|gad_)/i.test(k)) u.searchParams.delete(k); return u.href; } catch { return url; } };
 async function askBookingApi(sum, base, name, page, ages = childrenAges) {
     const accor = !!sum.website && (!!accorPage(sum.website) || chainOf(name) === 'accor'); // the one chain the service reads that this Actor cannot
@@ -283,7 +290,7 @@ async function askBookingApi(sum, base, name, page, ages = childrenAges) {
     }
     try {
         const { json: answer, address } = await bookingAnswers.get(id); if (debugSaveHtml && isOwnerActor()) await Actor.setValue(`BOOKING-${id.replace(/[^\w-]/g, '_').slice(0, 200)}`, answer);
-        const stay = { checkIn, checkOut, nights, adults, children: ages.length }; const how = { official: ruler(page), rate: fxRate };
+        const stay = { checkIn, checkOut, nights, adults, children: ages.length }; const how = { official: ruler(page), market: anyRuler(page), local: currencyOf(countryCode(page?.address || sum.address) || googleCountry), rate: fxRate };
         let a = await readAnswer(answer, stay, how);
         // Nothing says whether the figure is for a night or for the stay: the same hotel asked for one night tells. Once a hotel in a run
         if (a.status === 'unproven' && nights > 1) {
@@ -305,6 +312,12 @@ async function askBookingApi(sum, base, name, page, ages = childrenAges) {
         sum.independentApiStatus = e.skipped ? 'skipped' : e.status === 422 ? 'not_supported' : e.status === 503 && !e.busy ? 'refused' : 'error';
         log[(e.status === 422 || (e.status === 503 && !e.busy)) && !debugSaveHtml ? 'debug' : 'warning'](`${name}: ${e.message}`); return [];
     }
+}
+
+// The booking service had no free worker, also after its waits: the hotel is asked once more at the end of the run
+function serviceBusy(sum, item) {
+    const busy = sum.independentApiBusy; delete sum.independentApiBusy; if (!busy || isSecondLook || halted() || deadline.closing()) return false;
+    if (sum.bookingOpen) bookingOpen--; secondLook.add({ day: day(), item }); return true;
 }
 
 async function processHotel(raw) {
@@ -385,9 +398,7 @@ async function processHotel(raw) {
     sum.chain = chainOf(sum.googleEntityName || hotelName);
     if (readAgain(raw, sum, out)) return;
     out.push(...await askBookingApi(sum, { ...base, hotelName: sum.googleEntityName || hotelName }, sum.googleEntityName || hotelName, page));
-    // The service had no free worker, also after its waits: once more at the end of the run
-    if (sum.independentApiBusy && !isSecondLook && !halted() && !deadline.closing()) { if (sum.bookingOpen) bookingOpen--; secondLook.add({ day: day(), item: raw }); return; }
-    delete sum.independentApiBusy;
+    if (serviceBusy(sum, raw)) return;
     if (!out.some((r) => r.rowType === 'rate')) out.push(...notes);
     const finish = async () => { setGap(sum); try { await deliver(sum, out); } finally { if (sum.bookingOpen) bookingOpen--; } };
     // Not read on the hotel's own website, and the address carries the chain's own hotel code: ask the chain API (batched later).
@@ -654,6 +665,7 @@ async function processChainHotel(h) {
     if (useGooglePrices ? sum.googleOfficial == null && targetFromUrl(sum.website) : sum.googleStatus === 'not_used') out.push(...await ownSite(sum, { ...base, chain: sum.chain }, sum.googleEntityName, []));
     // Google's address of one independent hotel. Whole chains are never asked for here
     if (!h.chain) out.push(...await askBookingApi(sum, { ...base, hotelName: sum.googleEntityName }, sum.googleEntityName, page, []));
+    if (serviceBusy(sum, h)) return;
     const finish = async () => { setGap(sum); try { await deliver(sum, out); } finally { if (sum.bookingOpen) bookingOpen--; } };
     // The chain's own price through the chain-rate API (batched later per chain+location)
     if (dr && DR_CHAINS[sum.chain] && sum.lowestDirect == null && !sum.notOnSale && sum.googleStatus !== 'blocked' && !NOT_ON_SALE.test(sum.googleStatus) && (sum.chainCode || chainCodeFromUrl(sum.chain, sum.website))) { deferred.push({ sum, out, base, finish }); return; }

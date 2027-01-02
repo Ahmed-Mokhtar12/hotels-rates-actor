@@ -4,6 +4,9 @@
 - Four more booking systems read directly, at the normal price of $4 per 1,000: Pegasus, HotelRunner, Hotel Easy Reservations and istbooking. iHotelier now works for any hotel, also under the hotel's own name (reservations.hotel.com).
 - The booking link is found on the hotel's own website in many more cases, also when only a script writes it.
 - `lowestDirectBasis: taxNotStated` and `priceTaxNotStated`: the hotel's page does not say whether tax is in the price. Such prices were left out before.
+- Fixed: some booking pages ignore the currency asked for, and a price in the hotel's own currency could come back named as US dollars. Every such price is now compared with what other sites ask for the same stay: it gets its right currency, or it is not given.
+- Fixed: "tax included" is no longer repeated when the hotel's own full price elsewhere is clearly higher. The price then says that the page does not state the tax.
+- SiteMinder's second address (book-directonline.com) is read too.
 - Fixed: a hotel that was found could end as "not read" when a second Google page did not finish. Hotels whose address carries their own name ("Pyramisa Suites Hotel, Cairo") are no longer refused as unclear.
 
 ## 0.1.32, 2 January 2027: independent hotels and Accor

@@ -297,3 +297,11 @@ test('independent hotels: the booking service is asked last, once a hotel, withi
     const own = 'https://casa-hotel.istbooking.com/?sr=1'; const site = await run(setup({ ...ask, hotels: hotels.slice(0, 1), useIndependentApi: true }), { ...fake, siteLink: own, bookingLink: link }); assert.deepEqual(asked(site).map((x) => x.booking), ['https://www.casa.example/?hotel=0', own], 'the link on the hotel\'s own website comes before the one on Google'); assert.equal(site.sums[0].status, 'priced');
     const chain = await run(setup({ useIndependentApi: true, useGooglePrices: false }), { bookingApi: 'sells' }); assert.equal(asked(chain).length, 0, 'never for a chain');
 });
+
+test('independent hotels: a service without a free worker is asked again at the end, and an unfinished page does not lose the hotel', async () => {
+    const ask = { chains: [], locations: [], hotels: ['google:ChTestHotel0000'], useGooglePrices: false, useIndependentApi: true }; const fake = { names: ['Casa Barcelona'], website: 'https://www.casa.example/' }; const asked = (r) => r.req.filter((x) => x.booking).length;
+    const [lost, busy, always] = await Promise.all([run(setup({ ...ask, hotels: ['Casa Barcelona'] }), { ...fake, bookingApi: 'sells', lostPage: true }), run(setup(ask), { ...fake, bookingApi: 'busy', busyTimes: 4 }), run(setup(ask), { ...fake, bookingApi: 'busy', busyTimes: 99 })]);
+    assert.equal(lost.code, 0, lost.log); assert.equal(lost.sums[0].googleEntityName, 'Casa Barcelona', lost.log); assert.equal(lost.sums[0].website, 'https://www.casa.example/?hotel=0&utm_source=google'); assert.equal(lost.sums[0].status, 'priced', lost.log);
+    assert.equal(busy.code, 0, busy.log); assert.equal(busy.sums.length, 1); assert.equal(busy.sums[0].status, 'priced', busy.log); assert.equal(asked(busy), 5); assert.match(busy.log, /4 credits used/);
+    assert.equal(always.code, 0, always.log); assert.equal(always.sums.length, 1); assert.equal(always.sums[0].status, 'not_read'); assert.equal(always.sums[0].charged, false); assert.equal(asked(always), 8);
+});

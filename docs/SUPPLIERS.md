@@ -83,6 +83,13 @@ Built into the dev Actor (branch claude/project-thread-rilcel, build 0.1.147, ta
 - The 11 added later: 5 equal, 2 within 5%, 4 before tax and so lower.
 - Not priced, 67: booking system not supported or no rates 26, refused 4, name not identified or two hotels with it 13, closed 4, no website on Google 5, about 9 belong to chains, the rest sold out or not proven.
 
+### The same 146 on 2 Jan 2027 (dev build 0.1.166, same stay)
+- With a price: 107 of 146 (73%): the 79 above and 28 more. 10 of the new ones by our own free readers, 12 through the service, 6 Marriott hotels through the chain service (member price only).
+- Not priced, 39. Nothing to read, 23: closed 4 (Blakes, Coral Deira, Jane, Navalai); no room 3 (Electra Palace, which has prices in June, Plaka, G-Rough); no website on Google 6 (Carlton Palace, Dubai International, Al Khozama, Nobu Riyadh, Roger Smith, Executives Olaya); name not found or renamed 10 (Grands Boulevards, Nassima Royal, Copthorne Lakeview, Shaza, Warwick, Vault Karakoy, Ariyasom, Cairo Pyramids, Burj Rafal, Golden Sands Creek).
+- Website refuses us and the service, 9: Rookery, Hazlitt's, Batty Langley's, Memmo Alfama, Hotel da Baixa (GuestCentric), Providence, Sofitel Obelisk, 10 Karakoy, Seven Hills.
+- Not supported, 7: Regina Louvre (Namastay), Narcissus (RateGain), Empress Zoe (SabeeApp), XVA (ResAvenue, price not proven), Longchamps, Witt (no booking link found), Kempinski Nile (robots.txt closed). To ask the service for: Namastay, SabeeApp, RateGain, ResAvenue.
+- The service names an amount after the currency asked for even when the page ignored it, and can say "tax included" when it is not. Both are checked now, see `readAnswer` in `src/booking-api.js`.
+
 ### Accor (their answer of 31 Dec 21:33: supported, same price)
 - Two dates (10 March 2 nights, 18 May 3 nights), Gulf, Cairo, Paris, London, New York, Miami, Singapore: 41 of 48 hotels asked for came back with a price.
 - 31 of 32 comparable prices equal the hotel's own price on Google within 1.5%, once the tax the site itself adds is counted. The other one had only a member price.

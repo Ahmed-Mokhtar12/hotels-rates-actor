@@ -1,6 +1,6 @@
 // Replaces the network for whole-run tests: a small fake Google Hotels and chain API that can be told to misbehave.
 // FAKE is JSON: { hotels, slowMs, netFailEvery, blockAll, blockEvery, emptyFirst, api: 'down'|'quota', apiHotels, crashAfter, migrateAfter,
-//   website: every hotel's own address, bookingApi: 'sells' | 'refuses' (the service for independent hotels),
+//   website: every hotel's own address, bookingApi: 'sells' | 'refuses' | 'busy' (no free worker for the first `busyTimes` calls), lostPage (the search by name shows the hotel, its own page comes back unfinished) (the service for independent hotels),
 //   ownSite: 'sells' | 'refuses' (every second hotel has a website this Actor reads),
 //   prices: 'none' (no seller) | 'unknown' (a page form nobody knows), days ('any' = the dates asked for), soldOut (a date without sellers), symbol }
 import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import path from 'node:path';
 
 const F = JSON.parse(process.env.FAKE || '{}');
 const N = F.hotels ?? 20;
-let n = 0; let pages = 0; let apiCalls = 0; const apiSeen = new Set(); const seen = new Map();
+let n = 0; let pages = 0; let busyCalls = 0; let apiCalls = 0; const apiSeen = new Set(); const seen = new Map();
 const note = (x) => appendFileSync(process.env.FAKE_LOG, `${JSON.stringify(x)}\n`);
 const key = (i) => `ChTestHotel${String(i).padStart(4, '0')}`;
 const nameOf = (i) => F.names?.[i] || `${F.marriott ? 'Marriott' : 'Hilton'} Test City ${i}`;
@@ -55,6 +55,7 @@ globalThis.fetch = async (url, opt = {}) => {
     if (u.hostname === 'api.scrapercompany.com') {
         const b = JSON.parse(opt.body); note({ booking: b.url, currency: b.currency });
         if (F.bookingApi === 'refuses') return json({ detail: `refused for ${opt.headers['x-api-key']}` }, 503);
+        if (F.bookingApi === 'busy' && ++busyCalls <= F.busyTimes) return json({ detail: 'render worker at capacity, retry shortly' }, 503);
         if ((F.siteLink || F.bookingLink) && b.url !== (F.siteLink || F.bookingLink)) return json({ detail: 'could not find a supported booking engine' }, 422);
         const out = new Date(Date.parse(b.check_in) + b.nights * 864e5).toISOString().slice(0, 10);
         return new Response(JSON.stringify({ source_url: b.url, booking_url: 'https://be.synxis.example/?hotel=1', check_in: b.check_in, check_out: out, nights: b.nights, search_parameters: { adults: b.adults }, sold_out: false,
@@ -85,10 +86,12 @@ globalThis.fetch = async (url, opt = {}) => {
     if (F.blockAll || (F.blockEvery && n % F.blockEvery === 0)) return html('sorry', 429);
     const typed = u.searchParams.get('q')?.match(/^Hilton Test City (\d+)/i); // a full hotel name opens that hotel
     if (typed) return html(`${page(Number(typed[1]), F.days === 'any' ? asked(u) : F.days || '2030-01-10,2030-01-11', true)}${item(Number(typed[1]))}`);
+    if (F.lostPage && id == null && u.searchParams.get('q')?.startsWith(nameOf(0))) return html(page(0, '', false));
     if (id == null) return html(/^\/travel\/hotels\/entity/.test(u.pathname) ? page(0, '', true) : list());
     const k = `${id}|${u.searchParams.get('ts')}`; seen.set(k, (seen.get(k) || 0) + 1);
     if (F.emptyFirst && id % 2 === 0 && seen.get(k) === 1) return html('<html><title>x</title></html>');
     const ci = F.days === 'any' ? asked(u) : F.days ?? '2030-01-10,2030-01-11';
     if (F.soldOut && ci.startsWith(F.soldOut)) return html(`${head(id)}<div>Check availability</div></html>`);
+    if (F.lostPage) return html('<html><title>x</title></html>');
     return html(page(id, ci, !(F.apiHotels > id)));
 };

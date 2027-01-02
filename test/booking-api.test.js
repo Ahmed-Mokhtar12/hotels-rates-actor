@@ -92,3 +92,23 @@ test('the same hotel asked for one night says what an unclear figure means, and 
     for (const room of two.rooms) for (const r of room.rates) r.tax_inclusive = false; const before = await readAnswer(two, stay, { meaning: 'night' }); assert.ok(before.rows.every((r) => r.priceBeforeTax > 0 && r.priceTaxNotStated === undefined));
     for (const room of two.rooms) for (const r of room.rates) r.tax_inclusive = true; const all = await readAnswer(two, stay, { meaning: 'night' }); assert.ok(all.rows.every((r) => r.priceTotalInclTax > 0));
 });
+
+// Real figures of 2 Jan 2027
+const answerOf = (rates, asked = 'USD') => ({ check_in: stay.checkIn, check_out: stay.checkOut, nights: 2, search_parameters: { adults: 2, currency: asked }, sold_out: false, rooms: rates.map((r, i) => ({ name: `Room ${i}`, rates: [{ rate_plan: 'Room Only', access_type: 'public', currency: asked, ...r }] })) });
+const lowest = (a) => Math.min(...a.rows.map((r) => r.priceTotalInclTax ?? r.priceBeforeTax ?? r.priceTaxNotStated));
+const perDollar = { USD: 1, THB: 33, AED: 3.6725, EUR: 0.9 }; const fx = async (from, to) => ({ rate: perDollar[to] / perDollar[from] });
+
+test('a price that carries the name of the currency asked for, but is in the hotel\'s own', async () => {
+    assert.equal(stay.nights, 2); const baht = answerOf([{ price: 2405, price_total: 4810, tax: 0, tax_inclusive: false }, { price: 2990, price_total: 5980, tax: 0, tax_inclusive: false }]); const market = { total: 118, currency: 'USD' };
+    const a = await readAnswer(baht, stay, { market, local: 'THB', rate: fx }); assert.equal(a.status, 'ok'); assert.equal(a.currency, 'THB'); assert.equal(lowest(a), 4810);
+    assert.equal((await readAnswer(baht, stay, { market, local: null, rate: fx })).status, 'unproven', 'not one dollar price of 4,810 for a room others sell at 118');
+    assert.equal((await readAnswer(baht, stay, { market, local: 'THB', rate: async () => { throw new Error('no rate'); } })).currency, null, 'no rate for a dollar price is needed, so the far price is refused');
+    const dirham = await readAnswer(answerOf([{ price: 623.15, tax_inclusive: false }, { price: 467.36, tax_inclusive: false }]), stay, { official: { total: 172, currency: 'USD' }, local: 'AED', rate: fx }); assert.equal(dirham.currency, 'AED'); assert.equal(lowest(dirham), 467.36);
+    const right = answerOf([{ price: 177.04, price_total: 354.08, tax: 0, tax_inclusive: false }]); assert.equal((await readAnswer(right, stay, { official: { total: 396, currency: 'USD' }, local: 'THB', rate: fx })).currency, 'USD');
+});
+
+test('"tax included" is not repeated when the hotel\'s own full price is clearly higher', async () => {
+    const said = answerOf([{ price: 141.21, price_total: 282.42, tax_inclusive: true }]); const official = { total: 364, currency: 'USD' };
+    const a = await readAnswer(said, stay, { official, rate: fx }); assert.equal(a.rows[0].priceTaxNotStated, 282.42); assert.equal(a.rows[0].priceTotalInclTax, null);
+    const same = await readAnswer(said, stay, { official: { total: 284, currency: 'USD' }, rate: fx }); assert.equal(same.rows[0].priceTotalInclTax, 282.42);
+});

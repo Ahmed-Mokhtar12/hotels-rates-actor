@@ -147,7 +147,7 @@ async function readSite(website, { http, browser = null }) {
     // reservations.hotel.com: the front door of a booking system under the hotel's own name. Opened once, it shows which system and which hotel number it is
     const door = browser && pages.length === 1 && isFrontDoor(pages[0]) ? pages[0] : null;
     if (door) {
-        const at = await browser.read(door, { wants: { ihotelier: (u) => IHOTELIER_HOTEL.test(u) }, timeoutMs: 12000 }).catch(() => null); const code = at?.answers.ihotelier?.url.match(IHOTELIER_HOTEL)?.[1];
+        const at = await browser.read(door, { wants: { ihotelier: (u) => IHOTELIER_HOTEL.test(u) }, timeoutMs: 20000 }).catch(() => null); const code = at?.answers.ihotelier?.url.match(IHOTELIER_HOTEL)?.[1];
         const t = code ? { engine: 'ihotelier', code, host: new URL(door).host, site: siteKey(door) } : at ? targetFromUrl(at.url) : null; if (t) return withPages({ target: t });
     }
     return withPages(r);

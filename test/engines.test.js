@@ -22,6 +22,7 @@ test('siteminder quotes → net + tax = gross', () => {
 test('detector targets', () => {
     assert.equal(targetFromUrl('https://hotels.cloudbeds.com/en/reservation/02znt9?x=1').code, '02znt9');
     assert.equal(targetFromUrl('https://direct-book.com/properties/modernhoteldirect?locale=en').code, 'modernhoteldirect');
+    assert.deepEqual(targetFromUrl('https://book-directonline.com/properties/ChillaxResortDIRECT'), { engine: 'siteminder', code: 'ChillaxResortDIRECT', url: 'https://book-directonline.com/properties/ChillaxResortDIRECT' });
     assert.equal(scanHtml('<a href="https://be.synxis.com/?hotel=1">Book</a>').unsupported, 'synxis');
     assert.equal(scanHtml('<iframe src="https://direct-book.com/properties/abc"></iframe>').target.engine, 'siteminder');
     assert.equal(hotelNameFromHtml('<title>XVA Art Hotel | Dubai</title>'), 'XVA Art Hotel');

@@ -61,11 +61,11 @@ Accounts on Apify's free plan get a few hotels of the six chains and a few indep
 | Four Seasons, Mandarin Oriental, Rosewood, Aman, Langham and Cordis, Steigenberger, IntercityHotel, Best Western, Travelodge (UK), Rove, FIVE | the hotel's own booking page |
 | Rotana | the hotel's own booking page, a few hotels per run |
 | Independent hotels on Cloudbeds, SiteMinder (direct-book.com), WebHotelier, iHotelier, Pegasus, HotelRunner, Hotel Easy Reservations or istbooking | the hotel's own booking page |
-| Other independent hotels | the hotel's own booking page, read by a price service. About half of them have a price |
+| Other independent hotels | the hotel's own booking page, read by a price service. Most of them have a price |
 | Accor (Sofitel, Pullman, Novotel, Mercure, ibis and more), by hotel address or name | the hotel's page on Accor's website, read by the price service. Not yet by chain and city |
 | Radisson, Wyndham, Meliá, Kempinski, Jumeirah, Address | **not readable today.** You get a free row with the reason, or Google's price if you turn on `useGooglePrices` |
 
-In our test of 146 independent hotels 79 came back with a price. The others were sold out, closed, on a booking system that is not supported yet, or their price did not pass our check. We say so because a wrong or invented price is worse than none.
+In our test of 146 independent hotels 107 came back with a price. Of the other 39, 23 were closed, sold out, without a website on Google or not found under the name we typed; 16 have a website that refuses automatic reading or a booking system that is not supported yet. We say so because a wrong or invented price is worse than none.
 
 ## Two ways to use it
 

@@ -7,7 +7,7 @@ export const CALL_CREDITS = 4; // most hotels; a few cost 19
 const CURRENCIES = new Set('AED ARS AUD BRL CAD CHF CLP CNY COP CZK DKK EGP EUR GBP HKD HUF IDR ILS INR JPY KRW MXN MYR NOK NZD PEN PHP PLN QAR RON SAR SEK SGD THB TRY TWD USD VND ZAR'.split(' '));
 export const askedCurrency = (c) => (CURRENCIES.has(String(c).toUpperCase()) ? String(c).toUpperCase() : 'USD');
 
-export function createBookingApi(key, { log, spent = 0, onCredits, atOnce = 4, retryMs = 20_000,
+export function createBookingApi(key, { log, spent = 0, onCredits, atOnce = 4, retryMs = Number(process.env.RETRY_DELAY_MS) || 20_000, // the variable is for tests
     // An answer can take two minutes. 422 and 503 speak about one hotel's website, not about the service
     guard = createGuard({ budgetMs: 25 * 60_000, quickMs: 60_000, counts: (e) => ![422, 503].includes(e.status) }) } = {}) {
     let credits = spent; let left = null; let running = 0; const waiting = [];
@@ -68,9 +68,24 @@ export function priceMeaning(json, one, nights) {
     return near(1) ? 'night' : near(nights) ? 'stay' : null;
 }
 
+// Some booking pages ignore the currency asked for, and the answer still carries its name: 4,810 baht came back as 4,810 dollars (2 Jan 2027).
+// The name is put right only when the figure is far from the ruler as named and close to it in the currency of the hotel's country. Currencies of about the same value cannot be told apart this way.
+const FAR = 2.5;
+const factor = async (rate, from, to) => (from === to ? 1 : (await Promise.resolve(rate(from, to)).catch(() => null))?.rate);
+async function rightCurrency(json, stay, { ruler, local, rate }) {
+    const asked = json?.search_parameters?.currency; if (!(ruler?.total > 0) || !local || !asked || local === asked || !Array.isArray(json.rooms)) return json;
+    const sums = json.rooms.filter((r) => r.available !== false).flatMap((r) => r.rates || []).filter((r) => r.currency === asked && r.price > 0).map((r) => (r.price_total > 0 ? r.price_total : r.price)); if (!sums.length) return json;
+    const [named, real] = [await factor(rate, asked, ruler.currency), await factor(rate, local, ruler.currency)]; if (!(named > 0) || !(real > 0)) return json;
+    const low = Math.min(...sums) / ruler.total; const far = low * named; const near = low * real;
+    if (!(far > FAR || far < 1 / FAR) || near < 0.5 || near > 2) return json;
+    return { ...json, rooms: json.rooms.map((room) => ({ ...room, rates: (room.rates || []).map((r) => (r.currency === asked ? { ...r, currency: local } : r)) })) };
+}
+
 // stay: { checkIn, checkOut, nights, adults }. official: { total, currency }, the hotel's own price for the same stay on Google when it shows one: only a ruler, never a price in the results.
+// market: { total, currency }, the lowest price any site shows for the same stay, used in the same way when Google shows no price of the hotel's own. local: the currency of the hotel's country.
 // rate(from, to): exchange rate.  -> { status, rows, currency, bookingUrl }; status 'ok', 'sold_out' or why the answer is not used
-export async function readAnswer(json, stay, { official = null, rate = async () => null, meaning = null } = {}) {
+export async function readAnswer(json, stay, { official = null, market = null, local = null, rate = async () => null, meaning = null } = {}) {
+    json = await rightCurrency(json, stay, { ruler: official || market, local, rate });
     const { nights } = stay; const no = (status) => ({ status, rows: [], currency: null, bookingUrl: json?.booking_url || null });
     if (!json || !Array.isArray(json.rooms)) return no('unreadable');
     if (json.check_in !== stay.checkIn || json.check_out !== stay.checkOut || Number(json.nights) !== nights || (json.search_parameters?.adults ?? stay.adults) !== stay.adults) return no('other_stay');
@@ -80,15 +95,18 @@ export async function readAnswer(json, stay, { official = null, rate = async () 
     // Without one total for the stay nothing says whether `price` is for a night or for the stay: answers read from the hotel's own page (four of four) gave the stay's price
     const unclear = !all.some(({ r }) => r.price_total > 0);
     // The ruler: the lowest price for everyone against the hotel's own offer on Google
-    const measure = async ({ rows, currency }) => {
-        const open = rows.filter((x) => x.priceCondition === 'public').map((x) => x.priceTotalInclTax ?? x.priceBeforeTax); if (!(official?.total > 0) || !open.length) return null;
-        const fx = official.currency === currency ? 1 : (await Promise.resolve(rate(currency, official.currency)).catch(() => null))?.rate; return fx > 0 ? (Math.min(...open) * fx) / official.total : null;
+    const against = async (to, { rows, currency }) => {
+        const open = rows.filter((x) => x.priceCondition === 'public').map((x) => x.priceTotalInclTax ?? x.priceBeforeTax); if (!(to?.total > 0) || !open.length) return null;
+        const fx = await factor(rate, currency, to.currency); return fx > 0 ? (Math.min(...open) * fx) / to.total : null;
     };
+    const measure = (read) => against(official, read);
     const proven = (x) => x != null && x >= 0.7 && x <= 1.03;
     let read = readRows(all, stay, meaning === 'stay'); if (!read.rows.length) return no('no_usable_rate');
     let ratio = await measure(read);
     if (unclear && nights > 1 && !meaning && !proven(ratio)) { const whole = readRows(all, stay, true); const other = await measure(whole); if (proven(other)) { read = whole; ratio = other; } }
     let { rows } = read; const { currency } = read;
+    // No price of the hotel's own to compare with, and far from what every other site asks: wrong currency, room or dates
+    if (ratio == null) { const m = await against(market, read); if (m != null && (m < 1 / FAR || m > FAR)) return no('unproven'); }
     const known = meaning || nights === 1 || (!unclear && !read.basisUnclear); // night or stay is no question
     if ((unclear || read.basisUnclear || read.taxUnclear) && !(known && !proven(ratio))) {
         if (!proven(ratio)) return no('unproven');
@@ -96,8 +114,9 @@ export async function readAnswer(json, stay, { official = null, rate = async () 
         const full = ratio >= 0.985; const value = (x) => x.priceTotalInclTax ?? x.priceBeforeTax;
         rows = rows.map((x) => ({ ...x, priceBeforeTax: full ? null : value(x), taxesAndFees: null, priceTotalInclTax: full ? value(x) : null }));
     } else if (ratio != null && (ratio < 0.5 || ratio > 2)) return no('unproven');
+    else if (ratio != null && ratio < 0.9) rows = rows.map((x) => (x.taxUnknown || x.taxOnlySaid ? { ...x, priceTaxNotStated: x.priceTotalInclTax ?? x.priceBeforeTax, priceBeforeTax: null, priceTotalInclTax: null } : x)); // "tax included", but clearly under the hotel's own full price: not repeated as a fact
     else rows = rows.map((x) => (x.taxUnknown ? { ...x, priceTaxNotStated: x.priceBeforeTax, priceBeforeTax: null } : x));
-    return { status: 'ok', rows: rows.map(({ currency: _, taxUnknown: __, ...x }) => x), currency, bookingUrl: json.booking_url || null };
+    return { status: 'ok', rows: rows.map(({ currency: _, taxUnknown: __, taxOnlySaid: ___, ...x }) => x), currency, bookingUrl: json.booking_url || null };
 }
 
 // whole: `price` is read as the price of the whole stay, not of one night
@@ -116,7 +135,7 @@ function readRows(all, stay, whole) {
         if (!withTax && r.tax_inclusive == null) taxUnclear = true;
         const member = r.access_type === 'member' || MEMBER.test(plan);
         rows.push({ roomName: room.name, ratePlan: plan, memberRate: member, priceCondition: member ? 'member' : NOT_EVERYONE.test(text) || /^(qualified|promo_code|corporate)$/.test(r.rate_category || '') ? 'condition_unknown' : 'public', roomGuests: room.max_occupancy ?? null, roomsLeft: room.quantity ?? null,
-            mealPlan: r.meal_plan || null, refundable: r.refundable ?? null, priceBeforeTax: flat || r.tax_inclusive ? null : nightly, taxesAndFees: !flat && withTax && !r.tax_inclusive ? total - nightly : null, priceTotalInclTax: withTax ? total : null, currency: r.currency, taxUnknown: !withTax && r.tax_inclusive == null });
+            mealPlan: r.meal_plan || null, refundable: r.refundable ?? null, priceBeforeTax: flat || r.tax_inclusive ? null : nightly, taxesAndFees: !flat && withTax && !r.tax_inclusive ? total - nightly : null, priceTotalInclTax: withTax ? total : null, currency: r.currency, taxUnknown: !withTax && r.tax_inclusive == null, taxOnlySaid: withTax && r.tax_inclusive === true && !(r.tax > 0) && total <= nightly * 1.001 });
     }
     if (!rows.some((x) => x.priceCondition !== 'condition_unknown')) rows = [];
     // One answer, one currency: the one most rates are in
