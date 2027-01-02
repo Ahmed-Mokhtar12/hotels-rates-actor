@@ -48,7 +48,8 @@ test('the input page starts with the hotel URLs, check-in, check-out and nights,
     for (const v of ['2027-02-10', '30 days', '1 day', '3 weeks', '2 months', '+30d', '+2w', 'today', 'tomorrow', '']) for (const k of ['checkIn', 'checkOut', 'dateFrom', 'dateTo']) assert.match(v, new RegExp(form[k].pattern), `${k} ${v}`);
     assert.equal(readDate('3 weeks', '2026-12-30'), '2027-01-20');
 });
-test('the next nights: each night alone or the whole stay', () => {
+test('the next nights: each night alone or the whole stay', (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-30T10:00:00Z') }); // the past is judged by the clock
     const plan = (o) => planStays(o, '2026-12-30'); const week = ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05'];
     assert.deepEqual(plan({ nights: 7, stayMode: 'each_night' }), { starts: week, nights: 1 });
     assert.deepEqual(plan({ checkOut: '2027-01-06', nights: 3, stayMode: 'each_night' }), { starts: week, nights: 1 }); // check-out counts, not nights
@@ -59,7 +60,8 @@ test('the next nights: each night alone or the whole stay', () => {
     // inputs without the new fields mean what they always meant
     assert.deepEqual(plan({ nights: 2 }), { starts: [], nights: 2 }); assert.deepEqual(plan({ checkIn: '+30d', checkInDates: ['+60d'], nights: 2 }), { starts: ['2027-01-29', '2027-02-28'], nights: 2 });
 });
-test('a stay that cannot be is refused with the reason', () => {
+test('a stay that cannot be is refused with the reason', (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-30T10:00:00Z') });
     const problem = (o) => planStays(o, '2026-12-30').problem;
     assert.match(problem({ checkIn: '2027-02-10', checkOut: '2027-02-10' }), /must be after/); assert.match(problem({ checkIn: '2027-02-10', checkOut: '2027-02-31' }), /not a real calendar date/);
     assert.match(problem({ checkIn: '2027-02-10', checkOut: '2027-04-10' }), /at most 30 nights/); assert.equal(planStays({ checkIn: '2027-02-10', checkOut: '2027-04-10', stayMode: 'each_night' }, '2026-12-30').starts.length, 59);

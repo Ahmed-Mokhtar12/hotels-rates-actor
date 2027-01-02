@@ -1,4 +1,4 @@
-# Apify Store listing – Hotel Direct Rates (30 Dec 2026, NOT published yet)
+# Apify Store listing – Hotel Direct Rates (2 Jan 2027)
 
 **Publisher:** DigitLab
 
@@ -6,7 +6,7 @@
 Hotel Direct Rates Scraper: Prices from Hotel Websites
 
 ## Description
-Get the price hotels ask on their own websites: Marriott, Hilton, Hyatt, IHG, Four Seasons, Mandarin Oriental, Best Western and more. One hotel, a comp set, or every hotel of a chain in a city, for many dates. Optional: Booking.com, Expedia and Agoda prices with the rate parity gap. Pay only for priced stays.
+Get the price hotels ask on their own websites: Marriott, Hilton, Hyatt, IHG, Four Seasons, Mandarin Oriental, Best Western and more. One hotel, a comp set or a whole chain in a city, for many dates. Optional: Booking.com, Expedia and Agoda prices with the rate parity gap. Pay only for priced stays.
 
 ## SEO title
 Hotel Rates API: Prices from Hotels' Own Websites
@@ -22,7 +22,7 @@ Hotel direct rates for any dates: Marriott, Hilton, Hyatt, IHG and more, public 
 | `chain-group-stay` | The same, 4 or more hotels of the chain for the same date | $8 |
 | `chain-public-rate` | Marriott: public rate beside the member rate | $3 |
 
-All four in ONE change: Apify allows one significant price change a month.
+In force since 1 Jan 2027, 19:58 UTC. A fifth event, `independent-stay` ($15), is priced but not used by 0.1.31.
 
 ## Example input
 `{"hotels": ["https://www.hilton.com/en/hotels/lonhitw-london-hilton-on-park-lane/", "https://www.mandarinoriental.com/en/london/hyde-park"], "nights": 3, "stayMode": "each_night", "currency": "GBP"}`
