@@ -8,7 +8,7 @@ Updated: 2027-01-02
 - Check used for (2): the lowest price any site shows on Google for the same stay. A ruler only, never given out. Far from it (2.5 times): the price gets the currency of the hotel's country when that fits, else it is refused.
 - The new prices beside the hotel's own price on Google, where it has one (19 hotels): 9 within 3%, 3 within 6%, 4 lower because they are before tax, 2 higher by 11% (Majestic Barcelona, Sala Rattanakosin), 1 with the wrong tax label (fixed). The one with the wrong currency had no such price; the market's showed it.
 - Of the 39 without a price, 16 are open hotels whose own site is refused or not supported, so 107 of 123 (87%) of the hotels that can have a price. List in docs/SUPPLIERS.md.
-- Old results: 7 of a sample of 8 came back (5 the same price, The Goring 1,380 instead of 1,415 GBP, Al Mashreq 1,977 instead of 1,780 SAR); the eighth met a fault of the price service that evening. The 79 were not all asked again.
+- Old results: all of a sample of 8 came back, two of them only on the second try at the end of the run, because the price service was down for some minutes (The Goring 1,380 instead of 1,415 GBP; Al Mashreq 1,977 instead of 1,780 SAR, its prepaid rate is gone). The 79 were not all asked again.
 - Tests: 194 pass. Credits used: 188 of the service since the afternoon (11,704 left at 18:05 Dubai, customers included), 5 at most of the chain service.
 - Next: the owner's OK to publish; the list of unsupported booking systems for the supplier (letter needs his OK).
 
