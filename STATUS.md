@@ -1,12 +1,18 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
 Updated: 2027-01-02
 
+## 2 Jan 2027, 16:12 Dubai — PUBLISHED: 0.1.32, independent hotels and Accor
+- Live code = commit 349a6a2. The owner added the secret at 16:08. Listing updated. Way back: f2f9adb (0.1.31, chains only), or switch the source off for everyone by removing the secret `SCRAPERCOMPANY_API_KEY`.
+- Smoke test, 3 runs: an Accor hotel and an independent one priced and charged `independent-stay`; one hotel not supported, free; with `useIndependentApi: false` nothing asked and nothing charged; Hilton and Mandarin Oriental as before. No key and no supplier name in rows or logs. 8 credits, 11,892 left (about 2,970 hotels).
+- Full suite: 179 tests pass.
+- Open: nobody watches the credit balance yet (dev input `bookingApiAccountOnly` reads it, free); Accor by chain and city; a list of unsupported hotels for the supplier (needs the owner's OK).
+
 ## 2 Jan 2027, 14:20 Dubai — PUBLISHED: 0.1.31, prices from hotel websites (chains)
 - Apify support (a person) replaced the change of 13 January: all five prices are in force since 1 Jan, 19:58 UTC: `hotel-stay` $0.004, `chain-stay` $0.015, `chain-group-stay` $0.008, `chain-public-rate` $0.003, `independent-stay` $0.015.
 - Live code = commit f2f9adb (release candidate cdcf8eb + changelog and listing dates). It does NOT contain `src/booking-api.js`; `independent-stay` is priced but never charged. Listing updated (description shortened to Apify's 300 characters, one commit later, also in `.actor/actor.json`). Canary 0.1.2. Way back: b7841a0.
 - Before: 3 of 3 priced on dev. Full suite 170 of 171; the failing test used a fixed date that had passed, fixed in the test. This branch: 179 of 179.
 - Smoke test on the public Actor, 9 hotels, 3 credits: 7 priced, 2 correctly free (an independent and an Accor hotel, "cannot read yet"). Charge counts match `chargedEvent` in every run: 4 group, 2 chain, 1 public rate, 1 own. No key in the logs.
-- 16:00 Dubai: the owner was told about the residential retries and decided: "we can make exceptions to scrape 100% of the hotels." Publish as it is. The exception is for this supplier only; our own readers still stop at a refusal. READY as 0.1.32 (dev 0.1.149, tag `supplier-test`): new input `useIndependentApi` (on by default), free accounts at most 12 credits a run and only while more than 2,000 are left, texts updated. Dev test: 4 of 5 priced, 12 credits. Waits for one thing: the secret `SCRAPERCOMPANY_API_KEY` on the public Actor, only the owner can add it.
+- 16:00 Dubai: the owner was told about the residential retries and decided: "we can make exceptions to scrape 100% of the hotels." Publish as it is. The exception is for this supplier only; our own readers still stop at a refusal. READY as 0.1.32 (dev 0.1.149, tag `supplier-test`): new input `useIndependentApi` (on by default), free accounts at most 12 credits a run and only while more than 2,000 are left, texts updated. Dev test: 4 of 5 priced, 12 credits. Published, see above.
 - Before that, independents and Accor were ON HOLD: the service wrote on 1 Jan, 21:39 UTC that it retries refused requests through residential or ISP networks. That is against our rule (a refusal means not supported). The owner has a decision card. No calls to the service until he answers.
 - Saved tasks without `useGooglePrices: true` no longer return Google prices.
 
