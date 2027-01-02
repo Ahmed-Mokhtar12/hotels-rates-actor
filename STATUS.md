@@ -5,7 +5,8 @@ Updated: 2027-01-02
 - Live code = commit 349a6a2. The owner added the secret at 16:08. Listing updated. Way back: f2f9adb (0.1.31, chains only), or switch the source off for everyone by removing the secret `SCRAPERCOMPANY_API_KEY`.
 - Smoke test, 3 runs: an Accor hotel and an independent one priced and charged `independent-stay`; one hotel not supported, free; with `useIndependentApi: false` nothing asked and nothing charged; Hilton and Mandarin Oriental as before. No key and no supplier name in rows or logs. 8 credits, 11,892 left (about 2,970 hotels).
 - Full suite: 179 tests pass.
-- Open: nobody watches the credit balance yet (dev input `bookingApiAccountOnly` reads it, free); Accor by chain and city; a list of unsupported hotels for the supplier (needs the owner's OK).
+- The credit balance is read once a day (dev input `bookingApiAccountOnly`, free); the owner is told under 4,000.
+- Open: Accor by chain and city; a list of unsupported hotels for the supplier (needs the owner's OK).
 
 ## 2 Jan 2027, 14:20 Dubai — PUBLISHED: 0.1.31, prices from hotel websites (chains)
 - Apify support (a person) replaced the change of 13 January: all five prices are in force since 1 Jan, 19:58 UTC: `hotel-stay` $0.004, `chain-stay` $0.015, `chain-group-stay` $0.008, `chain-public-rate` $0.003, `independent-stay` $0.015.
