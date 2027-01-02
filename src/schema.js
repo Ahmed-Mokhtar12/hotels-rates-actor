@@ -3,12 +3,14 @@ export const ROW = { RATE: 'rate', SUMMARY: 'hotelSummary', ERROR: 'error' };
 const num = (v) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? null : Math.round(Number(v) * 100) / 100);
 const str = (s) => (s === null || s === undefined ? null : (String(s).trim() || null));
 
+export const rowPrice = (r) => r.priceTotalInclTax ?? r.priceBeforeTax ?? r.priceTaxNotStated ?? null;
+
 export function makeRate(f) {
     return {
         rowType: ROW.RATE,
         hotelKey: f.hotelKey, hotelName: str(f.hotelName), source: f.source, engine: f.engine, provider: str(f.provider),
         chain: f.chain || null, googleEntityKey: f.googleEntityKey || null, roomName: str(f.roomName), ratePlan: str(f.ratePlan), memberRate: f.memberRate ?? null, priceCondition: f.priceCondition || (f.memberRate === true ? 'member' : null), visitorCountry: f.visitorCountry || null, mealPlan: str(f.mealPlan), refundable: f.refundable ?? null, freeCancellationUntil: f.freeCancellationUntil || null, bedType: str(f.bedType), roomGuests: f.roomGuests ?? null,
-        priceBeforeTax: num(f.priceBeforeTax), taxesAndFees: num(f.taxesAndFees), priceTotalInclTax: num(f.priceTotalInclTax),
+        priceBeforeTax: num(f.priceBeforeTax), taxesAndFees: num(f.taxesAndFees), priceTotalInclTax: num(f.priceTotalInclTax), priceTaxNotStated: num(f.priceTaxNotStated), // the last one: the hotel's page does not say whether tax is in the price
         pricePerNightInclTax: num(f.pricePerNightInclTax), priceBasis: f.priceBasis || 'perStay',
         currencyRequested: f.currencyRequested, currencyReturned: f.currencyReturned || null,
         checkIn: f.checkIn, checkOut: f.checkOut, nights: f.nights, adults: f.adults, children: f.children || 0,

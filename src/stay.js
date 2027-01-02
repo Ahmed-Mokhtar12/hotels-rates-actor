@@ -1,5 +1,5 @@
 // One Google hotel page -> the rows and summary fields of one hotel-stay. Used for typed hotels and for chain mode.
-import { makeRate } from './schema.js';
+import { makeRate, rowPrice } from './schema.js';
 import { wrongSymbol } from './google.js';
 import { setSites, setSameTerms, setOwnRooms } from './terms.js';
 
@@ -60,11 +60,11 @@ export function googleStay(p, { base, sum, url, currency, nights, includeAllOffe
 
 // Lowest price anyone can book in the hotel's own booking engine; the member-only price is reported apart.
 export function setLowestDirect(sum, rates, currency) {
-    const val = (r) => r.priceTotalInclTax ?? r.priceBeforeTax;
+    const val = rowPrice;
     const priced = rates.filter((r) => val(r) > 0);
     const best = lowest(priced.filter((r) => !r.memberRate && r.priceCondition !== 'condition_unknown'), val); const member = lowest(priced.filter((r) => r.memberRate), val);
     if (best) {
-        sum.lowestDirect = val(best); sum.lowestDirectCurrency = best.currencyReturned; sum.lowestDirectBasis = best.priceTotalInclTax != null ? 'inclTax' : 'beforeTax';
+        sum.lowestDirect = val(best); sum.lowestDirectCurrency = best.currencyReturned; sum.lowestDirectBasis = best.priceTotalInclTax != null ? 'inclTax' : best.priceBeforeTax != null ? 'beforeTax' : 'taxNotStated';
         const same = String(best.currencyReturned || '').toUpperCase() === currency.toUpperCase();
         sum.directInCurrency = same ? best.priceTotalInclTax : best.priceTotalInclTax != null ? best.priceTotalConverted ?? null : null;
     }

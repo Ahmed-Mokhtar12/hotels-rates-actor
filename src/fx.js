@@ -19,5 +19,5 @@ export async function fxRate(from, to) {
 }
 export function applyFx(row, fx, to) {
     const r = (v) => (v == null ? null : Math.round(v * fx.rate * 1000) / 1000);
-    return { ...row, currencyConverted: to, priceTotalConverted: r(row.priceTotalInclTax ?? row.priceBeforeTax), pricePerNightConverted: r(row.pricePerNightInclTax), fxRate: fx.rate, fxDate: fx.date, fxSource: fx.source };
+    return { ...row, currencyConverted: to, priceTotalConverted: r(row.priceTotalInclTax ?? row.priceBeforeTax ?? row.priceTaxNotStated), pricePerNightConverted: r(row.pricePerNightInclTax), fxRate: fx.rate, fxDate: fx.date, fxSource: fx.source };
 }

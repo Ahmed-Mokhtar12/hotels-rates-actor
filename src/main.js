@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { Actor, log } from 'apify';
 import { createHttp, BlockedError } from './http.js';
 import { createBrowser } from './browser.js';
-import { makeRate, makeSummary, makeError } from './schema.js';
+import { makeRate, makeSummary, makeError, rowPrice } from './schema.js';
 import { detect, targetFromUrl, SUPPORTED, nameFromUrl } from './detect.js';
 import { googleUrl, parseGooglePage, entityPricesUrl, geoList, wrongSymbol, OTA_HOST } from './google.js';
 import { anotherHotel, chainProof, chainOfSite, similar, distanceKm, placeArea, dateProblem, countryCode } from './match.js';
@@ -15,7 +15,7 @@ import { isOwnerActor, runOwnerTool, recordUsage } from './owner.js';
 import { servicePolicy, stayEvent, groupChains, bookingPolicy, STAY, BOOKING_STAY, CHAIN_STAY, CHAIN_GROUP, PUBLIC_RATE } from './paid.js';
 import { fxRate, applyFx } from './fx.js';
 import { createDirectrate, chainCodeFromUrl, perNightRate, DR_CHAINS, DR_MEMBER_ONLY, DR_SHOP_CREDITS, DR_UNPROVEN, NOT_SOLD, compsetCredits } from './directrate.js';
-import { createBookingApi, enoughLeft, readAnswer, CALL_CREDITS } from './booking-api.js';
+import { createBookingApi, enoughLeft, readAnswer, priceMeaning, CALL_CREDITS } from './booking-api.js';
 import { withRetry, createDeadline, createBlockWatch, createAddressPool, askTwice, gated } from './reliability.js';
 import { findPlace, listedHotels, listDate } from './hotel-list.js';
 import { createShare, storeName } from './share.js';
@@ -227,7 +227,7 @@ function currencyClue(p) {
     return { link: p.officialUrl, total: o[0].stayTotalInclTax, base: o[0].nightlyBase ? o[0].nightlyBase * nights : null, currency: currency.toUpperCase(), country: countryCode(p.address) };
 }
 // Google finds the hotel; its prices are left out
-function identityOnly(sum, p) { sum.googleStatus = /_closed$/.test(p.status) || !isHotelPage(p) ? p.status : 'not_used'; sum.notOnSale = /_closed$/.test(p.status); }
+function identityOnly(sum, p) { sum.googleStatus = /_closed$/.test(p.status) ? p.status : isHotelPage(p) ? 'not_used' : p.status === 'not_opened' ? 'not_read' : p.status; sum.notOnSale = /_closed$/.test(p.status); }
 
 // input: "name" | "url" | "url | name hint" | {url, name}
 function readHotelInput(raw) {
@@ -247,7 +247,7 @@ const booking = bookingPolicy({ hasKey: !!process.env.SCRAPERCOMPANY_API_KEY, ow
 const ba = booking.on ? createBookingApi(process.env.SCRAPERCOMPANY_API_KEY, { log, spent: state.bookingCredits || 0, onCredits: (n) => { state.bookingCredits = n; saveState(); } }) : null;
 // Free accounts bring no income: asked once, before the first hotel, whether enough credits are left for them. Not known counts as no
 let bookingReserve; const reserveKept = () => (bookingReserve ??= enoughLeft(ba, booking.reserve));
-const bookingAnswers = new Map(); let bookingOpen = 0; // answers of this run; hotels asked for and not charged yet
+const meanings = new Map(); const bookingAnswers = new Map(); let bookingOpen = 0; // answers of this run; hotels asked for and not charged yet
 const NOTHING_TO_ASK = /^(sold_out|no_availability|min_stay|max_stay|not_on_sale|other_hotel)$/; // the hotel's own page has answered, or it leads to another hotel
 const independent = (name, website) => !chainOfSite(website) && !(chainOf(name) && chainProof(chainOf(name), name, website));
 // What Google shows as the hotel's own price for the stay: only to check an answer against
@@ -283,7 +283,14 @@ async function askBookingApi(sum, base, name, page, ages = childrenAges) {
     }
     try {
         const { json: answer, address } = await bookingAnswers.get(id); if (debugSaveHtml && isOwnerActor()) await Actor.setValue(`BOOKING-${id.replace(/[^\w-]/g, '_').slice(0, 200)}`, answer);
-        const a = await readAnswer(answer, { checkIn, checkOut, nights, adults, children: ages.length }, { official: ruler(page), rate: fxRate });
+        const stay = { checkIn, checkOut, nights, adults, children: ages.length }; const how = { official: ruler(page), rate: fxRate };
+        let a = await readAnswer(answer, stay, how);
+        // Nothing says whether the figure is for a night or for the stay: the same hotel asked for one night tells. Once a hotel in a run
+        if (a.status === 'unproven' && nights > 1) {
+            const key = sum.googleEntityKey || address;
+            if (!meanings.has(key) && !ba.dead && !halted() && deadline.leftMs() > 150_000 && ba.credits + ba.reserved + CALL_CREDITS <= booking.cap) meanings.set(key, ba.rates({ url: address, checkIn, nights: 1, adults, childrenAges: ages, currency }).then((one) => priceMeaning(answer, one, nights)).catch((e) => { log.debug(`${name}, one night: ${e.message}`); return null; }));
+            const meaning = await meanings.get(key); if (meaning) a = await readAnswer(answer, stay, { ...how, meaning });
+        }
         sum.independentApiStatus = a.status;
         if (a.status !== 'ok') { log.info(`booking service, ${name}: ${a.status}`); return []; }
         const fx = a.currency !== currency.toUpperCase() ? await fxRate(a.currency, currency).catch((e) => { log.warning(e.message); return null; }) : null;
@@ -294,6 +301,7 @@ async function askBookingApi(sum, base, name, page, ages = childrenAges) {
         setLowestDirect(sum, rows, currency); sum.priceSite = hostOf(a.bookingUrl || page?.officialUrl) || hostOf(sum.website);
         return rows;
     } catch (e) {
+        if (e.busy) { sum.independentApiBusy = true; bookingAnswers.delete(id); }
         sum.independentApiStatus = e.skipped ? 'skipped' : e.status === 422 ? 'not_supported' : e.status === 503 && !e.busy ? 'refused' : 'error';
         log[(e.status === 422 || (e.status === 503 && !e.busy)) && !debugSaveHtml ? 'debug' : 'warning'](`${name}: ${e.message}`); return [];
     }
@@ -350,8 +358,10 @@ async function processHotel(raw) {
             } else {
                 sum.googleEntityKey = found.key; sum.matchConfidence = found.confidence;
                 // A search page with the hotel open often has its official offer already; its Prices page has everything
-                let { page: p, url } = found;
+                let { page: p, url } = found; const first = p;
                 if (!p || (found.key && !/\/entity\//.test(url) && !(p.status === 'ok' && p.offers.some((o) => o.official)))) { url = entityPricesUrl(found.key, stayQuery()); ({ p } = await readPage(url)); }
+                // The Prices page came back unfinished: the page that named the hotel still has its website
+                if (!useGooglePrices && first && isHotelPage(first) && !isHotelPage(p)) p = first;
                 if (useGooglePrices && found.key && isHotelPage(p)) ({ p, url } = await otherCountries(found.key, p, url, sum));
                 if (p.entityName && similar(p.entityName, found.name) < 0.5 && similar(found.name, p.entityName) < 0.5) { log.warning(`the page of ${found.name} shows ${p.entityName}: not used`); p = { ...p, status: 'not_read', entityName: null, offers: [] }; }
                 sum.googleEntityName = p.entityName || found.name; sum.address = p.address || null; sum.website = sum.website || p.website || null; page = p;
@@ -375,6 +385,9 @@ async function processHotel(raw) {
     sum.chain = chainOf(sum.googleEntityName || hotelName);
     if (readAgain(raw, sum, out)) return;
     out.push(...await askBookingApi(sum, { ...base, hotelName: sum.googleEntityName || hotelName }, sum.googleEntityName || hotelName, page));
+    // The service had no free worker, also after its waits: once more at the end of the run
+    if (sum.independentApiBusy && !isSecondLook && !halted() && !deadline.closing()) { if (sum.bookingOpen) bookingOpen--; secondLook.add({ day: day(), item: raw }); return; }
+    delete sum.independentApiBusy;
     if (!out.some((r) => r.rowType === 'rate')) out.push(...notes);
     const finish = async () => { setGap(sum); try { await deliver(sum, out); } finally { if (sum.bookingOpen) bookingOpen--; } };
     // Not read on the hotel's own website, and the address carries the chain's own hotel code: ask the chain API (batched later).
@@ -449,7 +462,7 @@ async function deliverNow(sum, out) {
     const stayId = `${sum.hotelKey}|${sum.checkIn}`;
     if (done.has(stayId) || inHand.has(stayId)) return;
     inHand.add(stayId);
-    const priced = out.some((r) => r.rowType === 'rate' && (r.priceTotalInclTax ?? r.priceBeforeTax) > 0);
+    const priced = out.some((r) => r.rowType === 'rate' && rowPrice(r) > 0);
     state.saving[stayId] = priced ? 1 : 0; // known before the charge and the rows, so a restart knows which hotels to look up
     const paid = priced ? await chargeStay(sum, out) : false;
     if (priced && !paid) { delete state.saving[stayId]; return; }

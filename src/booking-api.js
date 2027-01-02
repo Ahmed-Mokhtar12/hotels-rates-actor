@@ -60,9 +60,17 @@ const MEMBER = /\bmembers?('s)?\b|\bmembership\b|\bloyalty\b|\brewards\b/i;
 const NO_NIGHT = /\bday[- ]?(use|room|pass|stay)\b|\bhourly\b|\b\d+ hours?\b/i;
 const NOT_A_ROOM = /\bdorm(itory)?\b|\bbed in\b|\bshared (room|dorm)|\bmeeting room\b|\bconference\b|\bparking\b/i;
 
+// Does `price` mean one night or the whole stay? The same rooms and rates asked for one night tell: the same figure is a night's price, about `nights` times as much is the stay's. null: not known
+export function priceMeaning(json, one, nights) {
+    const list = (j) => { const m = new Map(); for (const room of j?.rooms || []) for (const r of room.rates || []) { const k = [room.name, r.rate_plan, r.meal_plan, r.access_type, r.currency].join('|'); if (r.price > 0 && !(m.get(k) <= r.price)) m.set(k, r.price); } return m; };
+    const [a, b] = [list(json), list(one)]; const ratios = [...a].filter(([k]) => b.has(k)).map(([k, p]) => p / b.get(k)); if (!(nights > 1) || !ratios.length || Number(one?.nights) !== 1) return null;
+    const near = (x) => ratios.filter((r) => r > x * 0.75 && r < x * 1.3).length / ratios.length >= 0.8;
+    return near(1) ? 'night' : near(nights) ? 'stay' : null;
+}
+
 // stay: { checkIn, checkOut, nights, adults }. official: { total, currency }, the hotel's own price for the same stay on Google when it shows one: only a ruler, never a price in the results.
 // rate(from, to): exchange rate.  -> { status, rows, currency, bookingUrl }; status 'ok', 'sold_out' or why the answer is not used
-export async function readAnswer(json, stay, { official = null, rate = async () => null } = {}) {
+export async function readAnswer(json, stay, { official = null, rate = async () => null, meaning = null } = {}) {
     const { nights } = stay; const no = (status) => ({ status, rows: [], currency: null, bookingUrl: json?.booking_url || null });
     if (!json || !Array.isArray(json.rooms)) return no('unreadable');
     if (json.check_in !== stay.checkIn || json.check_out !== stay.checkOut || Number(json.nights) !== nights || (json.search_parameters?.adults ?? stay.adults) !== stay.adults) return no('other_stay');
@@ -77,17 +85,19 @@ export async function readAnswer(json, stay, { official = null, rate = async () 
         const fx = official.currency === currency ? 1 : (await Promise.resolve(rate(currency, official.currency)).catch(() => null))?.rate; return fx > 0 ? (Math.min(...open) * fx) / official.total : null;
     };
     const proven = (x) => x != null && x >= 0.7 && x <= 1.03;
-    let read = readRows(all, stay, false); if (!read.rows.length) return no('no_usable_rate');
+    let read = readRows(all, stay, meaning === 'stay'); if (!read.rows.length) return no('no_usable_rate');
     let ratio = await measure(read);
-    if (unclear && nights > 1 && !proven(ratio)) { const whole = readRows(all, stay, true); const other = await measure(whole); if (proven(other)) { read = whole; ratio = other; } }
+    if (unclear && nights > 1 && !meaning && !proven(ratio)) { const whole = readRows(all, stay, true); const other = await measure(whole); if (proven(other)) { read = whole; ratio = other; } }
     let { rows } = read; const { currency } = read;
-    if (unclear || read.basisUnclear || read.taxUnclear) {
+    const known = meaning || nights === 1 || (!unclear && !read.basisUnclear); // night or stay is no question
+    if ((unclear || read.basisUnclear || read.taxUnclear) && !(known && !proven(ratio))) {
         if (!proven(ratio)) return no('unproven');
         // Under the price with everything in it: a tax or fee is missing, so it is not called a total with tax. The same figure as the hotel's full price has it all
         const full = ratio >= 0.985; const value = (x) => x.priceTotalInclTax ?? x.priceBeforeTax;
         rows = rows.map((x) => ({ ...x, priceBeforeTax: full ? null : value(x), taxesAndFees: null, priceTotalInclTax: full ? value(x) : null }));
     } else if (ratio != null && (ratio < 0.5 || ratio > 2)) return no('unproven');
-    return { status: 'ok', rows: rows.map(({ currency: _, ...x }) => x), currency, bookingUrl: json.booking_url || null };
+    else rows = rows.map((x) => (x.taxUnknown ? { ...x, priceTaxNotStated: x.priceBeforeTax, priceBeforeTax: null } : x));
+    return { status: 'ok', rows: rows.map(({ currency: _, taxUnknown: __, ...x }) => x), currency, bookingUrl: json.booking_url || null };
 }
 
 // whole: `price` is read as the price of the whole stay, not of one night
@@ -97,7 +107,7 @@ function readRows(all, stay, whole) {
         const plan = String(r.rate_plan || ''); const text = `${room.name || ''} ${plan}`;
         if (!(r.price > 0) || !/^[A-Z]{3}$/.test(r.currency || '') || !/^(public|member)$/.test(r.access_type) || NO_NIGHT.test(text) || NOT_A_ROOM.test(room.name || '')) continue;
         if (room.max_occupancy != null && room.max_occupancy < people) continue;
-        const nightly = whole ? r.price : r.price * nights; const total = r.price_total > 0 ? r.price_total : null;
+        const nightly = whole ? r.price : r.price * nights; const total = r.price_total > 0 ? r.price_total : r.tax_inclusive === true ? nightly : null;
         // `price` is for one night and `price_total` for the stay. When both are the same for several nights, one of them has another meaning
         const flat = !whole && nights > 1 && total != null && Math.abs(total / r.price - 1) < 0.02;
         if (flat) basisUnclear = true; else if (total != null && (total < nightly * 0.98 || total > nightly * 2.5)) continue;
@@ -106,7 +116,7 @@ function readRows(all, stay, whole) {
         if (!withTax && r.tax_inclusive == null) taxUnclear = true;
         const member = r.access_type === 'member' || MEMBER.test(plan);
         rows.push({ roomName: room.name, ratePlan: plan, memberRate: member, priceCondition: member ? 'member' : NOT_EVERYONE.test(text) || /^(qualified|promo_code|corporate)$/.test(r.rate_category || '') ? 'condition_unknown' : 'public', roomGuests: room.max_occupancy ?? null, roomsLeft: room.quantity ?? null,
-            mealPlan: r.meal_plan || null, refundable: r.refundable ?? null, priceBeforeTax: flat || r.tax_inclusive ? null : nightly, taxesAndFees: !flat && withTax && !r.tax_inclusive ? total - nightly : null, priceTotalInclTax: withTax ? total : null, currency: r.currency });
+            mealPlan: r.meal_plan || null, refundable: r.refundable ?? null, priceBeforeTax: flat || r.tax_inclusive ? null : nightly, taxesAndFees: !flat && withTax && !r.tax_inclusive ? total - nightly : null, priceTotalInclTax: withTax ? total : null, currency: r.currency, taxUnknown: !withTax && r.tax_inclusive == null });
     }
     if (!rows.some((x) => x.priceCondition !== 'condition_unknown')) rows = [];
     // One answer, one currency: the one most rates are in
