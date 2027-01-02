@@ -28,7 +28,8 @@ export function createBrowser({ maxPages = 1, minDelayMs = 3000, launch = null }
 
     // wants: name → test(url, method) of the answers to keep. Returns { status, url, answers: { name: { url, sent, data } } } as soon as all of `need` are there, or what came until timeoutMs.
     // need can also be a test of the answers. shown(html, answers): reads the page itself, for sites that send their data another way; its first result ends the wait and comes back as `shown`.
-    async function read(url, { wants = {}, need = Object.keys(wants), shown = null, timeoutMs = 45000 }) {
+    // quietMs: give up earlier, once the page has stopped changing for that long. scroll: many sites load their scripts only when the page is scrolled.
+    async function read(url, { wants = {}, need = Object.keys(wants), shown = null, quietMs = 0, scroll = false, timeoutMs = 45000 }) {
         const enough = typeof need === 'function' ? need : (a) => need.every((k) => a[k]); const missing = (a) => (typeof need === 'function' ? Object.keys(wants) : need).filter((k) => !a[k]); let found = null; let over = false;
         await enter(); let page = null; let timer = null;
         try {
@@ -52,11 +53,18 @@ export function createBrowser({ maxPages = 1, minDelayMs = 3000, launch = null }
             const main = await page.goto(url, { waitUntil: 'commit', timeout: timeoutMs });
             const status = main?.status() || 0;
             if (REFUSED.has(status)) refusal = status;
-            if (shown && !refusal && status < 400) (async () => { while (!over && !found) { await new Promise((r) => setTimeout(r, 500)); const html = await within(page.content(), 5000, ''); found = (html && shown(html, answers)) || null; } if (found) wake(); })().catch(() => {});
+            if (shown && !refusal && status < 400) (async () => {
+                let size = -1; let since = Date.now(); let turns = 0;
+                while (!over && !found) {
+                    await new Promise((r) => setTimeout(r, 500)); if (scroll && (++turns === 2 || turns === 5)) await within(page.mouse.wheel(0, 500), 2000, null); const html = await within(page.content(), 5000, ''); found = (html && shown(html, answers)) || null;
+                    if (html.length !== size) { size = html.length; since = Date.now(); } else if (quietMs && html && Date.now() - since >= quietMs) break;
+                }
+                wake();
+            })().catch(() => {});
             if (!refusal && status < 400) await Promise.race([settled, new Promise((r) => { timer = setTimeout(r, Math.max(0, timeoutMs - (Date.now() - t0))); })]);
             if (refusal) { refusedSites.add(siteOf(url)); throw new BlockedError(`${new URL(url).host} returned ${refusal}`, refusal); }
             log.debug(`Chrome: ${new URL(url).host} ${status}, ${Object.keys(answers).join('+') || 'nothing'} in ${Date.now() - t0} ms`);
-            if (shown ? !found : !enough(answers)) log.info(`${new URL(url).host}: no ${shown ? 'prices' : missing(answers).join(' and ')} from the page (status ${status}, title "${(await within(page.title(), 2000, '')).slice(0, 80)}")`, { calls: seen.slice(-12).join(' | ') });
+            if (shown ? !found && !quietMs : !enough(answers)) log.info(`${new URL(url).host}: no ${shown ? 'prices' : missing(answers).join(' and ')} from the page (status ${status}, title "${(await within(page.title(), 2000, '')).slice(0, 80)}")`, { calls: seen.slice(-12).join(' | ') });
             return { status, url: page.url(), answers, shown: found };
         } finally { over = true; clearTimeout(timer); const t1 = Date.now(); if (page && await within(page.close(), 8000, 'stuck') === 'stuck') { log.info(`Chrome: a page did not close in ${Date.now() - t1} ms, starting Chrome again`); await stop(); } exit(); }
     }

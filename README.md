@@ -60,7 +60,7 @@ Accounts on Apify's free plan get a few hotels of the six chains and a few indep
 | Marriott, Hilton, Hyatt, IHG, Choice, Premier Inn (UK, Germany) | the chain's own online price, through the price service |
 | Four Seasons, Mandarin Oriental, Rosewood, Aman, Langham and Cordis, Steigenberger, IntercityHotel, Best Western, Travelodge (UK), Rove, FIVE | the hotel's own booking page |
 | Rotana | the hotel's own booking page, a few hotels per run |
-| Independent hotels on Cloudbeds, SiteMinder (direct-book.com), WebHotelier or iHotelier | the hotel's own booking page |
+| Independent hotels on Cloudbeds, SiteMinder (direct-book.com), WebHotelier, iHotelier, Pegasus, HotelRunner, Hotel Easy Reservations or istbooking | the hotel's own booking page |
 | Other independent hotels | the hotel's own booking page, read by a price service. About half of them have a price |
 | Accor (Sofitel, Pullman, Novotel, Mercure, ibis and more), by hotel address or name | the hotel's page on Accor's website, read by the price service. Not yet by chain and city |
 | Radisson, Wyndham, Meliá, Kempinski, Jumeirah, Address | **not readable today.** You get a free row with the reason, or Google's price if you turn on `useGooglePrices` |
@@ -132,7 +132,7 @@ To get only the Google figures at $4 per 1,000, use `"useGooglePrices": true, "u
 | `lowestDirect` | The lowest price everyone can book on the hotel's own booking page |
 | `chainApiOfficial` | The lowest price everyone can book at one of the six chains |
 | `lowestMember` | The price for members of the group's loyalty programme |
-| `lowestDirectBasis`, `chainApiBasis` | `inclTax`, or `beforeTax` when the site gives no total with tax (Hilton in the Gulf, Best Western in the US) |
+| `lowestDirectBasis`, `chainApiBasis` | `inclTax`, `beforeTax` when the site gives no total with tax (Hilton in the Gulf, Best Western in the US), or `taxNotStated` when the hotel's page does not say whether tax is in the price: the amount is then in `priceTaxNotStated` of the rate row |
 | `lowestDirectCurrency`, `chainApiCurrency` | The currency the hotel itself asks. In the `rate` rows `priceTotalConverted` is the same price in your currency |
 | `googleEntityKey` | The hotel's fixed ID. Use `google:KEY` in `hotels` to read the same hotel every day |
 

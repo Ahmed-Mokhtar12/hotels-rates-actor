@@ -141,13 +141,13 @@ async function readSite(website, { http, browser = null }) {
     const group = (x) => /several hotels|chain_own/.test(x.unsupported || ''); if (!pages.length && !group(r) && browser) {
         // Many sites write their booking link with a script: the same page, opened once in a normal Chrome, has it
         const base = home.url || website; const links = (html) => { const s = scanHtml(html); const p = group(s) ? [] : bookingPages(html, base); return s.target || p.length ? { target: s.target, pages: p } : null; };
-        const seen = (await browser.read(base, { shown: links, timeoutMs: 20000 }).catch(() => null))?.shown;
+        const seen = (await browser.read(base, { shown: links, quietMs: 3000, scroll: true, timeoutMs: 15000 }).catch(() => null))?.shown;
         pages.push(...(seen?.pages || [])); if (seen?.target) return withPages({ target: seen.target });
     }
     // reservations.hotel.com: the front door of a booking system under the hotel's own name. Opened once, it shows which system and which hotel number it is
     const door = browser && pages.length === 1 && isFrontDoor(pages[0]) ? pages[0] : null;
     if (door) {
-        const at = await browser.read(door, { wants: { ihotelier: (u) => IHOTELIER_HOTEL.test(u) }, timeoutMs: 20000 }).catch(() => null); const code = at?.answers.ihotelier?.url.match(IHOTELIER_HOTEL)?.[1];
+        const at = await browser.read(door, { wants: { ihotelier: (u) => IHOTELIER_HOTEL.test(u) }, timeoutMs: 12000 }).catch(() => null); const code = at?.answers.ihotelier?.url.match(IHOTELIER_HOTEL)?.[1];
         const t = code ? { engine: 'ihotelier', code, host: new URL(door).host, site: siteKey(door) } : at ? targetFromUrl(at.url) : null; if (t) return withPages({ target: t });
     }
     return withPages(r);

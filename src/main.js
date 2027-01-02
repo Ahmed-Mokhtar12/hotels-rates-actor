@@ -81,7 +81,7 @@ const http = await createHttp({ useProxy, minDelayMs: Actor.isAtHome() ? 750 : (
 // Some engines (Rotana) answer the Apify direct IP but challenge datacenter proxies: no proxy, slow pacing
 const httpDirect = await createHttp({ useProxy: false, minDelayMs: Number(process.env.TEST_DIRECT_DELAY_MS) || 3000 });
 // Four Seasons and SiteMinder only answer a browser
-const browser = createBrowser();
+const browser = createBrowser({ maxPages: Number(process.env.APIFY_MEMORY_MBYTES) >= 2048 ? 3 : 2 }); // hotels of different sites side by side; visits to one site stay seconds apart
 let stopAll = false;
 
 // ---- Staying alive: the platform can move or restart a run at any moment, and every run has a time limit.

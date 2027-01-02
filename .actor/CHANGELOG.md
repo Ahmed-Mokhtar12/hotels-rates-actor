@@ -1,5 +1,11 @@
 # Changelog
 
+## Not published yet: more independent hotels
+- Four more booking systems read directly, at the normal price of $4 per 1,000: Pegasus, HotelRunner, Hotel Easy Reservations and istbooking. iHotelier now works for any hotel, also under the hotel's own name (reservations.hotel.com).
+- The booking link is found on the hotel's own website in many more cases, also when only a script writes it.
+- `lowestDirectBasis: taxNotStated` and `priceTaxNotStated`: the hotel's page does not say whether tax is in the price. Such prices were left out before.
+- Fixed: a hotel that was found could end as "not read" when a second Google page did not finish. Hotels whose address carries their own name ("Pyramisa Suites Hotel, Cairo") are no longer refused as unclear.
+
 ## 0.1.32, 2 January 2027: independent hotels and Accor
 - Independent hotels and Accor hotels that this Actor cannot read itself now come through a paid price service: $15 per 1,000 hotel-stays, only for hotels with a price. **They were free rows without a price before.** Off with `useIndependentApi: false`.
 - In our test 79 of 146 independent hotels had a price (14 before), and 41 of 48 Accor hotels.
