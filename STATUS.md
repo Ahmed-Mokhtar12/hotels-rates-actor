@@ -1,11 +1,16 @@
 # STATUS — Hotels Rates Scraper (DigitLab)
-Updated: 2027-01-01
+Updated: 2027-01-02
 
-## 1 Jan 2027, 23:25 Dubai — immediate start of the prices refused again, nothing published
-- The owner chose at 23:20 to start the new prices now and publish chains, independents and Accor if Apify accepts them. Apify's API answered `403 cannot-modify-actor-pricing-with-immediate-effect` (at least 2 weeks), although its support assistant had confirmed that the wait does not apply without paying users.
-- Read back after the try: the price list is exactly as before. In force `hotel-stay` $0.004; the four events start on 13 Jan 2027, 14:29:45 UTC. Live code is still 0.1.30.
-- A letter asking for a person at Apify support was sent at 23:25 with the owner's OK; no answer yet. If they start the prices: last dev test, then publish from this branch (the release candidate cdcf8eb is merged in). If not: the chains go out on 13 Jan as planned, independents and Accor after `independent-stay` is entered.
-- Trap: an entry added now in front of the one of 13 January would lose `independent-stay` on that day, because the scheduled list holds four events only. Ask Apify to replace it, not to add to it.
+## 2 Jan 2027, 14:20 Dubai — PUBLISHED: 0.1.31, prices from hotel websites (chains)
+- Apify support (a person) replaced the change of 13 January: all five prices are in force since 1 Jan, 19:58 UTC: `hotel-stay` $0.004, `chain-stay` $0.015, `chain-group-stay` $0.008, `chain-public-rate` $0.003, `independent-stay` $0.015.
+- Live code = commit f2f9adb (release candidate cdcf8eb + changelog and listing dates). It does NOT contain `src/booking-api.js`; `independent-stay` is priced but never charged. Listing updated (description shortened to Apify's 300 characters, one commit later, also in `.actor/actor.json`). Canary 0.1.2. Way back: b7841a0.
+- Before: 3 of 3 priced on dev. Full suite 170 of 171; the failing test used a fixed date that had passed, fixed in the test. This branch: 179 of 179.
+- Smoke test on the public Actor, 9 hotels, 3 credits: 7 priced, 2 correctly free (an independent and an Accor hotel, "cannot read yet"). Charge counts match `chargedEvent` in every run: 4 group, 2 chain, 1 public rate, 1 own. No key in the logs.
+- Independents and Accor are ON HOLD: the service wrote on 1 Jan, 21:39 UTC that it retries refused requests through residential or ISP networks. That is against our rule (a refusal means not supported). The owner has a decision card. No calls to the service until he answers.
+- Saved tasks without `useGooglePrices: true` no longer return Google prices.
+
+## 1 Jan 2027, 23:25 Dubai — the API refused an immediate start of the prices again
+- 403 `cannot-modify-actor-pricing-with-immediate-effect`. A letter to Apify support with the owner's OK solved it 35 minutes later: only support can start prices at once for an Actor without paying users.
 
 ## 31 Dec, evening — booking service for independents and Accor (dev build 0.1.147, tag `supplier-test`, NOT published)
 - New `src/booking-api.js`: asked last, once per hotel and date, only when no own reader has a price. Own event `independent-stay`; without a price for that event the public Actor never calls it. Owner inputs, dev Actor only: `useBookingApi`, `bookingApiMaxCredits` (default 20), `bookingApiAccountOnly`.
