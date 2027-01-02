@@ -111,7 +111,7 @@ export function bookingPages(html, base) {
         for (const [k, v] of [...u.searchParams]) if (!v || /^(offer|promo|utm_|gclid|fbclid|gad_|_g[la]|arrive|depart|check_?(in|out)|date|start)/i.test(k)) u.searchParams.delete(k);
         if (/promo|offer/i.test(u.pathname)) { u.pathname = '/'; u.search = ''; } // one offer's page: the front page has every rate
         const bare = u.pathname.length < 2 && !u.search;
-        if (known && bare && /^(www|be|app|book|booking|static)\./i.test(u.hostname)) continue; // the system's front door names no hotel
+        if (known && bare && (!named(u.hostname) || /^(www|be|app|book|booking|static)\./i.test(u.hostname))) continue; // the system's front door names no hotel
         // An address that carries the hotel's own web name is its own, another one may be a sister hotel's
         const score = Math.max(own ? 2 + words.filter((w) => u.hostname.replace(/-/g, '').includes(w)).length / 10 : 0, named(u.hostname));
         // Several hotels behind one address of a booking system: the page of a group
